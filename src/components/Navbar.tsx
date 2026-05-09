@@ -153,10 +153,10 @@ export default function Navbar({
   }
 
   return (
-    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222]">
-      <div className="flex items-center gap-3 lg:gap-12">
+    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222] gap-4">
+      <div className="flex items-center gap-3 lg:gap-6 xl:gap-12">
         <button
-          className="lg:hidden text-white"
+          className="lg:hidden text-white shrink-0"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         >
           {isMobileMenuOpen ? (
@@ -178,12 +178,12 @@ export default function Navbar({
           </span>
         </div>
 
-        <div className="hidden lg:flex items-center gap-8">
+        <div className="hidden lg:flex items-center gap-4 xl:gap-8 overflow-hidden">
           {navItems.map((item) => (
             <button
               key={item.view}
               onClick={() => setCurrentView(item.view)}
-              className={`font-medium transition-colors hover:text-white ${
+              className={`font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 ${
                 currentView === item.view ? "text-white" : "text-gray-400"
               }`}
             >
@@ -193,7 +193,7 @@ export default function Navbar({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-4 justify-end">
         <div className="flex relative" ref={searchRef}>
           <div
             className={`flex items-center bg-[#1a1a1a] rounded-full px-2 sm:px-4 py-1.5 sm:py-2 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
@@ -356,7 +356,7 @@ export default function Navbar({
           )}
         </div>
 
-        <div className="relative hidden lg:block">
+        <div className="relative hidden lg:block shrink-0">
           <div className="flex items-center bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500">
             <img
               src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`}

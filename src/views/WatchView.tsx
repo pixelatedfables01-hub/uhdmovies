@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { saveToWatchlist } from "../firebase";
+import { Plyr } from "plyr-react";
+import "plyr/dist/plyr.css";
 
 interface WatchViewProps {
   item: MediaItem;
@@ -97,28 +99,49 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         )}
 
         {/* Video Player Area */}
-        <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group">
+        <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0">
           {isPlaying && currentVideoUrl ? (
             currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
             currentSubtitleUrl ? (
-              <video
-                src={currentVideoUrl}
-                className="absolute inset-0 w-full h-full outline-none"
-                controls
-                autoPlay
+              <Plyr
                 crossOrigin={currentSubtitleUrl ? "anonymous" : undefined}
-              >
-                {currentSubtitleUrl && (
-                  <track
-                    kind="subtitles"
-                    src={currentSubtitleUrl}
-                    srcLang="en"
-                    label="English"
-                    default
-                  />
-                )}
-                Your browser does not support HTML5 video.
-              </video>
+                source={{
+                  type: "video",
+                  sources: [
+                    {
+                      src: currentVideoUrl,
+                      type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : "video/mp4",
+                    },
+                  ],
+                  tracks: currentSubtitleUrl
+                    ? [
+                        {
+                          kind: "captions",
+                          label: "English",
+                          srclang: "en",
+                          src: currentSubtitleUrl,
+                          default: true,
+                        },
+                      ]
+                    : [],
+                }}
+                options={{
+                  autoplay: true,
+                  controls: [
+                    "play-large",
+                    "play",
+                    "progress",
+                    "current-time",
+                    "mute",
+                    "volume",
+                    "captions",
+                    "settings",
+                    "pip",
+                    "airplay",
+                    "fullscreen",
+                  ],
+                }}
+              />
             ) : (
               <iframe
                 src={currentVideoUrl}
