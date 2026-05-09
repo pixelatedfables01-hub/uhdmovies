@@ -194,7 +194,14 @@ export function useAuth() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      setIsAdmin(currentUser?.email === 'moviesclip808@gmail.com');
+      
+      const adminEmails = ['moviesclip808@gmail.com'];
+      const env = (import.meta as any).env;
+      if (env && env.VITE_ADMIN_EMAILS) {
+        adminEmails.push(...env.VITE_ADMIN_EMAILS.split(',').map((e: string) => e.trim()));
+      }
+      
+      setIsAdmin(!!currentUser?.email && adminEmails.includes(currentUser.email));
       setLoading(false);
     });
 

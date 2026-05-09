@@ -16,6 +16,7 @@ import AdminView from './views/AdminView';
 import LoginModal from './components/LoginModal';
 import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
+import toast, { Toaster } from 'react-hot-toast';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<ViewState>('home');
@@ -23,7 +24,7 @@ export default function App() {
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
   
   const { data: customMedia } = useMediaData();
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, user, loading } = useAuth();
 
   const handleSelectMedia = (item: MediaItem) => {
     setSelectedMedia(item);
@@ -36,13 +37,19 @@ export default function App() {
 
   // If unauthenticated or not an admin, don't let them stay on admin view
   useEffect(() => {
-    if (currentView === 'admin' && !isAdmin) {
-      setCurrentView('home');
+    if (currentView === 'admin' && !loading) {
+      if (!isAdmin) {
+        toast.error('Access Denied: You do not have permission to view the Admin Dashboard.');
+        setCurrentView('home');
+      }
     }
-  }, [currentView, isAdmin]);
+  }, [currentView, isAdmin, loading]);
 
   return (
     <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50">
+      <Toaster position="top-right" toastOptions={{
+        style: { background: '#333', color: '#fff', border: '1px solid #444' }
+      }} />
       <Navbar 
         currentView={currentView} 
         setCurrentView={setCurrentView} 
