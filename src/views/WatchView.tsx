@@ -10,7 +10,7 @@ import {
   Check,
 } from "lucide-react";
 import { useState } from "react";
-import { saveToWatchlist } from "../firebase";
+import { saveToWatchlist, saveReport } from "../firebase";
 import { Plyr } from "plyr-react";
 import "plyr/dist/plyr.css";
 
@@ -22,6 +22,9 @@ interface WatchViewProps {
 export default function WatchView({ item, onBack }: WatchViewProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   // For TV Shows, track selected episode
   const isSeries = item.type === "TV";
@@ -55,6 +58,26 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
       alert(error.message || "Failed to add to watchlist. Are you logged in?");
     } finally {
       setIsAdding(false);
+    }
+  };
+
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportReason) {
+      alert("Please select a reason");
+      return;
+    }
+    setIsSubmittingReport(true);
+    try {
+      await saveReport(item.id, reportReason);
+      alert("Report submitted successfully. We will review it shortly.");
+      setIsReportModalOpen(false);
+      setReportReason("");
+    } catch (error: any) {
+      console.error(error);
+      alert("Failed to submit report.");
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
@@ -172,7 +195,10 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
 
         {/* Below Player Actions */}
         <div className="flex justify-between items-center py-2">
-          <button className="bg-red-900/60 hover:bg-red-900/80 text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-colors text-sm">
+          <button 
+            onClick={() => setIsReportModalOpen(true)}
+            className="bg-red-900/60 hover:bg-red-900/80 text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-colors text-sm"
+          >
             <Flag className="w-4 h-4" /> Report
           </button>
 
@@ -429,6 +455,68 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
           </div>
         )}
       </div>
+
+      {/* Report Modal */}
+      {isReportModalOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#111] border border-[#2a2a2a] rounded-xl w-full max-w-md p-6 flex flex-col gap-6 animate-in zoom-in-95">
+            <h3 className="text-xl font-bold text-white flex items-center gap-2">
+              <Flag className="w-5 h-5 text-red-500" />
+              Report Content
+            </h3>
+            <p className="text-sm text-gray-400">
+              Please let us know why you are reporting this content.
+            </p>
+
+            <form onSubmit={handleReportSubmit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                {[
+                  "Broken video/audio",
+                  "Inappropriate content",
+                  "Spam or misleading",
+                  "Copyright violation",
+                  "Other",
+                ].map((reason) => (
+                  <label
+                    key={reason}
+                    className="flex items-center gap-3 p-3 rounded-lg border border-[#2a2a2a] cursor-pointer hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    <input
+                      type="radio"
+                      name="reportReason"
+                      value={reason}
+                      checked={reportReason === reason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="accent-red-600"
+                    />
+                    <span className="text-white text-sm">{reason}</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex gap-3 justify-end mt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsReportModalOpen(false);
+                    setReportReason("");
+                  }}
+                  className="px-4 py-2 rounded font-medium text-gray-400 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!reportReason || isSubmittingReport}
+                  className="bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white px-6 py-2 rounded font-medium transition-colors"
+                >
+                  {isSubmittingReport ? "Submitting..." : "Submit Report"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

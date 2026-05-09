@@ -62,6 +62,22 @@ service cloud.firestore {
              (!('status' in data) || data.status is string);
     }
 
+    function isValidReport(data) {
+      return data.keys().hasAll(['userId', 'mediaItemId', 'reason', 'status', 'createdAt']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.mediaItemId is string && data.mediaItemId.size() <= 128 &&
+             data.reason is string && data.reason.size() <= 100 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000)) &&
+             data.status == 'pending' &&
+             data.createdAt == request.time;
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isValidId(reportId) && isValidReport(incoming());
+      allow update, delete: if isAdmin();
+    }
+
     match /submissions/{submissionId} {
       allow read: if false; // Only Admin can read
       allow create: if isValidId(submissionId) && isValidSubmission(incoming());

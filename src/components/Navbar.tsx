@@ -291,13 +291,18 @@ export default function Navbar({
                                   highlight={debouncedQuery}
                                 />
                               </h4>
-                              <div className="flex gap-1 mt-1">
+                              <div className="flex items-center gap-1.5 mt-1">
                                 <span
                                   className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}
                                 >
                                   {item.type}
                                 </span>
-                                <span className="text-[10px] text-gray-400">
+                                {item.quality && (
+                                  <span className="text-[8px] font-bold px-1 py-0.5 rounded-sm bg-gray-700 text-white">
+                                    {item.quality}
+                                  </span>
+                                )}
+                                <span className="text-[10px] text-gray-400 ml-auto">
                                   {item.year}
                                 </span>
                               </div>
@@ -391,7 +396,7 @@ export default function Navbar({
 
         {user ? (
           <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
-            <div className="hidden sm:flex items-center gap-2 text-sm text-gray-300">
+            <div className="flex items-center gap-2 text-sm text-gray-300">
               {user.photoURL ? (
                 <img
                   src={user.photoURL}

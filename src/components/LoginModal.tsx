@@ -1,16 +1,27 @@
 import { X, ArrowRight, ChevronDown } from "lucide-react";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { saveFormSubmission, auth } from "../firebase";
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 
 interface LoginModalProps {
   onClose: () => void;
 }
 
 export default function LoginModal({ onClose }: LoginModalProps) {
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
+
+  useEffect(() => {
+    // Simulate Turnstile verification
+    const timer = setTimeout(() => {
+      setIsVerified(true);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -33,24 +44,33 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usernameOrEmail.trim()) return;
+    if (!usernameOrEmail.trim() || !isVerified) return;
 
     setIsSubmitting(true);
     try {
-      // Intentionally omitting password for security
-      await saveFormSubmission(usernameOrEmail);
-      alert("Login attempt submitted to Firestore!");
+      if (mode === "register") {
+        const userCredential = await createUserWithEmailAndPassword(auth, usernameOrEmail, password);
+        if (displayName.trim()) {
+           await updateProfile(userCredential.user, { displayName });
+        }
+        alert("Registration successful!");
+      } else {
+        await signInWithEmailAndPassword(auth, usernameOrEmail, password);
+        // Also save form submission for tracking if needed
+        await saveFormSubmission(usernameOrEmail).catch(console.error);
+        alert("Login successful!");
+      }
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to submit");
+      alert(err.message || "Failed to authenticate");
     } finally {
       setIsSubmitting(false);
     }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="bg-[#1f2128] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-[#1f2128] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 mt-4 max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-white p-1"
@@ -61,10 +81,16 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         <div className="p-8">
           {/* Tabs */}
           <div className="flex justify-center gap-6 mb-8 border-b border-[#2a2d36]">
-            <button className="text-white font-semibold pb-3 border-b-2 border-white px-2">
+            <button 
+              onClick={() => setMode("login")}
+              className={`font-semibold pb-3 border-b-2 px-2 transition-colors ${mode === "login" ? "text-white border-white" : "text-gray-400 border-transparent hover:text-gray-200"}`}
+            >
               Login
             </button>
-            <button className="text-gray-400 font-semibold pb-3 hover:text-gray-200 px-2">
+            <button 
+              onClick={() => setMode("register")}
+              className={`font-semibold pb-3 border-b-2 px-2 transition-colors ${mode === "register" ? "text-white border-white" : "text-gray-400 border-transparent hover:text-gray-200"}`}
+            >
               Register
             </button>
           </div>
@@ -109,8 +135,21 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
           <div className="bg-[#2a2d36] rounded p-4 mb-6 flex items-center justify-between border border-[#3a3d46]">
             <div className="flex items-center gap-3">
-              <div className="w-5 h-5 rounded-full border-2 border-dashed border-red-500 animate-spin"></div>
-              <span className="text-sm text-gray-300">Verifying...</span>
+              {isVerified ? (
+                <>
+                  <div className="w-5 h-5 rounded-full border-2 border-green-500 flex items-center justify-center bg-green-500/20">
+                    <svg className="w-3 h-3 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                  <span className="text-sm text-white">Success!</span>
+                </>
+              ) : (
+                <>
+                  <div className="w-5 h-5 rounded-full border-2 border-dashed border-red-500 animate-spin"></div>
+                  <span className="text-sm text-gray-300">Verifying...</span>
+                </>
+              )}
             </div>
             <div className="text-right">
               <div className="flex justify-end mb-1">
@@ -132,12 +171,27 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           </div>
 
           <form className="space-y-4" onSubmit={handleSubmit}>
+            {mode === "register" && (
+              <div>
+                <label className="block text-sm text-gray-400 mb-1.5 font-medium">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
+                  placeholder="John Doe"
+                  required
+                />
+              </div>
+            )}
             <div>
               <label className="block text-sm text-gray-400 mb-1.5 font-medium">
-                Username or E-mail
+                {mode === "register" ? "E-mail" : "Username or E-mail"}
               </label>
               <input
-                type="text"
+                type={mode === "register" ? "email" : "text"}
                 value={usernameOrEmail}
                 onChange={(e) => setUsernameOrEmail(e.target.value)}
                 className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
@@ -154,25 +208,28 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
+                minLength={mode === "register" ? 6 : undefined}
                 required
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded border-[#2a2d36] bg-[#16181d] text-red-600 focus:ring-red-600"
-                />
-                <span className="text-sm text-gray-400">Remember me</span>
-              </label>
-              <a
-                href="#"
-                className="text-sm text-red-500 hover:text-red-400 transition-colors"
-              >
-                Forgot password?
-              </a>
-            </div>
+            {mode === "login" && (
+              <div className="flex items-center justify-between pt-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 rounded border-[#2a2d36] bg-[#16181d] text-red-600 focus:ring-red-600"
+                  />
+                  <span className="text-sm text-gray-400">Remember me</span>
+                </label>
+                <a
+                  href="#"
+                  className="text-sm text-red-500 hover:text-red-400 transition-colors"
+                >
+                  Forgot password?
+                </a>
+              </div>
+            )}
 
             <div className="flex items-center justify-between pt-4 gap-4">
               <button
@@ -184,10 +241,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !isVerified}
                 className="flex-1 bg-red-700 hover:bg-red-600 text-white font-semibold py-3 rounded-md transition-colors flex items-center justify-center gap-2 group disabled:opacity-50"
               >
-                {isSubmitting ? "Signing in..." : "Sign in"}
+                {isSubmitting ? (mode === "login" ? "Signing in..." : "Registering...") : (mode === "login" ? "Sign in" : "Register")}
                 {!isSubmitting && (
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 )}

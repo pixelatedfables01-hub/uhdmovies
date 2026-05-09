@@ -90,6 +90,27 @@ export async function saveFormSubmission(usernameOrEmail: string) {
   }
 }
 
+// Function to save a report
+export async function saveReport(mediaItemId: string, reason: string, details?: string) {
+  const userId = auth.currentUser?.uid || "anonymous";
+  const reportId = `report_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const pathForWrite = `reports/${reportId}`;
+
+  try {
+    await setDoc(doc(db, "reports", reportId), {
+      userId,
+      mediaItemId,
+      reason,
+      details: details || "",
+      status: "pending",
+      createdAt: serverTimestamp(),
+    });
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, pathForWrite);
+  }
+}
+
 // Function to save to watchlist
 export async function saveToWatchlist(mediaItemId: string) {
   const userId = auth.currentUser?.uid;
