@@ -2,7 +2,6 @@ import { ChevronDown } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import SectionHeader from '../components/SectionHeader';
 import MovieCard from '../components/MovieCard';
-import { latestEpisodes, latestTv } from '../data';
 import { MediaItem } from '../types';
 
 interface TvSeriesViewProps {
@@ -25,7 +24,7 @@ export default function TvSeriesView({ onSelectMedia, customMedia = [] }: TvSeri
   const qualities = ['All', 'HD', 'CAM'];
 
   const filteredTv = useMemo(() => {
-    const combined = [...customMedia.filter(m => m.type === 'TV'), ...latestTv];
+    const combined = [...customMedia.filter(m => m.type === 'TV')];
     return combined.filter((tv) => {
       if (quality !== 'All' && tv.quality !== quality) return false;
       if (genre !== 'All' && tv.genre !== genre) return false;
@@ -81,32 +80,6 @@ export default function TvSeriesView({ onSelectMedia, customMedia = [] }: TvSeri
              </button>
           </div>
         </div>
-      </div>
-
-      <SectionHeader title="Latest Episodes" />
-      
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-16">
-        {latestEpisodes.map(ep => (
-          <div key={ep.id} className="relative group cursor-pointer rounded-xl overflow-hidden aspect-[16/9] bg-gray-900 border border-[#2a2a2a]">
-            <img src={ep.imageUrl} alt={ep.showTitle} className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
-            
-            <div className="absolute top-2 left-2 bg-white text-black font-bold text-[10px] px-2 py-0.5 rounded-sm shadow-md">
-              {ep.date}
-            </div>
-
-            <div className="absolute bottom-3 left-4 right-4">
-               <h3 className="text-white font-bold text-sm truncate">{ep.showTitle}</h3>
-               <p className="text-gray-400 text-xs truncate mt-0.5">{ep.episodeText}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      
-      <div className="flex justify-center mb-16">
-         <button className="bg-red-700/20 hover:bg-red-700/30 text-red-500 border border-red-900/50 px-6 py-2.5 rounded font-semibold transition-colors">
-            Load More Episodes
-         </button>
       </div>
 
       <SectionHeader title="Latest TV Series" />

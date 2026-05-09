@@ -2,7 +2,6 @@ import { ChevronDown } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import SectionHeader from '../components/SectionHeader';
 import MovieCard from '../components/MovieCard';
-import { latestMovies } from '../data';
 import { MediaItem } from '../types';
 
 interface MoviesViewProps {
@@ -25,7 +24,7 @@ export default function MoviesView({ onSelectMedia, customMedia = [] }: MoviesVi
   const qualities = ['All', 'HD', 'CAM'];
 
   const filteredMovies = useMemo(() => {
-    const combined = [...customMedia.filter(m => m.type === 'MOVIE'), ...latestMovies];
+    const combined = [...customMedia.filter(m => m.type === 'MOVIE')];
     return combined.filter((movie) => {
       if (quality !== 'All' && movie.quality !== quality) return false;
       if (genre !== 'All' && movie.genre !== genre) return false;

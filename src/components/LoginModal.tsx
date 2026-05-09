@@ -19,7 +19,11 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       onClose();
     } catch (error) {
       console.error('Google Sign-In Error', error);
-      alert('Failed to sign in with Google');
+      if (window.self !== window.top) {
+         alert('Login failed. Because you are viewing this app inside the AI Studio editor iframe, popups might be blocked. Please click the "Open in new tab" icon (top right arrow) to open the app in a real tab and try logging in again.');
+      } else {
+         alert('Failed to sign in with Google. Ensure Google Sign-In is enabled in your Firebase console.');
+      }
     }
   };
 

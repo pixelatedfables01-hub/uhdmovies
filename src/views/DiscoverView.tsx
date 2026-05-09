@@ -1,6 +1,5 @@
 import MovieCard from '../components/MovieCard';
 import SectionHeader from '../components/SectionHeader';
-import { discoverMovies } from '../data';
 import { MediaItem } from '../types';
 
 interface DiscoverViewProps {
@@ -9,7 +8,7 @@ interface DiscoverViewProps {
 }
 
 export default function DiscoverView({ onSelectMedia, customMedia = [] }: DiscoverViewProps) {
-  const combinedMovies = [...customMedia.filter(m => m.type === 'MOVIE'), ...discoverMovies];
+  const combinedMovies = [...customMedia.filter(m => m.type === 'MOVIE')];
   
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full">
