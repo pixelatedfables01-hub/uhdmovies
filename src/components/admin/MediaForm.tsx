@@ -1,107 +1,197 @@
-import React, { useState, useEffect } from 'react';
-import { MediaItem } from '../../types';
-import { saveMediaItem, updateMediaItem } from '../../firebase';
-import { ArrowLeft, Save, Trash2, Plus } from 'lucide-react';
-import toast from 'react-hot-toast';
+import React, { useState, useEffect } from "react";
+import { MediaItem } from "../../types";
+import {
+  saveMediaItem,
+  updateMediaItem,
+  uploadSubtitleFile,
+} from "../../firebase";
+import {
+  ArrowLeft,
+  Save,
+  Trash2,
+  Plus,
+  ChevronDown,
+  Loader2,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
 interface MediaFormProps {
   initialData?: MediaItem | null;
   onClose: () => void;
-  defaultType?: 'MOVIE' | 'TV';
+  defaultType?: "MOVIE" | "TV";
 }
 
-export default function MediaForm({ initialData, onClose, defaultType = 'MOVIE' }: MediaFormProps) {
+export default function MediaForm({
+  initialData,
+  onClose,
+  defaultType = "MOVIE",
+}: MediaFormProps) {
   const [formData, setFormData] = useState({
-    title: '',
+    title: "",
     type: defaultType,
-    imageUrl: '',
-    bannerUrl: '',
-    videoUrl: '',
-    rating: '',
+    imageUrl: "",
+    bannerUrl: "",
+    videoUrl: "",
+    subtitleUrl: "",
+    rating: "",
     year: new Date().getFullYear().toString(),
-    quality: 'HD',
-    genre: '',
-    country: '',
-    network: '',
-    description: '',
-    duration: '',
-    castString: '',
+    quality: "HD",
+    genre: "",
+    country: "",
+    network: "",
+    description: "",
+    duration: "",
+    castString: "",
     featured: false,
     trending: false,
-    status: 'Published'
+    status: "Published",
   });
-  
-  const [seasons, setSeasons] = useState<{ seasonNumber: number; episodes: { title: string; episodeNumber: number; releaseDate: string; videoUrl: string; }[] }[]>([]);
+
+  const [seasons, setSeasons] = useState<
+    {
+      seasonNumber: number;
+      episodes: {
+        title: string;
+        episodeNumber: number;
+        releaseDate: string;
+        videoUrl: string;
+      }[];
+    }[]
+  >([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (initialData) {
       setFormData({
-        title: initialData.title || '',
-        type: initialData.type || 'MOVIE',
-        imageUrl: initialData.imageUrl || '',
-        bannerUrl: initialData.bannerUrl || '',
-        videoUrl: initialData.videoUrl || '',
-        rating: initialData.rating || '',
+        title: initialData.title || "",
+        type: initialData.type || "MOVIE",
+        imageUrl: initialData.imageUrl || "",
+        bannerUrl: initialData.bannerUrl || "",
+        videoUrl: initialData.videoUrl || "",
+        subtitleUrl: initialData.subtitleUrl || "",
+        rating: initialData.rating || "",
         year: initialData.year || new Date().getFullYear().toString(),
-        quality: initialData.quality || 'HD',
-        genre: initialData.genre || '',
-        country: initialData.country || '',
-        network: initialData.network || '',
-        description: initialData.description || '',
-        duration: initialData.duration || '',
-        castString: initialData.cast ? initialData.cast.join(', ') : '',
+        quality: initialData.quality || "HD",
+        genre: initialData.genre || "",
+        country: initialData.country || "",
+        network: initialData.network || "",
+        description: initialData.description || "",
+        duration: initialData.duration || "",
+        castString: initialData.cast ? initialData.cast.join(", ") : "",
         featured: initialData.featured || false,
         trending: initialData.trending || false,
-        status: initialData.status || 'Published'
+        status: initialData.status || "Published",
       });
-      if (initialData.type === 'TV' && initialData.seasons) {
-        setSeasons(initialData.seasons.map(s => ({
+      if (initialData.type === "TV" && initialData.seasons) {
+        setSeasons(
+          initialData.seasons.map((s) => ({
             ...s,
-            episodes: s.episodes.map(ep => ({
-                title: ep.title || '',
-                episodeNumber: ep.episodeNumber || 1,
-                releaseDate: ep.releaseDate || '',
-                videoUrl: ep.videoUrl || ''
-            }))
-        })));
+            episodes: s.episodes.map((ep) => ({
+              title: ep.title || "",
+              episodeNumber: ep.episodeNumber || 1,
+              releaseDate: ep.releaseDate || "",
+              videoUrl: ep.videoUrl || "",
+              subtitleUrl: ep.subtitleUrl || "",
+            })),
+          })),
+        );
       }
     }
   }, [initialData]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >,
+  ) => {
     const { name, value, type } = e.target;
-    if (type === 'checkbox') {
+    if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
-      setFormData(prev => ({ ...prev, [name]: checked }));
+      setFormData((prev) => ({ ...prev, [name]: checked }));
     } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
+      setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
   const handleAddSeason = () => {
-    setSeasons(prev => [...prev, { seasonNumber: prev.length + 1, episodes: [] }]);
+    setSeasons((prev) => [
+      ...prev,
+      { seasonNumber: prev.length + 1, episodes: [] },
+    ]);
   };
 
   const handleAddEpisode = (seasonIndex: number) => {
-    setSeasons(prev => {
+    setSeasons((prev) => {
       const newSeasons = [...prev];
       newSeasons[seasonIndex].episodes.push({
         title: `Episode ${newSeasons[seasonIndex].episodes.length + 1}`,
         episodeNumber: newSeasons[seasonIndex].episodes.length + 1,
-        releaseDate: '',
-        videoUrl: ''
+        releaseDate: "",
+        videoUrl: "",
+        subtitleUrl: "",
       });
       return newSeasons;
     });
   };
 
-  const handleEpisodeChange = (seasonIndex: number, episodeIndex: number, field: string, value: string) => {
-    setSeasons(prev => {
+  const [uploadingSubtitle, setUploadingSubtitle] = useState(false);
+
+  const handleSubtitleUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    callback: (url: string) => void,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith(".srt") && !file.name.endsWith(".vtt")) {
+      toast.error("Only .srt and .vtt files are supported for subtitles");
+      return;
+    }
+
+    setUploadingSubtitle(true);
+    let fileToUpload = file;
+
+    try {
+      // If SRT, convert to VTT first
+      if (file.name.endsWith(".srt")) {
+        const text = await file.text();
+        // Basic SRT to VTT conversion
+        const vttText =
+          "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+        fileToUpload = new File([vttText], file.name.replace(".srt", ".vtt"), {
+          type: "text/vtt",
+        });
+      } else {
+        const text = await file.text();
+        if (!text.trim().startsWith("WEBVTT")) {
+          const vttText = "WEBVTT\n\n" + text;
+          fileToUpload = new File([vttText], file.name, { type: "text/vtt" });
+        }
+      }
+
+      const url = await uploadSubtitleFile(fileToUpload);
+      callback(url);
+      toast.success("Subtitle uploaded successfully!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to upload subtitle.");
+    } finally {
+      setUploadingSubtitle(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleEpisodeChange = (
+    seasonIndex: number,
+    episodeIndex: number,
+    field: string,
+    value: string,
+  ) => {
+    setSeasons((prev) => {
       const newSeasons = [...prev];
       newSeasons[seasonIndex].episodes[episodeIndex] = {
         ...newSeasons[seasonIndex].episodes[episodeIndex],
-        [field]: value
+        [field]: value,
       };
       return newSeasons;
     });
@@ -110,62 +200,72 @@ export default function MediaForm({ initialData, onClose, defaultType = 'MOVIE' 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.imageUrl) {
-      toast.error('Title and Image URL are required.');
+      toast.error("Title and Image URL are required.");
       return;
     }
 
     setIsSubmitting(true);
-    
+
     try {
       const itemToSave = Object.fromEntries(
-        Object.entries(formData).filter(([key, value]) => value !== '' && key !== 'castString')
+        Object.entries(formData).filter(
+          ([key, value]) => value !== "" && key !== "castString",
+        ),
       ) as any;
-      
+
       if (formData.castString.trim()) {
-        itemToSave.cast = formData.castString.split(',').map(s => s.trim()).filter(s => s !== '');
+        itemToSave.cast = formData.castString
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s !== "");
       }
 
-      if (formData.type === 'TV') {
-         itemToSave.seasons = seasons;
+      if (formData.type === "TV") {
+        itemToSave.seasons = seasons;
       }
-      
+
       if (initialData?.id) {
-          await updateMediaItem(initialData.id, itemToSave);
-          toast.success('Media item updated successfully!');
+        await updateMediaItem(initialData.id, itemToSave);
+        toast.success("Media item updated successfully!");
       } else {
-          await saveMediaItem(itemToSave);
-          toast.success('Media item added successfully!');
+        await saveMediaItem(itemToSave);
+        toast.success("Media item added successfully!");
       }
       onClose();
     } catch (error: any) {
       console.error(error);
-      toast.error(error.message || 'Failed to save media item.');
+      toast.error(error.message || "Failed to save media item.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const inputClass = "w-full bg-white/5 border border-white/10 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-white/10 transition-colors";
-  const labelClass = "text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 block";
+  const inputClass =
+    "w-full bg-white/5 border border-white/10 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-white/10 transition-colors";
+  const labelClass =
+    "text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 block";
 
   return (
     <div className="flex flex-col w-full max-w-4xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-4">
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors text-white">
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-white/10 rounded-full transition-colors text-white"
+          >
             <ArrowLeft className="w-6 h-6" />
           </button>
           <h2 className="text-2xl font-bold text-white">
-            {initialData ? 'Edit Media Item' : 'Add New Media'}
+            {initialData ? "Edit Media Item" : "Add New Media"}
           </h2>
         </div>
-        <button 
+        <button
           onClick={handleSubmit}
           disabled={isSubmitting}
           className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/20"
         >
           <Save className="w-4 h-4" />
-          {isSubmitting ? 'Saving...' : 'Save Changes'}
+          {isSubmitting ? "Saving..." : "Save Changes"}
         </button>
       </div>
 
@@ -173,138 +273,382 @@ export default function MediaForm({ initialData, onClose, defaultType = 'MOVIE' 
         <form className="flex flex-col gap-8">
           {/* Quick Toggles */}
           <div className="flex flex-wrap gap-6 p-4 bg-white/5 rounded-xl border border-white/5">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="featured" checked={formData.featured} onChange={handleChange} className="w-5 h-5 accent-red-600 rounded bg-white/10 border-white/20" />
-                <span className="text-sm font-bold text-white">Featured</span>
-              </label>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" name="trending" checked={formData.trending} onChange={handleChange} className="w-5 h-5 accent-red-600 rounded bg-white/10 border-white/20" />
-                <span className="text-sm font-bold text-white">Trending</span>
-              </label>
-              <div className="h-6 w-px bg-white/10"></div>
-              <label className="flex items-center gap-3">
-                 <span className="text-sm font-bold text-white">Status:</span>
-                 <select name="status" value={formData.status} onChange={handleChange} className="bg-white/10 border border-white/20 rounded px-3 py-1 font-bold text-sm outline-none text-white focus:border-red-500">
-                    <option value="Published">Published</option>
-                    <option value="Draft">Draft</option>
-                 </select>
-              </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="featured"
+                checked={formData.featured}
+                onChange={handleChange}
+                className="w-5 h-5 accent-red-600 rounded bg-white/10 border-white/20"
+              />
+              <span className="text-sm font-bold text-white">Featured</span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="trending"
+                checked={formData.trending}
+                onChange={handleChange}
+                className="w-5 h-5 accent-red-600 rounded bg-white/10 border-white/20"
+              />
+              <span className="text-sm font-bold text-white">Trending</span>
+            </label>
+            <div className="h-6 w-px bg-white/10"></div>
+            <label className="flex items-center gap-3">
+              <span className="text-sm font-bold text-white">Status:</span>
+              <div className="relative">
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleChange}
+                  className="appearance-none bg-white/10 border border-white/20 rounded pl-3 pr-8 py-1 font-bold text-sm outline-none text-white focus:border-red-500"
+                >
+                  <option value="Published">Published</option>
+                  <option value="Draft">Draft</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="flex flex-col">
               <label className={labelClass}>Title *</label>
-              <input type="text" name="title" value={formData.title} onChange={handleChange} className={inputClass} placeholder="e.g. Inception" required />
-            </div>
-            
-            <div className="flex flex-col">
-              <label className={labelClass}>Type *</label>
-              <select name="type" value={formData.type} onChange={handleChange} className={inputClass} required disabled={!!initialData}>
-                <option value="MOVIE">Movie</option>
-                <option value="TV">TV Series</option>
-              </select>
+              <input
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="e.g. Inception"
+                required
+              />
             </div>
 
             <div className="flex flex-col">
-              <label className={labelClass}>Thumbnail Image URL * (Portrait)</label>
-              <input type="text" name="imageUrl" value={formData.imageUrl} onChange={handleChange} className={inputClass} placeholder="https://..." required />
+              <label className={labelClass}>Type *</label>
+              <div className="relative">
+                <select
+                  name="type"
+                  value={formData.type}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                  required
+                  disabled={!!initialData}
+                >
+                  <option value="MOVIE">Movie</option>
+                  <option value="TV">TV Series</option>
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label className={labelClass}>
+                Thumbnail Image URL * (Portrait)
+              </label>
+              <input
+                type="text"
+                name="imageUrl"
+                value={formData.imageUrl}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="https://..."
+                required
+              />
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Banner Image URL (Landscape)</label>
-              <input type="text" name="bannerUrl" value={formData.bannerUrl} onChange={handleChange} className={inputClass} placeholder="https://..." />
+              <input
+                type="text"
+                name="bannerUrl"
+                value={formData.bannerUrl}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="https://..."
+              />
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Year</label>
-              <select name="year" value={formData.year} onChange={handleChange} className={inputClass}>
-                <option value="">Select Year...</option>
-                {Array.from({ length: 50 }, (_, i) => new Date().getFullYear() - i).map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="year"
+                  value={formData.year}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Year...</option>
+                  {Array.from(
+                    { length: 50 },
+                    (_, i) => new Date().getFullYear() - i,
+                  ).map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Rating (IMDb)</label>
-              <select name="rating" value={formData.rating} onChange={handleChange} className={inputClass}>
-                <option value="">Select Rating...</option>
-                {Array.from({ length: 91 }, (_, i) => (10 - i * 0.1).toFixed(1)).map(r => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="rating"
+                  value={formData.rating}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Rating...</option>
+                  {Array.from({ length: 91 }, (_, i) =>
+                    (10 - i * 0.1).toFixed(1),
+                  ).map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Genre</label>
-              <select name="genre" value={formData.genre} onChange={handleChange} className={inputClass}>
-                <option value="">Select Genre...</option>
-                {['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western'].map(g => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="genre"
+                  value={formData.genre}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Genre...</option>
+                  {[
+                    "Action",
+                    "Adventure",
+                    "Animation",
+                    "Comedy",
+                    "Crime",
+                    "Documentary",
+                    "Drama",
+                    "Family",
+                    "Fantasy",
+                    "History",
+                    "Horror",
+                    "Music",
+                    "Mystery",
+                    "Romance",
+                    "Sci-Fi",
+                    "Thriller",
+                    "War",
+                    "Western",
+                  ].map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Quality</label>
-              <select name="quality" value={formData.quality} onChange={handleChange} className={inputClass}>
-                <option value="HD">HD</option>
-                <option value="CAM">CAM</option>
-                <option value="4K">4K</option>
-              </select>
+              <div className="relative">
+                <select
+                  name="quality"
+                  value={formData.quality}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="HD">HD</option>
+                  <option value="CAM">CAM</option>
+                  <option value="4K">4K</option>
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Country</label>
-              <select name="country" value={formData.country} onChange={handleChange} className={inputClass}>
-                <option value="">Select Country...</option>
-                {['USA', 'UK', 'Canada', 'Australia', 'Japan', 'South Korea', 'India', 'France', 'Germany', 'Spain', 'Italy', 'China', 'Brazil', 'Mexico', 'Other'].map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="country"
+                  value={formData.country}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Country...</option>
+                  {[
+                    "USA",
+                    "UK",
+                    "Canada",
+                    "Australia",
+                    "Japan",
+                    "South Korea",
+                    "India",
+                    "France",
+                    "Germany",
+                    "Spain",
+                    "Italy",
+                    "China",
+                    "Brazil",
+                    "Mexico",
+                    "Other",
+                  ].map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Network</label>
-              <select name="network" value={formData.network} onChange={handleChange} className={inputClass}>
-                <option value="">Select Network...</option>
-                {['Netflix', 'HBO', 'Amazon Prime', 'Hulu', 'Disney+', 'Apple TV+', 'AMC', 'BBC', 'Paramount+', 'Peacock', 'Showtime', 'Starz', 'The CW', 'Other'].map(n => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  name="network"
+                  value={formData.network}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Network...</option>
+                  {[
+                    "Netflix",
+                    "HBO",
+                    "Amazon Prime",
+                    "Hulu",
+                    "Disney+",
+                    "Apple TV+",
+                    "AMC",
+                    "BBC",
+                    "Paramount+",
+                    "Peacock",
+                    "Showtime",
+                    "Starz",
+                    "The CW",
+                    "Other",
+                  ].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
-            
+
             <div className="flex flex-col md:col-span-2">
-              <label className={labelClass}>Duration (e.g. 2h 30m / 120 min)</label>
-              <input type="text" name="duration" value={formData.duration} onChange={handleChange} className={inputClass} placeholder="e.g. 1h 45m" />
+              <label className={labelClass}>
+                Duration (e.g. 2h 30m / 120 min)
+              </label>
+              <input
+                type="text"
+                name="duration"
+                value={formData.duration}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="e.g. 1h 45m"
+              />
             </div>
 
             <div className="flex flex-col md:col-span-2">
               <label className={labelClass}>Cast (Comma Separated)</label>
-              <input type="text" name="castString" value={formData.castString} onChange={handleChange} className={inputClass} placeholder="e.g. Leonardo DiCaprio, Joseph Gordon-Levitt" />
+              <input
+                type="text"
+                name="castString"
+                value={formData.castString}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="e.g. Leonardo DiCaprio, Joseph Gordon-Levitt"
+              />
             </div>
 
             <div className="flex flex-col md:col-span-2">
               <label className={labelClass}>Description</label>
-              <textarea name="description" value={formData.description} onChange={handleChange} className={`${inputClass} min-h-[120px] resize-y`} placeholder="Movie or TV Show description..." />
+              <textarea
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                className={`${inputClass} min-h-[120px] resize-y`}
+                placeholder="Movie or TV Show description..."
+              />
             </div>
 
-            {formData.type === 'MOVIE' && (
-              <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl">
-                <label className={labelClass}>Video URL (Movie Only)</label>
-                <input type="text" name="videoUrl" value={formData.videoUrl} onChange={handleChange} className={inputClass} placeholder="https://..." />
+            {formData.type === "MOVIE" && (
+              <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
+                <div>
+                  <label className={labelClass}>Video URL (Movie Only)</label>
+                  <input
+                    type="text"
+                    name="videoUrl"
+                    value={formData.videoUrl}
+                    onChange={handleChange}
+                    className={inputClass}
+                    placeholder="https://..."
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>
+                    Subtitle URL (.vtt / .srt)
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      name="subtitleUrl"
+                      value={formData.subtitleUrl}
+                      onChange={handleChange}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                    <label
+                      className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
+                    >
+                      {uploadingSubtitle ? (
+                        <Loader2 className="w-4 h-4 animate-spin inline mr-1" />
+                      ) : null}
+                      Upload
+                      <input
+                        type="file"
+                        accept=".srt,.vtt"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleSubtitleUpload(e, (url) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              subtitleUrl: url,
+                            })),
+                          )
+                        }
+                        disabled={uploadingSubtitle}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             )}
           </div>
 
-          {formData.type === 'TV' && (
+          {formData.type === "TV" && (
             <div className="mt-8 border-t border-white/10 pt-8">
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h4 className="text-xl font-bold text-white mb-1">Seasons & Episodes</h4>
-                  <p className="text-sm text-gray-400">Manage structure and video URLs for episodes.</p>
+                  <h4 className="text-xl font-bold text-white mb-1">
+                    Seasons & Episodes
+                  </h4>
+                  <p className="text-sm text-gray-400">
+                    Manage structure and video URLs for episodes.
+                  </p>
                 </div>
-                <button type="button" onClick={handleAddSeason} className="flex items-center gap-2 font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition">
+                <button
+                  type="button"
+                  onClick={handleAddSeason}
+                  className="flex items-center gap-2 font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition"
+                >
                   <Plus className="w-4 h-4" />
                   ADD SEASON
                 </button>
@@ -312,53 +656,132 @@ export default function MediaForm({ initialData, onClose, defaultType = 'MOVIE' 
 
               <div className="flex flex-col gap-8">
                 {seasons.map((season, sIdx) => (
-                  <div key={sIdx} className="bg-gray-900/50 border border-white/5 rounded-xl p-6 shadow-lg">
+                  <div
+                    key={sIdx}
+                    className="bg-gray-900/50 border border-white/5 rounded-xl p-6 shadow-lg"
+                  >
                     <div className="flex items-center justify-between mb-6 border-b border-white/5 pb-4">
-                      <h5 className="text-lg font-bold text-white">Season {season.seasonNumber}</h5>
-                      <button type="button" onClick={() => handleAddEpisode(sIdx)} className="flex items-center gap-2 text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-full transition">
+                      <h5 className="text-lg font-bold text-white">
+                        Season {season.seasonNumber}
+                      </h5>
+                      <button
+                        type="button"
+                        onClick={() => handleAddEpisode(sIdx)}
+                        className="flex items-center gap-2 text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-full transition"
+                      >
                         <Plus className="w-3 h-3" />
                         ADD EPISODE
                       </button>
                     </div>
-                    
+
                     {season.episodes.length > 0 ? (
                       <div className="flex flex-col gap-4">
                         {season.episodes.map((ep, eIdx) => (
-                          <div key={eIdx} className="flex flex-col md:flex-row gap-4 items-start md:items-center bg-white/5 p-4 rounded-lg border border-white/5">
-                            <div className="w-12 shrink-0 text-sm font-bold text-gray-500">E{ep.episodeNumber}</div>
-                            <div className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
-                              <input 
-                                type="text" 
-                                value={ep.title} 
-                                onChange={(e) => handleEpisodeChange(sIdx, eIdx, 'title', e.target.value)} 
-                                className={inputClass} 
-                                placeholder="Episode Title" 
+                          <div
+                            key={eIdx}
+                            className="flex flex-col md:flex-row gap-4 items-start md:items-center bg-white/5 p-4 rounded-lg border border-white/5"
+                          >
+                            <div className="w-12 shrink-0 text-sm font-bold text-gray-500">
+                              E{ep.episodeNumber}
+                            </div>
+                            <div className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
+                              <input
+                                type="text"
+                                value={ep.title}
+                                onChange={(e) =>
+                                  handleEpisodeChange(
+                                    sIdx,
+                                    eIdx,
+                                    "title",
+                                    e.target.value,
+                                  )
+                                }
+                                className={inputClass}
+                                placeholder="Episode Title"
                               />
-                              <input 
-                                type="text" 
-                                value={ep.releaseDate || ''} 
-                                onChange={(e) => handleEpisodeChange(sIdx, eIdx, 'releaseDate', e.target.value)} 
-                                className={inputClass} 
-                                placeholder="Release Date" 
+                              <input
+                                type="text"
+                                value={ep.releaseDate || ""}
+                                onChange={(e) =>
+                                  handleEpisodeChange(
+                                    sIdx,
+                                    eIdx,
+                                    "releaseDate",
+                                    e.target.value,
+                                  )
+                                }
+                                className={inputClass}
+                                placeholder="Release Date"
                               />
-                              <input 
-                                type="text" 
-                                value={ep.videoUrl || ''} 
-                                onChange={(e) => handleEpisodeChange(sIdx, eIdx, 'videoUrl', e.target.value)} 
-                                className={inputClass} 
-                                placeholder="Video URL" 
+                              <input
+                                type="text"
+                                value={ep.videoUrl || ""}
+                                onChange={(e) =>
+                                  handleEpisodeChange(
+                                    sIdx,
+                                    eIdx,
+                                    "videoUrl",
+                                    e.target.value,
+                                  )
+                                }
+                                className={inputClass}
+                                placeholder="Video URL"
                               />
+                              <div className="relative flex items-center">
+                                <input
+                                  type="text"
+                                  value={ep.subtitleUrl || ""}
+                                  onChange={(e) =>
+                                    handleEpisodeChange(
+                                      sIdx,
+                                      eIdx,
+                                      "subtitleUrl",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className={inputClass}
+                                  placeholder="Subtitle URL"
+                                />
+                                <label
+                                  className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
+                                >
+                                  {uploadingSubtitle ? (
+                                    <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
+                                  ) : null}
+                                  Upload
+                                  <input
+                                    type="file"
+                                    accept=".srt,.vtt"
+                                    className="hidden"
+                                    onChange={(e) =>
+                                      handleSubtitleUpload(e, (url) =>
+                                        handleEpisodeChange(
+                                          sIdx,
+                                          eIdx,
+                                          "subtitleUrl",
+                                          url,
+                                        ),
+                                      )
+                                    }
+                                    disabled={uploadingSubtitle}
+                                  />
+                                </label>
+                              </div>
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-sm text-gray-500 italic p-4 text-center border border-dashed border-white/10 rounded-lg">No episodes added to this season yet.</div>
+                      <div className="text-sm text-gray-500 italic p-4 text-center border border-dashed border-white/10 rounded-lg">
+                        No episodes added to this season yet.
+                      </div>
                     )}
                   </div>
                 ))}
                 {seasons.length === 0 && (
-                  <div className="text-center p-8 text-gray-500 font-medium">No seasons created yet. Click "Add Season" to start.</div>
+                  <div className="text-center p-8 text-gray-500 font-medium">
+                    No seasons created yet. Click "Add Season" to start.
+                  </div>
                 )}
               </div>
             </div>

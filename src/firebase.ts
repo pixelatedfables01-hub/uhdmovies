@@ -1,22 +1,34 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, User } from 'firebase/auth';
-import { getFirestore, doc, setDoc, serverTimestamp, getDocFromServer, collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { useState, useEffect } from 'react';
-import { MediaItem } from './types';
-import firebaseConfig from '../firebase-applet-config.json';
-
+import { initializeApp } from "firebase/app";
+import { getAuth, onAuthStateChanged, User } from "firebase/auth";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  serverTimestamp,
+  getDocFromServer,
+  collection,
+  onSnapshot,
+  query,
+  orderBy,
+  deleteDoc,
+} from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { useState, useEffect } from "react";
+import { MediaItem } from "./types";
+import firebaseConfig from "../firebase-applet-config.json";
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId); // CRITICAL: required
 export const auth = getAuth();
+export const storage = getStorage(app);
 
 enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
+  CREATE = "create",
+  UPDATE = "update",
+  DELETE = "delete",
+  LIST = "list",
+  GET = "get",
+  WRITE = "write",
 }
 
 interface FirestoreErrorInfo {
@@ -33,10 +45,14 @@ interface FirestoreErrorInfo {
       providerId?: string | null;
       email?: string | null;
     }[];
-  }
+  };
 }
 
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+) {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
@@ -45,15 +61,16 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
     },
     operationType,
-    path
+    path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  console.error("Firestore Error: ", JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -62,10 +79,10 @@ export async function saveFormSubmission(usernameOrEmail: string) {
   const submissionId = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   const pathForWrite = `submissions/${submissionId}`;
   try {
-    await setDoc(doc(db, 'submissions', submissionId), {
+    await setDoc(doc(db, "submissions", submissionId), {
       usernameOrEmail,
       createdAt: serverTimestamp(),
-      ...(auth.currentUser?.uid && { userId: auth.currentUser.uid })
+      ...(auth.currentUser?.uid && { userId: auth.currentUser.uid }),
     });
     return true;
   } catch (error) {
@@ -77,17 +94,17 @@ export async function saveFormSubmission(usernameOrEmail: string) {
 export async function saveToWatchlist(mediaItemId: string) {
   const userId = auth.currentUser?.uid;
   if (!userId) {
-    throw new Error('User must be authenticated to add to watchlist');
+    throw new Error("User must be authenticated to add to watchlist");
   }
 
   const watchlistItemId = `wl_${userId}_${mediaItemId}`;
   const pathForWrite = `watchlist/${watchlistItemId}`;
-  
+
   try {
-    await setDoc(doc(db, 'watchlist', watchlistItemId), {
+    await setDoc(doc(db, "watchlist", watchlistItemId), {
       userId,
       mediaItemId,
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(),
     });
     return true;
   } catch (error) {
@@ -99,10 +116,14 @@ export async function saveToWatchlist(mediaItemId: string) {
 export async function saveMediaItem(mediaData: any) {
   const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   const pathForWrite = `media/${mediaId}`;
-  
+
   try {
-    const itemToSave = { ...mediaData, id: mediaId, createdAt: serverTimestamp() };
-    await setDoc(doc(db, 'media', mediaId), itemToSave);
+    const itemToSave = {
+      ...mediaData,
+      id: mediaId,
+      createdAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, "media", mediaId), itemToSave);
     return itemToSave;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, pathForWrite);
@@ -111,32 +132,47 @@ export async function saveMediaItem(mediaData: any) {
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
   const pathForWrite = `media/${mediaId}`;
-  
+
   try {
-    await setDoc(doc(db, 'media', mediaId), mediaData, { merge: true });
+    await setDoc(doc(db, "media", mediaId), mediaData, { merge: true });
     return true;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, pathForWrite);
   }
 }
 
-import { deleteDoc } from 'firebase/firestore';
+import { deleteDoc } from "firebase/firestore";
 
 export async function deleteMediaItem(mediaId: string) {
   const pathForDelete = `media/${mediaId}`;
   try {
-    await deleteDoc(doc(db, 'media', mediaId));
+    await deleteDoc(doc(db, "media", mediaId));
     return true;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, pathForDelete);
   }
 }
 
+export async function uploadSubtitleFile(file: File): Promise<string> {
+  const pathForWrite = `subtitles/${Date.now()}_${file.name}`;
+  try {
+    const storageRef = ref(storage, pathForWrite);
+    const snapshot = await uploadBytes(storageRef, file);
+    return await getDownloadURL(snapshot.ref);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, pathForWrite);
+    throw error;
+  }
+}
+
 async function testConnection() {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(db, "test", "connection"));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
+    if (
+      error instanceof Error &&
+      error.message.includes("the client is offline")
+    ) {
       console.error("Please check your Firebase configuration.");
     }
   }
@@ -148,33 +184,37 @@ export function useMediaData() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const q = query(collection(db, 'media'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const items: MediaItem[] = [];
-      snapshot.forEach(doc => {
-        const itemData = doc.data();
-        items.push({
-          id: doc.id,
-          title: itemData.title || 'Untitled',
-          type: itemData.type || 'MOVIE',
-          imageUrl: itemData.imageUrl || '',
-          rating: itemData.rating || '',
-          year: itemData.year || '',
-          quality: itemData.quality || 'HD',
-          genre: itemData.genre || '',
-          country: itemData.country || '',
-          network: itemData.network || '',
-          description: itemData.description || '',
-          cast: itemData.cast || [],
-          seasons: itemData.seasons || [],
-        } as MediaItem);
-      });
-      setData(items);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'media');
-      setLoading(false);
-    });
+    const q = query(collection(db, "media"), orderBy("createdAt", "desc"));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items: MediaItem[] = [];
+        snapshot.forEach((doc) => {
+          const itemData = doc.data();
+          items.push({
+            id: doc.id,
+            title: itemData.title || "Untitled",
+            type: itemData.type || "MOVIE",
+            imageUrl: itemData.imageUrl || "",
+            rating: itemData.rating || "",
+            year: itemData.year || "",
+            quality: itemData.quality || "HD",
+            genre: itemData.genre || "",
+            country: itemData.country || "",
+            network: itemData.network || "",
+            description: itemData.description || "",
+            cast: itemData.cast || [],
+            seasons: itemData.seasons || [],
+          } as MediaItem);
+        });
+        setData(items);
+        setLoading(false);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, "media");
+        setLoading(false);
+      },
+    );
 
     return () => unsubscribe();
   }, []);
@@ -194,14 +234,18 @@ export function useAuth() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
-      
-      const adminEmails = ['moviesclip808@gmail.com'];
+
+      const adminEmails = ["moviesclip808@gmail.com"];
       const env = (import.meta as any).env;
       if (env && env.VITE_ADMIN_EMAILS) {
-        adminEmails.push(...env.VITE_ADMIN_EMAILS.split(',').map((e: string) => e.trim()));
+        adminEmails.push(
+          ...env.VITE_ADMIN_EMAILS.split(",").map((e: string) => e.trim()),
+        );
       }
-      
-      setIsAdmin(!!currentUser?.email && adminEmails.includes(currentUser.email));
+
+      setIsAdmin(
+        !!currentUser?.email && adminEmails.includes(currentUser.email),
+      );
       setLoading(false);
     });
 

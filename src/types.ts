@@ -3,6 +3,7 @@ export interface Episode {
   episodeNumber: number;
   releaseDate?: string;
   videoUrl?: string;
+  subtitleUrl?: string;
 }
 
 export interface Season {
@@ -17,7 +18,7 @@ export interface MediaItem {
   duration?: string;
   rating: string;
   quality: string;
-  type: 'MOVIE' | 'TV';
+  type: "MOVIE" | "TV";
   imageUrl: string;
   bannerUrl?: string;
   genre?: string;
@@ -27,10 +28,18 @@ export interface MediaItem {
   cast?: string[];
   seasons?: Season[];
   videoUrl?: string;
+  subtitleUrl?: string;
   featured?: boolean;
   trending?: boolean;
-  status?: 'Published' | 'Draft';
+  status?: "Published" | "Draft";
   createdAt?: any;
 }
 
-export type ViewState = 'home' | 'discover' | 'movies' | 'tv-series' | 'channels' | 'watch' | 'admin';
+export type ViewState =
+  | "home"
+  | "discover"
+  | "movies"
+  | "tv-series"
+  | "channels"
+  | "watch"
+  | "admin";

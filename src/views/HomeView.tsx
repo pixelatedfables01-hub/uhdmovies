@@ -1,5 +1,6 @@
 import { ViewState, MediaItem } from '../types';
-import { Search } from 'lucide-react';
+import { Search, Star, TrendingUp } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
@@ -8,6 +9,84 @@ interface HomeViewProps {
 }
 
 export default function HomeView({ setCurrentView, onSelectMedia, customMedia }: HomeViewProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [apiResults, setApiResults] = useState<MediaItem[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  
+  const trendingSearches = [
+    "Inception",
+    "Breaking Bad",
+    "Avengers",
+    "Stranger Things",
+  ];
+
+  useEffect(() => {
+    const stored = localStorage.getItem("recentSearches");
+    if (stored) {
+      try {
+        setRecentSearches(JSON.parse(stored));
+      } catch (e) {}
+    }
+  }, []);
+
+  const handleSearchCommit = (query: string) => {
+    if (!query.trim()) return;
+    const q = query.trim();
+    const updatedSearches = [q, ...recentSearches.filter((s) => s !== q)].slice(0, 5);
+    setRecentSearches(updatedSearches);
+    localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (debouncedQuery.trim().length >= 3) {
+      setIsSearching(true);
+      fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}`)
+        .then((res) => res.json())
+        .then((data) => setApiResults(data.results || []))
+        .catch(console.error)
+        .finally(() => setIsSearching(false));
+    } else {
+      setApiResults([]);
+    }
+  }, [debouncedQuery]);
+
+  useEffect(() => {
+    setSelectedIndex(-1);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const HighlightMatch = ({ text, highlight }: { text: string; highlight: string }) => {
+    if (!highlight.trim() || highlight.length < 3) return <span>{text}</span>;
+    const regex = new RegExp(`(${highlight})`, "gi");
+    const parts = text.split(regex);
+    return (
+      <span>
+        {parts.map((part, i) =>
+          regex.test(part) ? <span key={i} className="text-red-500 bg-red-500/10 rounded px-0.5">{part}</span> : <span key={i}>{part}</span>
+        )}
+      </span>
+    );
+  };
+
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111]">
       <div className="flex items-center gap-1 mb-8 scale-150">
@@ -22,15 +101,150 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
         The best option for watching movies online in HD quality
       </p>
 
-      <div className="flex w-full max-w-3xl gap-4 mb-6">
+      <div className="flex w-full max-w-3xl gap-4 mb-6 relative" ref={searchRef}>
         <div className="flex-grow relative">
           <input 
             type="text" 
             placeholder="Search for movies, TV shows..." 
-            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] text-white rounded-full px-6 py-4 focus:outline-none focus:border-red-600 transition-colors"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setIsSearchOpen(true);
+            }}
+            onFocus={() => setIsSearchOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                if (selectedIndex >= 0 && selectedIndex < apiResults.length) {
+                  onSelectMedia(apiResults[selectedIndex]);
+                  handleSearchCommit(searchQuery);
+                  setIsSearchOpen(false);
+                  setSearchQuery("");
+                } else {
+                  handleSearchCommit(searchQuery);
+                }
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSelectedIndex((prev) => Math.min(prev + 1, apiResults.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSelectedIndex((prev) => Math.max(prev - 1, -1));
+              }
+            }}
+            className={`w-full bg-[#1a1a1a] border text-white rounded-full px-6 py-4 focus:outline-none transition-colors ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] hover:border-gray-500'}`}
           />
+          
+          {isSearchOpen && (
+            <div className="absolute top-full left-0 right-0 mt-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50 text-left">
+              <div className="p-4">
+                {searchQuery.trim().length >= 3 ? (
+                  <>
+                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
+                      Search Results for "{searchQuery}"
+                    </h3>
+                    {isSearching ? (
+                      <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
+                        <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                        Searching...
+                      </div>
+                    ) : apiResults.length > 0 ? (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {apiResults.map((item, index) => (
+                          <div
+                            key={item.id}
+                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#333] border border-gray-600" : "hover:bg-[#222] border border-transparent"}`}
+                            onClick={() => {
+                              handleSearchCommit(searchQuery);
+                              onSelectMedia(item);
+                              setIsSearchOpen(false);
+                              setSearchQuery("");
+                            }}
+                          >
+                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                              />
+                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                                <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
+                                {item.rating}
+                              </div>
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-bold text-white truncate">
+                                <HighlightMatch text={item.title} highlight={debouncedQuery} />
+                              </h4>
+                              <div className="flex gap-1 mt-1 justify-between flex-wrap items-center">
+                                <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}>
+                                  {item.type}
+                                </span>
+                                <span className="text-[10px] text-gray-400">
+                                  {item.year}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-gray-500 text-sm">
+                        No results found for "{searchQuery}"
+                      </div>
+                    )}
+                  </>
+                ) : searchQuery.trim().length > 0 && searchQuery.trim().length < 3 ? (
+                  <div className="text-center py-8 text-gray-500 text-sm">
+                    Type at least 3 characters to search...
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row gap-6 relative">
+                    {recentSearches.length > 0 && (
+                      <div className="sm:flex-1 flex flex-col gap-2 sm:border-r border-[#333] sm:pr-4">
+                        <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
+                          Recent Searches
+                        </h3>
+                        {recentSearches.map((query, i) => (
+                          <div
+                            key={i}
+                            className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-white transition-colors"
+                            onClick={() => {
+                              setSearchQuery(query);
+                              setIsSearchOpen(true);
+                            }}
+                          >
+                            <Search className="w-4 h-4 text-gray-500" />
+                            {query}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="sm:flex-1 flex flex-col gap-2 pl-2">
+                      <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-red-500" /> Trending
+                      </h3>
+                      {trendingSearches.map((query, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-gray-300 hover:text-white transition-colors"
+                          onClick={() => {
+                            setSearchQuery(query);
+                            setIsSearchOpen(true);
+                          }}
+                        >
+                          {query}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-        <button className="bg-red-700 hover:bg-red-600 text-white font-semibold rounded-full px-8 py-4 transition-colors">
+        <button 
+          onClick={() => handleSearchCommit(searchQuery)}
+          className="hidden sm:block bg-red-700 hover:bg-red-600 text-white font-semibold rounded-full px-8 py-4 transition-colors"
+        >
           Search
         </button>
       </div>

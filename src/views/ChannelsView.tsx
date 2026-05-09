@@ -6,12 +6,26 @@ export default function ChannelsView() {
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <div className="flex gap-4 mb-8">
-        <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 font-medium hover:bg-[#222]">
-          TV Genres <ChevronDown className="w-3 h-3" />
-        </button>
-        <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 font-medium hover:bg-[#222]">
-          TV Years <ChevronDown className="w-3 h-3" />
-        </button>
+        <div className="relative">
+          <select className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-10 py-2 text-sm text-gray-300 font-medium hover:bg-[#222] appearance-none focus:outline-none cursor-pointer">
+            <option>TV Genres</option>
+            <option value="Action">Action</option>
+            <option value="Comedy">Comedy</option>
+            <option value="Drama">Drama</option>
+            <option value="Sci-Fi">Sci-Fi</option>
+          </select>
+          <ChevronDown className="w-3 h-3 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
+        <div className="relative">
+          <select className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-10 py-2 text-sm text-gray-300 font-medium hover:bg-[#222] appearance-none focus:outline-none cursor-pointer">
+            <option>TV Years</option>
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+          </select>
+          <ChevronDown className="w-3 h-3 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
       </div>
 
       <SectionHeader title="Channels" />
@@ -26,6 +40,7 @@ export default function ChannelsView() {
               <img
                 src={channel.logoUrl}
                 alt={channel.name}
+                referrerPolicy="no-referrer"
                 className={`max-w-full max-h-16 object-contain group-hover:scale-110 transition-transform duration-300 ${channel.invert ? "filter invert brightness-0" : ""}`}
               />
             </div>
