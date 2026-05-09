@@ -1,0 +1,275 @@
+import { MediaItem } from '../types';
+import { Play, Flag, X as CloseIcon, ChevronLeft, Plus, MessageCircle, Send, Check } from 'lucide-react';
+import { useState } from 'react';
+import { saveToWatchlist } from '../firebase';
+
+interface WatchViewProps {
+  item: MediaItem;
+  onBack: () => void;
+}
+
+export default function WatchView({ item, onBack }: WatchViewProps) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [isAdded, setIsAdded] = useState(false);
+
+  // For TV Shows, track selected episode
+  const isSeries = item.type === 'TV';
+  const defaultSeason = item.seasons?.[0];
+  const defaultEpisode = defaultSeason?.episodes?.[0];
+  const [selectedSeason, setSelectedSeason] = useState(defaultSeason);
+  const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const currentVideoUrl = isSeries ? selectedEpisode?.videoUrl : item.videoUrl;
+
+  const handlePlay = () => {
+    if (currentVideoUrl) {
+      setIsPlaying(true);
+    } else {
+      alert('No video URL available for this item.');
+    }
+  };
+
+  const handleAddToWatchlist = async () => {
+    setIsAdding(true);
+    try {
+      await saveToWatchlist(item.id);
+      setIsAdded(true);
+      alert('Added to watchlist!');
+    } catch (error: any) {
+      console.error(error);
+      alert(error.message || 'Failed to add to watchlist. Are you logged in?');
+    } finally {
+      setIsAdding(false);
+    }
+  };
+  
+  return (
+    <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
+      
+      {/* Top filter bar (Simulated from images) */}
+      <div className="flex justify-between items-center w-full max-w-6xl mb-8">
+         <div className="flex gap-4">
+            <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
+              Genres <ChevronLeft className="w-3 h-3 -rotate-90" />
+            </button>
+            <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
+              Years <ChevronLeft className="w-3 h-3 -rotate-90" />
+            </button>
+         </div>
+         <div className="relative flex items-center">
+            <input 
+              type="text"
+              placeholder="Movie, Series or IMDB ID"
+              className="bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-l-full pl-5 pr-4 py-2 w-64 focus:border-gray-500 focus:outline-none"
+            />
+            <button className="bg-red-700 hover:bg-red-600 border border-red-700 text-white px-5 py-2 rounded-r-full text-sm font-semibold transition-colors">
+              Search
+            </button>
+         </div>
+      </div>
+
+      <div className="w-full max-w-6xl flex flex-col gap-6">
+
+        {/* Action bar above player (for Series only in the image) */}
+        {isSeries && (
+          <div className="flex gap-4">
+             <button onClick={onBack} className="bg-red-700/80 hover:bg-red-700 w-10 h-10 rounded flex items-center justify-center transition-colors">
+               <ChevronLeft className="text-white w-5 h-5" />
+             </button>
+             <button className="bg-red-700 hover:bg-red-600 text-white px-6 py-2 rounded font-semibold text-sm transition-colors">
+               Series Home
+             </button>
+          </div>
+        )}
+
+        {/* Video Player Area */}
+        <div className="w-full aspect-[21/9] md:aspect-[16/9] bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group">
+          {isPlaying && currentVideoUrl ? (
+            <iframe 
+               src={currentVideoUrl} 
+               className="absolute inset-0 w-full h-full border-0" 
+               allowFullScreen 
+               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            />
+          ) : (
+            <>
+              <img src={item.imageUrl} alt={item.title} className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
+              <div className="absolute inset-0 bg-black/30"></div>
+              
+              <button 
+                onClick={handlePlay}
+                className="relative w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 z-10"
+              >
+                <Play className="fill-black w-8 h-8 ml-1" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Below Player Actions */}
+        <div className="flex justify-between items-center py-2">
+          <button className="bg-red-900/60 hover:bg-red-900/80 text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-colors text-sm">
+            <Flag className="w-4 h-4" /> Report
+          </button>
+          
+          <div className="flex gap-2">
+             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-white">
+                <CloseIcon className="w-4 h-4" /> {/* X icon */}
+             </button>
+             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-green-500">
+                <MessageCircle className="w-4 h-4" /> {/* WhatsApp fallback */}
+             </button>
+             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-blue-500">
+                <Send className="w-4 h-4" /> {/* Telegram fallback */}
+             </button>
+          </div>
+        </div>
+
+        {isSeries ? (
+          <div className="flex flex-col gap-6 mt-8">
+            <div className="flex items-center gap-3">
+               <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white"><path d="M2 11h20v2H2zm0-4h20v2H2zm0 8h20v2H2z" /></svg>
+               <h2 className="text-2xl font-bold text-white">{item.title} Seasons and Episodes</h2>
+            </div>
+            
+            {item.seasons && item.seasons.length > 0 ? (
+              <div className="flex flex-col gap-8">
+                {item.seasons.map((season) => (
+                  <div key={season.seasonNumber} className="flex flex-col gap-4">
+                    <h3 className="text-lg font-bold text-white border-b border-[#2a2a2a] pb-2">Season {season.seasonNumber}</h3>
+                    {season.episodes.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {season.episodes.map(ep => (
+                          <div 
+                            key={ep.episodeNumber} 
+                            onClick={() => {
+                              setSelectedSeason(season);
+                              setSelectedEpisode(ep);
+                              setIsPlaying(!!ep.videoUrl);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className={`p-4 rounded-lg flex flex-col gap-1 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? 'bg-red-900/20 border-red-700' : 'bg-[#111] border-[#2a2a2a] hover:border-[#444]'}`}
+                          >
+                             {ep.releaseDate && <span className="text-[10px] text-gray-500 font-bold uppercase">{ep.releaseDate}</span>}
+                             <h3 className="text-white font-bold text-sm">Season {season.seasonNumber} / Episode {ep.episodeNumber}</h3>
+                             <p className="text-xs text-gray-400">{ep.title}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-gray-500 text-sm">No episodes available.</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              // Mock fallback
+              <>
+                <div className="flex gap-3 mb-4">
+                  <button className="bg-[#1a1a1a] hover:bg-[#222] text-gray-400 px-5 py-2 rounded md font-medium text-sm border border-[#2a2a2a]">Season 1</button>
+                  <button className="bg-red-700 text-white px-5 py-2 rounded md font-medium text-sm">Season 2</button>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                   {[1, 2, 3, 4].map(ep => (
+                      <div key={ep} className="bg-[#111] p-4 rounded-lg flex flex-col gap-1 border border-[#2a2a2a] hover:border-[#444] cursor-pointer transition-colors">
+                         <span className="text-[10px] text-gray-500 font-bold uppercase">06 MAY 2026</span>
+                         <h3 className="text-white font-bold text-sm">Season 2 / Episode {ep}</h3>
+                         <p className="text-xs text-gray-400">{['Dating the Deadpool Killer', 'Primetime Predator', 'A Fatal Attraction', 'Ride or Die'][ep-1]}</p>
+                      </div>
+                   ))}
+                </div>
+              </>
+            )}
+
+            {item.description && (
+               <div className="mt-8">
+                 <h3 className="text-white font-bold text-xl mb-4">Description</h3>
+                 <p className="text-sm leading-relaxed text-gray-300">
+                   {item.description}
+                 </p>
+               </div>
+            )}
+            
+            {item.cast && item.cast.length > 0 && (
+               <div className="w-full mt-4 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+                 <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
+                 <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
+                   {item.cast.map((actor, i) => (
+                     <div key={i} className="flex flex-col items-center gap-3 shrink-0">
+                       <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
+                         <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`} alt={actor} className="w-full h-full object-cover" />
+                       </div>
+                       <span className="text-xs font-bold text-white text-center max-w-[80px]">{actor}</span>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+            )}
+          </div>
+        ) : (
+          <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
+             <div className="w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50">
+                <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+             </div>
+             <div className="flex flex-col max-w-3xl">
+                <h1 className="text-4xl text-white font-bold mb-2">{item.title} <span className="text-gray-400">({item.year})</span></h1>
+                <p className="text-gray-400 text-sm mb-4">Subtitle text here</p>
+                
+                <div className="flex items-center gap-4 text-xs font-semibold text-gray-300 mb-6 flex-wrap">
+                   <div className="flex gap-2">
+                     <span className="bg-yellow-500 text-black px-1.5 rounded-sm">IMDb</span>
+                     <span>{item.rating}</span>
+                   </div>
+                   <span><span className="text-gray-500">Genre:</span> Action, Comedy</span>
+                   {item.duration && <span><span className="text-gray-500">Duration:</span> {item.duration}</span>}
+                   <span><span className="text-gray-500">Country:</span> USA</span>
+                   <span><span className="text-gray-500">Director:</span> Unknown</span>
+                </div>
+
+                <div className="flex gap-4 mb-8">
+                  <button className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors">
+                     <Play className="w-4 h-4" /> Trailer
+                  </button>
+                  <button className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors">
+                     <svg className="w-4 h-4 fill-white flex-shrink-0" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                     Like
+                  </button>
+                  <button 
+                    onClick={handleAddToWatchlist}
+                    disabled={isAdding || isAdded}
+                    className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors disabled:opacity-75"
+                  >
+                     {isAdded ? <Check className="w-4 h-4 text-green-500" /> : <Plus className="w-4 h-4" />}
+                     {isAdded ? 'Added' : 'Add'}
+                  </button>
+                </div>
+
+                <p className="text-sm leading-relaxed text-gray-300">
+                  {item.description || 'This sophisticated romantic comedy masterfully explores the intricate dance of second chances and unforeseen possibilities. At its heart is a formidable woman, whose unwavering resolve propels her on a journey of self-discovery, ultimately leading her to confront past injustices and forge a radiant new path. The narrative, both witty and poignant, promises an engaging cinematic experience.'}
+                </p>
+             </div>
+          </div>
+        )}
+        
+        {!isSeries && item.cast && item.cast.length > 0 && (
+           <div className="w-full mb-12 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+             <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
+             <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
+               {item.cast.map((actor, i) => (
+                 <div key={i} className="flex flex-col items-center gap-3 shrink-0">
+                   <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
+                     <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`} alt={actor} className="w-full h-full object-cover" />
+                   </div>
+                   <span className="text-xs font-bold text-white text-center max-w-[80px]">{actor}</span>
+                 </div>
+               ))}
+             </div>
+           </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
