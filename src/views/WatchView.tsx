@@ -99,7 +99,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         {/* Video Player Area */}
         <div className="w-full aspect-[21/9] md:aspect-[16/9] bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group">
           {isPlaying && currentVideoUrl ? (
-            currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)$/i) ||
+            currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
             currentSubtitleUrl ? (
               <video
                 src={currentVideoUrl}
