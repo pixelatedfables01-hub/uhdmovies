@@ -81,6 +81,32 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
     }
   };
 
+  const handleNextEpisode = () => {
+    if (!isSeries || !item.seasons || !selectedSeason || !selectedEpisode) return;
+    
+    const seasonIndex = item.seasons.findIndex(s => s.seasonNumber === selectedSeason.seasonNumber);
+    if (seasonIndex === -1) return;
+    
+    const season = item.seasons[seasonIndex];
+    const epIndex = season.episodes.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber);
+    
+    if (epIndex >= 0 && epIndex < season.episodes.length - 1) {
+      // Next episode in current season
+      setSelectedEpisode(season.episodes[epIndex + 1]);
+    } else if (seasonIndex < item.seasons.length - 1) {
+      // First episode of next season
+      const nextSeason = item.seasons[seasonIndex + 1];
+      if (nextSeason.episodes && nextSeason.episodes.length > 0) {
+        setSelectedSeason(nextSeason);
+        setSelectedEpisode(nextSeason.episodes[0]);
+      } else {
+        alert("Next season has no episodes available yet.");
+      }
+    } else {
+      alert("You have reached the final episode!");
+    }
+  };
+
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
       {/* Top filter bar (Simulated from images) */}
@@ -124,56 +150,75 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         {/* Video Player Area */}
         <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0">
           {isPlaying && currentVideoUrl ? (
-            currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
-            currentSubtitleUrl ? (
-              <Plyr
-                crossOrigin={currentSubtitleUrl ? "anonymous" : undefined}
-                source={{
-                  type: "video",
-                  sources: [
-                    {
-                      src: currentVideoUrl,
-                      type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : "video/mp4",
-                    },
-                  ],
-                  tracks: currentSubtitleUrl
-                    ? [
-                        {
-                          kind: "captions",
-                          label: "English",
-                          srclang: "en",
-                          src: currentSubtitleUrl,
-                          default: true,
-                        },
-                      ]
-                    : [],
-                }}
-                options={{
-                  autoplay: true,
-                  controls: [
-                    "play-large",
-                    "play",
-                    "progress",
-                    "current-time",
-                    "mute",
-                    "volume",
-                    "captions",
-                    "settings",
-                    "pip",
-                    "airplay",
-                    "fullscreen",
-                  ],
-                }}
-              />
-            ) : (
-              <iframe
-                src={currentVideoUrl}
-                className="absolute inset-0 w-full h-full border-0"
-                allowFullScreen
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                title="Video Player"
-              />
-            )
+            <>
+              {currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
+              currentSubtitleUrl ? (
+                <Plyr
+                  crossOrigin={currentSubtitleUrl ? "anonymous" : undefined}
+                  source={{
+                    type: "video",
+                    sources: [
+                      {
+                        src: currentVideoUrl,
+                        type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : "video/mp4",
+                      },
+                    ],
+                    tracks: currentSubtitleUrl
+                      ? [
+                          {
+                            kind: "captions",
+                            label: "English",
+                            srclang: "en",
+                            src: currentSubtitleUrl,
+                            default: true,
+                          },
+                        ]
+                      : [],
+                  }}
+                  options={{
+                    autoplay: true,
+                    controls: [
+                      "play-large",
+                      "play",
+                      "progress",
+                      "current-time",
+                      "mute",
+                      "volume",
+                      "captions",
+                      "settings",
+                      "pip",
+                      "airplay",
+                      "fullscreen",
+                    ],
+                  }}
+                />
+              ) : (
+                <iframe
+                  src={currentVideoUrl}
+                  className="absolute inset-0 w-full h-full border-0"
+                  allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  title="Video Player"
+                />
+              )}
+
+              {isSeries && (
+                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
+                  <button 
+                    onClick={() => alert("Skipped Intro! (Simulated)")}
+                    className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
+                  >
+                    Skip Intro
+                  </button>
+                  <button 
+                    onClick={handleNextEpisode}
+                    className="bg-white/90 hover:bg-white text-black px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
+                  >
+                    Next Episode
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <>
               <img

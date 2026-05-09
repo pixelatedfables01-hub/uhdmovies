@@ -100,6 +100,15 @@ export default function Navbar({
     setSelectedIndex(-1);
   }, [searchQuery]);
 
+  useEffect(() => {
+    if (selectedIndex >= 0) {
+      const el = document.getElementById(`search-result-${selectedIndex}`);
+      if (el) {
+        el.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }, [selectedIndex]);
+
   const searchResults = apiResults;
 
   const HighlightMatch = ({
@@ -249,7 +258,7 @@ export default function Navbar({
 
           {isSearchOpen && (
             <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[300px] sm:w-[500px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
-              <div className="p-4">
+              <div className="p-4 max-h-[70vh] overflow-y-auto" id="search-results-container">
                 {searchQuery.trim().length >= 3 ? (
                   <>
                     <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
@@ -265,7 +274,8 @@ export default function Navbar({
                         {searchResults.map((item, index) => (
                           <div
                             key={item.id}
-                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#333] border border-gray-600" : "hover:bg-[#222] border border-transparent"}`}
+                            id={`search-result-${index}`}
+                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#333] border border-gray-600 ring-2 ring-red-500" : "hover:bg-[#222] border border-transparent"}`}
                             onClick={() => {
                               handleSearchCommit(searchQuery);
                               onSelectMedia(item);
