@@ -106,7 +106,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                 className="absolute inset-0 w-full h-full outline-none"
                 controls
                 autoPlay
-                crossOrigin="anonymous"
+                crossOrigin={currentSubtitleUrl ? "anonymous" : undefined}
               >
                 {currentSubtitleUrl && (
                   <track
