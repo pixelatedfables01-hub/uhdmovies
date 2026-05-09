@@ -94,7 +94,9 @@ export default function TvSeriesView({
           <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
         )}
         {rightItems.length > 0 && (
-          <HeroCarousel items={rightItems} onSelectMedia={onSelectMedia} interval={8500} />
+          <div className="hidden md:block">
+            <HeroCarousel items={rightItems} onSelectMedia={onSelectMedia} interval={8500} />
+          </div>
         )}
       </div>
 

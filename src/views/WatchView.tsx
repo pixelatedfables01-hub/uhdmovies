@@ -59,8 +59,8 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
       {/* Top filter bar (Simulated from images) */}
-      <div className="flex justify-between items-center w-full max-w-6xl mb-8">
-        <div className="flex gap-4">
+      <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
           <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
             Genres <ChevronLeft className="w-3 h-3 -rotate-90" />
           </button>
@@ -68,13 +68,13 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
             Years <ChevronLeft className="w-3 h-3 -rotate-90" />
           </button>
         </div>
-        <div className="relative flex items-center">
+        <div className="relative flex items-center w-full md:w-auto">
           <input
             type="text"
             placeholder="Movie, Series or IMDB ID"
-            className="bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-l-full pl-5 pr-4 py-2 w-64 focus:border-gray-500 focus:outline-none"
+            className="bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-l-full pl-5 pr-4 py-2 w-full md:w-64 focus:border-gray-500 focus:outline-none"
           />
-          <button className="bg-red-700 hover:bg-red-600 border border-red-700 text-white px-5 py-2 rounded-r-full text-sm font-semibold transition-colors">
+          <button className="bg-red-700 hover:bg-red-600 border border-red-700 text-white px-5 py-2 rounded-r-full text-sm font-semibold transition-colors shrink-0">
             Search
           </button>
         </div>
@@ -97,7 +97,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         )}
 
         {/* Video Player Area */}
-        <div className="w-full aspect-[21/9] md:aspect-[16/9] bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group">
+        <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group">
           {isPlaying && currentVideoUrl ? (
             currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
             currentSubtitleUrl ? (
@@ -157,7 +157,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-white">
               <CloseIcon className="w-4 h-4" /> {/* X icon */}
             </button>
-            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-green-500">
+            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-red-500">
               <MessageCircle className="w-4 h-4" /> {/* WhatsApp fallback */}
             </button>
             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-blue-500">
@@ -299,7 +299,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
           </div>
         ) : (
           <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
-            <div className="w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50">
+            <div className="w-40 sm:w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0">
               <img
                 src={item.imageUrl}
                 alt={item.title}
@@ -347,7 +347,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                 </span>
               </div>
 
-              <div className="flex gap-4 mb-8">
+              <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
                 <button className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors">
                   <Play className="w-4 h-4" /> Trailer
                 </button>
@@ -366,7 +366,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                   className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors disabled:opacity-75"
                 >
                   {isAdded ? (
-                    <Check className="w-4 h-4 text-green-500" />
+                    <Check className="w-4 h-4 text-red-500" />
                   ) : (
                     <Plus className="w-4 h-4" />
                   )}

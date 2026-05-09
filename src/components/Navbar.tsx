@@ -5,6 +5,8 @@ import {
   LogOut,
   User as UserIcon,
   TrendingUp,
+  Menu,
+  X,
 } from "lucide-react";
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -38,6 +40,7 @@ export default function Navbar({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Trending dummy data for empty state
   const trendingSearches = [
@@ -46,7 +49,7 @@ export default function Navbar({
     "Avengers",
     "Stranger Things",
   ];
-  
+
   const [country, setCountry] = useState("US");
 
   useEffect(() => {
@@ -150,37 +153,50 @@ export default function Navbar({
   }
 
   return (
-    <nav className="flex items-center justify-between px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222]">
-      <div
-        className="flex items-center gap-1 cursor-pointer"
-        onClick={() => setCurrentView("home")}
-      >
-        <span className="text-red-600 font-black text-2xl tracking-tighter">
-          RIDO
-        </span>
-        <span className="text-white font-black text-2xl tracking-tighter">
-          MOVIES
-        </span>
+    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222]">
+      <div className="flex items-center gap-3 lg:gap-12">
+        <button
+          className="lg:hidden text-white"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        >
+          {isMobileMenuOpen ? (
+            <X className="w-6 h-6" />
+          ) : (
+            <Menu className="w-6 h-6" />
+          )}
+        </button>
+
+        <div
+          className="flex items-center gap-1 cursor-pointer shrink-0"
+          onClick={() => setCurrentView("home")}
+        >
+          <span className="text-red-600 font-black text-xl md:text-2xl tracking-tighter">
+            RIDO
+          </span>
+          <span className="text-white font-black text-xl md:text-2xl tracking-tighter hidden sm:block">
+            MOVIES
+          </span>
+        </div>
+
+        <div className="hidden lg:flex items-center gap-8">
+          {navItems.map((item) => (
+            <button
+              key={item.view}
+              onClick={() => setCurrentView(item.view)}
+              className={`font-medium transition-colors hover:text-white ${
+                currentView === item.view ? "text-white" : "text-gray-400"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="hidden md:flex items-center gap-8">
-        {navItems.map((item) => (
-          <button
-            key={item.view}
-            onClick={() => setCurrentView(item.view)}
-            className={`font-medium transition-colors hover:text-white ${
-              currentView === item.view ? "text-white" : "text-gray-400"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
         <div className="flex relative" ref={searchRef}>
           <div
-            className={`flex items-center bg-[#1a1a1a] rounded-full px-3 sm:px-4 py-2 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
+            className={`flex items-center bg-[#1a1a1a] rounded-full px-2 sm:px-4 py-1.5 sm:py-2 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
           >
             <input
               type="text"
@@ -215,24 +231,24 @@ export default function Navbar({
                 }
               }}
               onFocus={() => setIsSearchOpen(true)}
-              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 sm:w-48"
+              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 sm:w-48 placeholder:text-xs sm:placeholder:text-sm"
             />
             <button
               onClick={() => handleSearchCommit(searchQuery)}
-              className="bg-red-700 hover:bg-red-600 text-white text-sm font-semibold px-2 sm:px-4 py-1 sm:py-1.5 rounded-full ml-1 sm:ml-2 transition-colors hidden sm:block"
+              className="bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold px-2 sm:px-4 py-1 sm:py-1.5 rounded-full ml-1 sm:ml-2 transition-colors hidden sm:block"
             >
               Search
             </button>
             <button
               onClick={() => handleSearchCommit(searchQuery)}
-              className="sm:hidden text-gray-400 hover:text-white"
+              className="sm:hidden text-gray-400 hover:text-white mr-1"
             >
               <Search className="w-4 h-4 ml-1" />
             </button>
           </div>
 
           {isSearchOpen && (
-            <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[320px] sm:w-[500px] max-w-[90vw] bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
+            <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[300px] sm:w-[500px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
               <div className="p-4">
                 {searchQuery.trim().length >= 3 ? (
                   <>
@@ -340,31 +356,41 @@ export default function Navbar({
           )}
         </div>
 
-        <div className="relative hidden sm:block">
+        <div className="relative hidden lg:block">
           <div className="flex items-center bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500">
-            <img 
-              src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`} 
-              width="20" 
-              alt={country} 
+            <img
+              src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`}
+              width="20"
+              alt={country}
               className="rounded-sm mr-1 object-contain"
             />
-            <select 
+            <select
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               className="bg-transparent text-white font-bold text-sm outline-none appearance-none cursor-pointer pl-1 pr-5"
             >
-              <option value="US" className="bg-[#1a1a1a]">US</option>
-              <option value="GB" className="bg-[#1a1a1a]">UK</option>
-              <option value="CA" className="bg-[#1a1a1a]">CA</option>
-              <option value="AU" className="bg-[#1a1a1a]">AU</option>
-              <option value="IN" className="bg-[#1a1a1a]">IN</option>
+              <option value="US" className="bg-[#1a1a1a]">
+                US
+              </option>
+              <option value="GB" className="bg-[#1a1a1a]">
+                UK
+              </option>
+              <option value="CA" className="bg-[#1a1a1a]">
+                CA
+              </option>
+              <option value="AU" className="bg-[#1a1a1a]">
+                AU
+              </option>
+              <option value="IN" className="bg-[#1a1a1a]">
+                IN
+              </option>
             </select>
             <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
         {user ? (
-          <div className="flex items-center gap-4 ml-2">
+          <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
             <div className="hidden sm:flex items-center gap-2 text-sm text-gray-300">
               {user.photoURL ? (
                 <img
@@ -377,7 +403,7 @@ export default function Navbar({
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
-              <span className="max-w-[100px] truncate">
+              <span className="max-w-[70px] md:max-w-[100px] truncate">
                 {user.displayName || user.email?.split("@")[0]}
               </span>
             </div>
@@ -386,18 +412,74 @@ export default function Navbar({
               className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
               title="Sign Out"
             >
-              <LogOut className="w-5 h-5" />
+              <LogOut className="w-4 h-4 md:w-5 md:h-5" />
             </button>
           </div>
         ) : (
           <button
             onClick={onLoginClick}
-            className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-5 py-2 inline-flex font-semibold rounded-md transition-colors"
+            className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-colors ml-1 whitespace-nowrap shrink-0"
           >
             Sign In
           </button>
         )}
       </div>
+
+      {/* Mobile Menu */}
+      {isMobileMenuOpen && (
+        <div className="lg:hidden flex flex-col absolute top-full left-0 right-0 bg-[#111111] border-b border-[#222222] shadow-2xl p-4 animate-in slide-in-from-top-2">
+          {navItems.map((item) => (
+            <button
+              key={item.view}
+              onClick={() => {
+                setCurrentView(item.view);
+                setIsMobileMenuOpen(false);
+              }}
+              className={`text-left py-3 px-4 font-bold transition-colors hover:bg-[#1a1a1a] rounded-lg ${
+                currentView === item.view
+                  ? "text-white bg-[#1a1a1a]"
+                  : "text-gray-400"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+
+          <div className="mt-4 pt-4 border-t border-[#2a2a2a] flex items-center px-4 justify-between">
+            <span className="text-gray-400 font-bold text-sm">Region</span>
+            <div className="flex items-center bg-[#1a1a1a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md relative cursor-pointer">
+              <img
+                src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`}
+                width="20"
+                alt={country}
+                className="rounded-sm mr-1 object-contain"
+              />
+              <select
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="bg-transparent text-white font-bold text-sm outline-none appearance-none cursor-pointer pl-1 pr-5"
+              >
+                <option value="US" className="bg-[#1a1a1a]">
+                  US
+                </option>
+                <option value="GB" className="bg-[#1a1a1a]">
+                  UK
+                </option>
+                <option value="CA" className="bg-[#1a1a1a]">
+                  CA
+                </option>
+                <option value="AU" className="bg-[#1a1a1a]">
+                  AU
+                </option>
+                <option value="IN" className="bg-[#1a1a1a]">
+                  IN
+                </option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }
