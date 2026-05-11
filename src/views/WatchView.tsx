@@ -39,6 +39,27 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
 
   useEffect(() => {
+    if (plyrRef.current?.plyr) {
+      plyrRef.current.plyr.config.muted = false;
+      plyrRef.current.plyr.muted = false;
+      plyrRef.current.plyr.volume = 1;
+
+      const handlePlay = () => {
+        if (plyrRef.current?.plyr) {
+          plyrRef.current.plyr.muted = false;
+        }
+      };
+
+      plyrRef.current.plyr.on('play', handlePlay);
+      return () => {
+        if (plyrRef.current?.plyr) {
+          plyrRef.current.plyr.off('play', handlePlay);
+        }
+      };
+    }
+  }, [isPlaying, currentVideoUrl]);
+
+  useEffect(() => {
     if (!isPlaying) return;
     const interval = setInterval(() => {
       const offButton = document.querySelector('button[data-plyr="language"][value="-1"]') as HTMLElement;
@@ -274,8 +295,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                   }}
                   options={{
                     autoplay: false,
-                    muted: false,
-                    volume: 1,
+                    playsinline: true,
                     controls: [
                       "play-large",
                       "play",
