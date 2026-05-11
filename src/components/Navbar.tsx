@@ -472,14 +472,6 @@ export default function Navbar({
           )}
         </div>
 
-        <button 
-          onClick={() => setCurrentView('membership')}
-          className="hidden md:flex items-center gap-2 bg-gradient-to-br from-amber-400 to-yellow-600 hover:from-amber-300 hover:to-yellow-500 text-black px-5 py-2 rounded-full font-black text-sm shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all hover:scale-105 hover:shadow-[0_0_30px_rgba(245,158,11,0.6)]"
-        >
-          <Crown className="w-4 h-4 fill-black" />
-          <span>PREMIUM</span>
-        </button>
-
         {user ? (
           <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
             <div className="flex items-center gap-2 text-sm text-gray-300">
@@ -575,15 +567,6 @@ export default function Navbar({
               <button className="flex items-center justify-between w-full text-left py-3.5 px-6 font-bold text-gray-300 hover:text-white transition-colors text-[15px] border-l-[3px] border-transparent">
                 <span className="ml-8">{t("nav.genres", "Genres")}</span>
                 <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
-              <button 
-                onClick={() => { setCurrentView('membership'); setIsMobileMenuOpen(false); }}
-                className="flex items-center w-full text-left py-4 px-6 font-bold transition-colors text-[15px] text-white hover:text-white bg-gradient-to-r from-amber-500/20 to-transparent border-l-[4px] border-amber-500 mb-2 mt-2"
-              >
-                <Crown className="w-5 h-5 mr-3 text-amber-500 fill-amber-500/30" />
-                <span>Go Premium</span>
-                <Sparkles className="w-4 h-4 ml-auto text-amber-400" />
               </button>
 
               <div className="px-6 mt-6 mb-8">

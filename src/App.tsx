@@ -14,7 +14,6 @@ import TvSeriesView from './views/TvSeriesView';
 import ChannelsView from './views/ChannelsView';
 import WatchView from './views/WatchView';
 import AdminView from './views/AdminView';
-import MembershipView from './views/MembershipView';
 import LoginModal from './components/LoginModal';
 import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
@@ -69,7 +68,6 @@ export default function App() {
         {currentView === 'tv-series' && <TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
         {currentView === 'channels' && <ChannelsView />}
         {currentView === 'admin' && <AdminView />}
-        {currentView === 'membership' && <MembershipView />}
         {currentView === 'watch' && selectedMedia && <WatchView item={selectedMedia} onBack={() => setCurrentView('home')} />}
       </main>
 
