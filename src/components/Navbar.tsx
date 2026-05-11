@@ -7,11 +7,16 @@ import {
   TrendingUp,
   Menu,
   X,
+  Home,
+  Crown,
+  Sparkles,
 } from "lucide-react";
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { User } from "firebase/auth";
 import { auth } from "../firebase";
+import { useTranslation } from "react-i18next";
 
 interface NavbarProps {
   currentView: ViewState;
@@ -32,6 +37,7 @@ export default function Navbar({
   isAdmin = false,
   user = null,
 }: NavbarProps) {
+  const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [apiResults, setApiResults] = useState<MediaItem[]>([]);
@@ -50,7 +56,43 @@ export default function Navbar({
     "Stranger Things",
   ];
 
-  const [country, setCountry] = useState("US");
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const initialLang = i18n.language || "US";
+  const getCountryCode = (lang: string) => {
+    if (lang.includes("-")) return lang.split("-")[1].toUpperCase();
+    if (lang.toLowerCase() === "en") return "US";
+    if (lang.toLowerCase() === "si") return "LK";
+    return lang.toUpperCase();
+  };
+  const [country, setCountry] = useState(getCountryCode(initialLang));
+  const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
+
+  const languages = [
+    { code: "US", name: "English (US)" },
+    { code: "GB", name: "English (UK)" },
+    { code: "DE", name: "Deutsch" },
+    { code: "FR", name: "Français" },
+    { code: "ES", name: "Español" },
+    { code: "IT", name: "Italiano" },
+    { code: "PT", name: "Português" },
+    { code: "NL", name: "Nederlands" },
+    { code: "SE", name: "Svenska" },
+    { code: "LK", name: "සිංහල" }, // Kept for the admin/creator
+  ];
+
+  useEffect(() => {
+    const handleClickOutsideLang = (event: MouseEvent) => {
+      if (
+        langRef.current &&
+        !langRef.current.contains(event.target as Node)
+      ) {
+        setIsLanguageDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutsideLang);
+    return () => document.removeEventListener("mousedown", handleClickOutsideLang);
+  }, []);
 
   useEffect(() => {
     const stored = localStorage.getItem("recentSearches");
@@ -84,7 +126,7 @@ export default function Navbar({
   useEffect(() => {
     if (debouncedQuery.trim().length >= 3) {
       setIsSearching(true);
-      fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}`)
+      fetch(`${import.meta.env.VITE_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
         .then((res) => res.json())
         .then((data) => {
           setApiResults(data.results || []);
@@ -150,39 +192,28 @@ export default function Navbar({
   }, []);
 
   const navItems: { label: string; view: ViewState }[] = [
-    { label: "Home", view: "home" },
-    { label: "Discover", view: "discover" },
-    { label: "Movies", view: "movies" },
-    { label: "TV Series", view: "tv-series" },
-    { label: "Channels", view: "channels" },
+    { label: t("nav.home", "Home"), view: "home" },
+    { label: t("nav.discover", "Discover"), view: "discover" },
+    { label: t("nav.movies", "Movies"), view: "movies" },
+    { label: t("nav.tv_series", "TV Series"), view: "tv-series" },
+    { label: t("nav.channels", "Channels"), view: "channels" },
   ];
 
   if (isAdmin) {
-    navItems.push({ label: "Admin", view: "admin" });
+    navItems.push({ label: t("nav.admin", "Admin"), view: "admin" });
   }
 
   return (
-    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222] gap-4">
-      <div className="flex items-center gap-3 lg:gap-6 xl:gap-12">
-        <button
-          className="lg:hidden text-white shrink-0"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        >
-          {isMobileMenuOpen ? (
-            <X className="w-6 h-6" />
-          ) : (
-            <Menu className="w-6 h-6" />
-          )}
-        </button>
-
+    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222] gap-2 lg:gap-4">
+      <div className="flex items-center gap-3 lg:gap-6 xl:gap-12 w-[110px] sm:w-auto">
         <div
-          className="flex items-center gap-1 cursor-pointer shrink-0"
+          className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
           onClick={() => setCurrentView("home")}
         >
-          <span className="text-red-600 font-black text-xl md:text-2xl tracking-tighter">
+          <span className="text-red-600 font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
             RIDO
           </span>
-          <span className="text-white font-black text-xl md:text-2xl tracking-tighter hidden sm:block">
+          <span className="text-white font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
             MOVIES
           </span>
         </div>
@@ -203,13 +234,31 @@ export default function Navbar({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4 justify-end">
-        <div className="flex relative" ref={searchRef}>
+        <button
+          className="md:hidden text-gray-400 hover:text-white shrink-0 hover:bg-[#222] p-1.5 rounded-md transition-colors"
+          onClick={() => setIsMobileSearchOpen(true)}
+        >
+          <Search className="w-5 h-5" />
+        </button>
+
+        <button
+          className="lg:hidden text-white shrink-0 hover:bg-[#222] p-1 rounded-md transition-colors"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        >
+          {isMobileMenuOpen ? (
+            <X className="w-6 h-6" />
+          ) : (
+            <Menu className="w-6 h-6" />
+          )}
+        </button>
+
+        <div className="relative hidden md:flex shrink-0" ref={searchRef}>
           <div
-            className={`flex items-center bg-[#1a1a1a] rounded-full px-2 sm:px-4 py-1.5 sm:py-2 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
+            className={`flex items-center bg-[#1a1a1a] rounded-full px-2 sm:px-3 py-1.5 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
           >
             <input
               type="text"
-              placeholder="Movie, Series..."
+              placeholder={t("nav.search", "Search...")}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -240,17 +289,17 @@ export default function Navbar({
                 }
               }}
               onFocus={() => setIsSearchOpen(true)}
-              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 sm:w-48 placeholder:text-xs sm:placeholder:text-sm"
+              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 lg:w-32 xl:w-48 placeholder:text-sm"
             />
             <button
               onClick={() => handleSearchCommit(searchQuery)}
-              className="bg-red-700 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold px-2 sm:px-4 py-1 sm:py-1.5 rounded-full ml-1 sm:ml-2 transition-colors hidden sm:block"
+              className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0"
             >
               Search
             </button>
             <button
               onClick={() => handleSearchCommit(searchQuery)}
-              className="sm:hidden text-gray-400 hover:text-white mr-1"
+              className="sm:hidden text-gray-400 hover:text-white mr-1 shrink-0"
             >
               <Search className="w-4 h-4 ml-1" />
             </button>
@@ -332,11 +381,11 @@ export default function Navbar({
                     Type at least 3 characters to search...
                   </div>
                 ) : (
-                  <div className="flex gap-6 relative">
+                   <div className="flex gap-6 relative">
                     {recentSearches.length > 0 && (
                       <div className="flex-1 flex flex-col gap-2 border-r border-[#333] pr-4">
                         <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
-                          Recent Searches
+                          {t("nav.recent_searches", "Recent Searches")}
                         </h3>
                         {recentSearches.map((query, i) => (
                           <div
@@ -352,7 +401,20 @@ export default function Navbar({
                     )}
                     <div className="flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" /> Trending
+                        <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                          (function() {
+                            const code = i18n.language.toUpperCase();
+                            const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
+                            if (europe.includes(code)) return "Europe";
+                            if (code === "US") return "US";
+                            if (code === "LK") return "Sri Lanka";
+                            try {
+                              return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
+                            } catch {
+                              return code;
+                            }
+                          })()
+                        }
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -371,38 +433,52 @@ export default function Navbar({
           )}
         </div>
 
-        <div className="relative hidden lg:block shrink-0">
-          <div className="flex items-center bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500">
+        <div className="relative shrink-0" ref={langRef}>
+          <div 
+            className="flex items-center bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500"
+            onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
+          >
             <img
-              src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`}
-              width="20"
+              src={`https://flagcdn.com/w40/${country.toLowerCase()}.png`}
+              width="24"
               alt={country}
               className="rounded-sm mr-1 object-contain"
             />
-            <select
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="bg-transparent text-white font-bold text-sm outline-none appearance-none cursor-pointer pl-1 pr-5"
-            >
-              <option value="US" className="bg-[#1a1a1a]">
-                US
-              </option>
-              <option value="GB" className="bg-[#1a1a1a]">
-                UK
-              </option>
-              <option value="CA" className="bg-[#1a1a1a]">
-                CA
-              </option>
-              <option value="AU" className="bg-[#1a1a1a]">
-                AU
-              </option>
-              <option value="IN" className="bg-[#1a1a1a]">
-                IN
-              </option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400" />
           </div>
+
+          {isLanguageDropdownOpen && (
+            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1f2128] border border-[#2a2d36] rounded-md shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto custom-scrollbar">
+              {languages.map((lang) => (
+                <div
+                  key={lang.code}
+                  className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#2a2d36]'}`}
+                  onClick={() => {
+                    setCountry(lang.code);
+                    i18n.changeLanguage(lang.code);
+                    setIsLanguageDropdownOpen(false);
+                  }}
+                >
+                  <img
+                    src={`https://flagcdn.com/w40/${lang.code.toLowerCase()}.png`}
+                    width="24"
+                    alt={lang.code}
+                    className="rounded-sm object-contain"
+                  />
+                  <span className="text-white text-sm">{lang.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+
+        <button 
+          onClick={() => setCurrentView('membership')}
+          className="hidden md:flex items-center gap-2 bg-gradient-to-br from-amber-400 to-yellow-600 hover:from-amber-300 hover:to-yellow-500 text-black px-5 py-2 rounded-full font-black text-sm shadow-[0_0_20px_rgba(245,158,11,0.4)] transition-all hover:scale-105 hover:shadow-[0_0_30px_rgba(245,158,11,0.6)]"
+        >
+          <Crown className="w-4 h-4 fill-black" />
+          <span>PREMIUM</span>
+        </button>
 
         {user ? (
           <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
@@ -425,7 +501,7 @@ export default function Navbar({
             <button
               onClick={() => auth.signOut()}
               className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
-              title="Sign Out"
+              title={t("nav.sign_out", "Sign Out")}
             >
               <LogOut className="w-4 h-4 md:w-5 md:h-5" />
             </button>
@@ -435,65 +511,260 @@ export default function Navbar({
             onClick={onLoginClick}
             className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-colors ml-1 whitespace-nowrap shrink-0"
           >
-            Sign In
+            {t("nav.sign_in", "Sign In")}
           </button>
         )}
       </div>
 
-      {/* Mobile Menu */}
-      {isMobileMenuOpen && (
-        <div className="lg:hidden flex flex-col absolute top-full left-0 right-0 bg-[#111111] border-b border-[#222222] shadow-2xl p-4 animate-in slide-in-from-top-2">
-          {navItems.map((item) => (
-            <button
-              key={item.view}
-              onClick={() => {
-                setCurrentView(item.view);
-                setIsMobileMenuOpen(false);
-              }}
-              className={`text-left py-3 px-4 font-bold transition-colors hover:bg-[#1a1a1a] rounded-lg ${
-                currentView === item.view
-                  ? "text-white bg-[#1a1a1a]"
-                  : "text-gray-400"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-
-          <div className="mt-4 pt-4 border-t border-[#2a2a2a] flex items-center px-4 justify-between">
-            <span className="text-gray-400 font-bold text-sm">Region</span>
-            <div className="flex items-center bg-[#1a1a1a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md relative cursor-pointer">
-              <img
-                src={`https://flagcdn.com/w20/${country.toLowerCase()}.png`}
-                width="20"
-                alt={country}
-                className="rounded-sm mr-1 object-contain"
-              />
-              <select
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                className="bg-transparent text-white font-bold text-sm outline-none appearance-none cursor-pointer pl-1 pr-5"
+      {/* Mobile Menu Overlay */}
+      {isMobileMenuOpen && createPortal(
+        <div className="lg:hidden fixed inset-0 z-[100] flex">
+          {/* Overlay background */}
+          <div 
+             className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity" 
+             onClick={() => setIsMobileMenuOpen(false)}
+          />
+          {/* Sidebar */}
+          <div className="relative w-[80%] max-w-[320px] h-full bg-[#16181d] border-r border-[#2a2d36] flex flex-col animate-in slide-in-from-left shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between p-5 border-b border-[#2a2d36]/50">
+              <div
+                className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
+                onClick={() => {
+                  setCurrentView("home");
+                  setIsMobileMenuOpen(false);
+                }}
               >
-                <option value="US" className="bg-[#1a1a1a]">
-                  US
-                </option>
-                <option value="GB" className="bg-[#1a1a1a]">
-                  UK
-                </option>
-                <option value="CA" className="bg-[#1a1a1a]">
-                  CA
-                </option>
-                <option value="AU" className="bg-[#1a1a1a]">
-                  AU
-                </option>
-                <option value="IN" className="bg-[#1a1a1a]">
-                  IN
-                </option>
-              </select>
-              <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <span className="text-red-600 font-black text-xl tracking-tighter">
+                  RIDO
+                </span>
+                <span className="text-white font-black text-xl tracking-tighter">
+                  MOVIES
+                </span>
+              </div>
+              <button
+                className="text-gray-400 hover:text-white shrink-0"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto py-2">
+              {navItems.map((item) => (
+                <button
+                  key={item.view}
+                  onClick={() => {
+                    setCurrentView(item.view);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center w-full text-left py-3.5 px-6 font-bold transition-colors text-[15px] ${
+                    currentView === item.view
+                      ? "text-white bg-[#2a171a] border-l-[3px] border-red-700"
+                      : "text-gray-300 hover:text-white border-l-[3px] border-transparent"
+                  }`}
+                >
+                  {item.view === "home" && <Home className="w-5 h-5 mr-3" />}
+                  <span className={item.view === "home" ? "" : "ml-8"}>{item.label}</span>
+                </button>
+              ))}
+
+              <div className="my-3 mx-6 border-t border-[#2a2d36]/50"></div>
+
+              <button className="flex items-center justify-between w-full text-left py-3.5 px-6 font-bold text-gray-300 hover:text-white transition-colors text-[15px] border-l-[3px] border-transparent">
+                <span className="ml-8">{t("nav.genres", "Genres")}</span>
+                <ChevronDown className="w-4 h-4 text-gray-400" />
+              </button>
+
+              <button 
+                onClick={() => { setCurrentView('membership'); setIsMobileMenuOpen(false); }}
+                className="flex items-center w-full text-left py-4 px-6 font-bold transition-colors text-[15px] text-white hover:text-white bg-gradient-to-r from-amber-500/20 to-transparent border-l-[4px] border-amber-500 mb-2 mt-2"
+              >
+                <Crown className="w-5 h-5 mr-3 text-amber-500 fill-amber-500/30" />
+                <span>Go Premium</span>
+                <Sparkles className="w-4 h-4 ml-auto text-amber-400" />
+              </button>
+
+              <div className="px-6 mt-6 mb-8">
+                {user ? (
+                   <button 
+                     onClick={() => { auth.signOut(); setIsMobileMenuOpen(false); }}
+                     className="w-full bg-[#9b2226] hover:bg-[#801b1f] text-white py-3 rounded-md font-semibold transition-colors flex items-center justify-center gap-2 text-[15px]"
+                   >
+                     <LogOut className="w-4 h-4" /> {t("nav.sign_out", "Sign Out")}
+                   </button>
+                ) : (
+                   <button 
+                     onClick={() => { onLoginClick(); setIsMobileMenuOpen(false); }}
+                     className="w-full bg-[#9b2226] hover:bg-[#801b1f] text-white py-3 rounded-md font-semibold transition-colors text-[15px]"
+                   >
+                     {t("nav.sign_in", "Sign In")}
+                   </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
+      )}
+      {/* Mobile Search Overlay */}
+      {isMobileSearchOpen && createPortal(
+        <div className="sm:hidden fixed inset-0 z-[110] bg-[#111] flex flex-col animate-in fade-in zoom-in-95">
+          <div className="flex items-center gap-3 p-4 border-b border-[#222]">
+            <Search className="w-5 h-5 text-gray-400 shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              placeholder={t("nav.search", "Search for movies, TV shows...")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none text-base"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleSearchCommit(searchQuery);
+                }
+              }}
+            />
+            {searchQuery && (
+              <button 
+                onClick={() => setSearchQuery("")} 
+                className="text-gray-400 hover:text-white p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setIsMobileSearchOpen(false);
+                setSearchQuery("");
+              }}
+              className="text-red-500 hover:text-red-400 text-sm font-semibold ml-2"
+            >
+              Cancel
+            </button>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-4 max-h-[calc(100svh-65px)] custom-scrollbar">
+            {searchQuery.trim().length >= 3 ? (
+              <>
+                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
+                  Search Results for "{searchQuery}"
+                </h3>
+                {isSearching ? (
+                  <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                    Searching...
+                  </div>
+                ) : searchResults.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-4">
+                    {searchResults.map((item, index) => (
+                      <div
+                        key={item.id}
+                        className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222]"
+                        onClick={() => {
+                          handleSearchCommit(searchQuery);
+                          onSelectMedia(item);
+                          setIsMobileSearchOpen(false);
+                          setSearchQuery("");
+                        }}
+                      >
+                        <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                            <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
+                            {item.rating}
+                          </div>
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-bold text-white truncate">
+                            <HighlightMatch
+                              text={item.title}
+                              highlight={debouncedQuery}
+                            />
+                          </h4>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}>
+                              {item.type}
+                            </span>
+                            <span className="text-[10px] text-gray-400 ml-auto">
+                              {item.year}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500 text-sm">
+                    No results found for "{searchQuery}"
+                  </div>
+                )}
+              </>
+            ) : searchQuery.trim().length > 0 && searchQuery.trim().length < 3 ? (
+              <div className="text-center py-8 text-gray-500 text-sm">
+                Type at least 3 characters to search...
+              </div>
+            ) : (
+              <div className="flex flex-col gap-8">
+                {recentSearches.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1">
+                      {t("nav.recent_searches", "Recent Searches")}
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                      {recentSearches.map((query, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1a] border border-[#333] hover:border-gray-500 hover:bg-[#222] rounded-full cursor-pointer text-sm text-white transition-colors"
+                          onClick={() => setSearchQuery(query)}
+                        >
+                          <Search className="w-3.5 h-3.5 text-gray-500" />
+                          {query}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex flex-col gap-3">
+                  <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                      (function() {
+                        const code = i18n.language.toUpperCase();
+                        const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
+                        if (europe.includes(code)) return "Europe";
+                        if (code === "US") return "US";
+                        if (code === "LK") return "Sri Lanka";
+                        try {
+                          return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
+                        } catch {
+                          return code;
+                        }
+                      })()
+                    }
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {trendingSearches.map((query, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center gap-2 px-4 py-2 bg-[#222] text-gray-300 hover:text-white hover:bg-[#333] rounded-full cursor-pointer text-sm transition-colors"
+                        onClick={() => setSearchQuery(query)}
+                      >
+                        {query}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
       )}
     </nav>
   );

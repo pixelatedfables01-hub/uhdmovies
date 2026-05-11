@@ -4,6 +4,8 @@ import SectionHeader from "../components/SectionHeader";
 import MovieCard from "../components/MovieCard";
 import HeroCarousel from "../components/HeroCarousel";
 import { MediaItem } from "../types";
+import { useTranslation } from "react-i18next";
+import PageSearchBar from "../components/PageSearchBar";
 
 interface TvSeriesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -14,6 +16,8 @@ export default function TvSeriesView({
   onSelectMedia,
   customMedia = [],
 }: TvSeriesViewProps) {
+  const { t } = useTranslation();
+  const [searchTerm, setSearchTerm] = useState("");
   const [quality, setQuality] = useState("All");
   const [genre, setGenre] = useState("All");
   const [year, setYear] = useState("All");
@@ -56,15 +60,15 @@ export default function TvSeriesView({
 
   const filteredTv = useMemo(() => {
     return combined.filter((tv) => {
+      if (searchTerm && !tv.title.toLowerCase().includes(searchTerm.toLowerCase())) return false;
       if (quality !== "All" && tv.quality !== quality) return false;
       if (genre !== "All" && tv.genre !== genre) return false;
       if (year !== "All" && tv.year !== year) return false;
       if (country !== "All" && tv.country !== country) return false;
-      if (network !== "All" && tv.network !== network) return false;
       if (parseFloat(tv.rating as string) < rating) return false;
       return true;
     });
-  }, [combined, quality, genre, year, rating, country, network]);
+  }, [combined, searchTerm, quality, genre, year, rating, country, network]);
 
   const selectClassName =
     "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
@@ -89,9 +93,16 @@ export default function TvSeriesView({
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
+        <PageSearchBar 
+          onSelectMedia={onSelectMedia} 
+          placeholder={t("nav.search", "Search for movies, TV shows...")}
+          defaultLocalSearch={setSearchTerm}
+        />
         {leftItems.length > 0 && (
-          <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
+          <div className="hidden md:block">
+            <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
+          </div>
         )}
         {rightItems.length > 0 && (
           <div className="hidden md:block">

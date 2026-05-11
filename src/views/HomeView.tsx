@@ -1,6 +1,8 @@
 import { ViewState, MediaItem } from '../types';
 import { Search, Star, TrendingUp } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import MovieCard from '../components/MovieCard';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
@@ -9,6 +11,7 @@ interface HomeViewProps {
 }
 
 export default function HomeView({ setCurrentView, onSelectMedia, customMedia }: HomeViewProps) {
+  const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [apiResults, setApiResults] = useState<MediaItem[]>([]);
@@ -47,10 +50,14 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  const trendingMedia = customMedia 
+    ? [...customMedia].sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0')).slice(0, 15) 
+    : [];
+
   useEffect(() => {
     if (debouncedQuery.trim().length >= 3) {
       setIsSearching(true);
-      fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}`)
+      fetch(`${import.meta.env.VITE_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
         .then((res) => res.json())
         .then((data) => setApiResults(data.results || []))
         .catch(console.error)
@@ -95,17 +102,17 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
       </div>
 
       <h1 className="text-3xl md:text-4xl font-bold text-white mt-4 mb-2 text-center">
-        Watch Movies And Series for Free
+        {t("home.hero_title", "Watch Movies And Series for Free")}
       </h1>
       <p className="text-gray-400 mb-10 text-center">
-        The best option for watching movies online in HD quality
+        {t("home.hero_subtitle", "The best option for watching movies online in HD quality")}
       </p>
 
       <div className="flex w-full max-w-3xl gap-4 mb-6 relative" ref={searchRef}>
         <div className="flex-grow relative">
           <input 
             type="text" 
-            placeholder="Search for movies, TV shows..." 
+            placeholder={t("nav.search", "Search for movies, TV shows...")}
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -201,7 +208,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                     {recentSearches.length > 0 && (
                       <div className="sm:flex-1 flex flex-col gap-2 sm:border-r border-[#333] sm:pr-4">
                         <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
-                          Recent Searches
+                          {t("nav.recent_searches", "Recent Searches")}
                         </h3>
                         {recentSearches.map((query, i) => (
                           <div
@@ -220,7 +227,20 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                     )}
                     <div className="sm:flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" /> Trending
+                        <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                          (function() {
+                            const code = i18n.language.toUpperCase();
+                            const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
+                            if (europe.includes(code)) return "Europe";
+                            if (code === "US") return "US";
+                            if (code === "LK") return "Sri Lanka";
+                            try {
+                              return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
+                            } catch {
+                              return code;
+                            }
+                          })()
+                        }
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -245,18 +265,39 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
           onClick={() => handleSearchCommit(searchQuery)}
           className="hidden sm:block bg-red-700 hover:bg-red-600 text-white font-semibold rounded-full px-8 py-4 transition-colors"
         >
-          Search
+          {t("home.search_button", "Search")}
         </button>
       </div>
 
+      {trendingMedia.length > 0 && (
+        <div className="w-full max-w-7xl mx-auto mt-12 mb-8 overflow-hidden pause-marquee">
+          <div className="flex items-center mb-4 px-2">
+            <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
+              <TrendingUp className="text-red-500 w-6 h-6" />
+              {t("home.trending_now", "Trending Now")}
+            </h2>
+          </div>
+          
+          <div className="relative w-full">
+            <div className="flex w-max animate-marquee gap-3 md:gap-4 px-2 pb-4">
+              {[...trendingMedia, ...trendingMedia].map((media, index) => (
+                <div key={`${media.id}-${index}`} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
+                  <MovieCard item={media} onClick={() => onSelectMedia(media)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <button 
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-700/20 text-red-500 border border-red-800/40 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors"
+        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-700/20 text-red-500 border border-red-800/40 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors mt-4"
       >
         <span className="border border-red-500 rounded p-1">
            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
         </span>
-        Browse All Content
+        {t("home.browse_all", "Browse All Content")}
       </button>
     </div>
   );

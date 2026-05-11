@@ -42,4 +42,5 @@ export type ViewState =
   | "tv-series"
   | "channels"
   | "watch"
-  | "admin";
+  | "admin"
+  | "membership";

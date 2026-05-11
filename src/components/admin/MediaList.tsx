@@ -3,6 +3,7 @@ import { MediaItem } from "../../types";
 import { Edit2, Trash2, Search, Plus } from "lucide-react";
 import { deleteMediaItem } from "../../firebase";
 import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 
 interface MediaListProps {
   media: MediaItem[];
@@ -17,10 +18,33 @@ export default function MediaList({
   onEdit,
   onAddNew,
 }: MediaListProps) {
+  const { i18n } = useTranslation();
   const [search, setSearch] = useState("");
+  const [localTypeFilter, setLocalTypeFilter] = useState<"ALL" | "MOVIE" | "TV">(typeFilter || "ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "Published" | "Draft">("ALL");
+
+  const formatDate = (timestamp?: any) => {
+    if (!timestamp) return "-";
+    try {
+      const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+      return new Intl.DateTimeFormat(i18n.language, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(date);
+    } catch (e) {
+      return "-";
+    }
+  };
+
+  React.useEffect(() => {
+    setLocalTypeFilter(typeFilter || "ALL");
+  }, [typeFilter]);
 
   const filteredMedia = media.filter((m) => {
-    if (typeFilter && m.type !== typeFilter) return false;
+    if (localTypeFilter !== "ALL" && m.type !== localTypeFilter) return false;
+    const itemStatus = m.status || "Published";
+    if (statusFilter !== "ALL" && itemStatus !== statusFilter) return false;
     if (search && !m.title.toLowerCase().includes(search.toLowerCase()))
       return false;
     return true;
@@ -51,7 +75,25 @@ export default function MediaList({
           <p className="text-gray-400 text-sm">Manage your content database.</p>
         </div>
 
-        <div className="flex items-center gap-4 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
+          <select
+            value={localTypeFilter}
+            onChange={(e) => setLocalTypeFilter(e.target.value as "ALL" | "MOVIE" | "TV")}
+            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
+          >
+            <option value="ALL" className="bg-[#111]">All Media</option>
+            <option value="MOVIE" className="bg-[#111]">Movies</option>
+            <option value="TV" className="bg-[#111]">TV Shows</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "ALL" | "Published" | "Draft")}
+            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
+          >
+            <option value="ALL" className="bg-[#111]">All Status</option>
+            <option value="Published" className="bg-[#111]">Published</option>
+            <option value="Draft" className="bg-[#111]">Draft</option>
+          </select>
           <div className="relative flex-grow md:flex-grow-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             <input
@@ -88,6 +130,9 @@ export default function MediaList({
                 </th>
                 <th className="p-4 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-white/10">
                   Status
+                </th>
+                <th className="p-4 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-white/10">
+                  Added
                 </th>
                 <th className="p-4 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-white/10 text-right">
                   Actions
@@ -136,6 +181,9 @@ export default function MediaList({
                     >
                       {item.status || "Published"}
                     </span>
+                  </td>
+                  <td className="p-4 text-sm text-gray-400">
+                    {formatDate(item.createdAt)}
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "home": "Startseite",
+    "discover": "Entdecken",
+    "movies": "Filme",
+    "tv_series": "Serien",
+    "channels": "Kanäle",
+    "admin": "Admin",
+    "genres": "Genres",
+    "search": "Filme und Serien suchen...",
+    "trending_searches": "Beliebte Suchanfragen",
+    "recent_searches": "Letzte Suchanfragen",
+    "clear_all": "Alle löschen",
+    "sign_in": "Anmelden",
+    "sign_out": "Abmelden",
+    "language": "Sprache"
+  },
+  "home": {
+    "hero_title": "Filme und Serien kostenlos ansehen",
+    "hero_subtitle": "Die beste Option, um Filme online in HD zu sehen",
+    "search_button": "Suchen",
+    "browse_all": "Alle Inhalte durchsuchen",
+    "description_1": "Sehen Sie erstklassige Filme kostenlos mit englischen Untertiteln auf RidoMovies. Es ist das ultimative Ziel für kostenloses Online-Streaming und bietet eine riesige Sammlung ohne Registrierung.",
+    "description_2": "Bitte beachten Sie, dass unsere Website keine Dateien auf ihren Servern hostet. Wir stellen stattdessen Links zu Medien bereit, die auf Plattformen Dritter gehostet werden."
+  },
+  "discover": {
+    "title": "Filme entdecken",
+    "latest": "Neueste Filme",
+    "all": "ALLE",
+    "genre": "GENRE",
+    "year": "NACH JAHR",
+    "rating": "IMDB-BEWERTUNG",
+    "country": "LAND",
+    "network": "NETZWERK",
+    "load_more": "Mehr laden",
+    "no_movies": "Keine Filme entsprechen den ausgewählten Filtern."
+  },
+  "footer": {
+    "channels": "KANÄLE",
+    "about": "ÜBER UNS",
+    "contact": "Kontakt",
+    "faq": "FAQ"
+  }
+}

@@ -162,8 +162,6 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
   }
 }
 
-import { deleteDoc } from "firebase/firestore";
-
 export async function deleteMediaItem(mediaId: string) {
   const pathForDelete = `media/${mediaId}`;
   try {
@@ -196,6 +194,54 @@ async function testConnection() {
     ) {
       console.error("Please check your Firebase configuration.");
     }
+  }
+}
+
+export interface Report {
+  id: string;
+  userId: string;
+  mediaItemId: string;
+  reason: string;
+  details: string;
+  status: "pending" | "reviewed" | "resolved";
+  createdAt: any;
+}
+
+export function useReportsData() {
+  const [data, setData] = useState<Report[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const q = query(collection(db, "reports"), orderBy("createdAt", "desc"));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items: Report[] = [];
+        snapshot.forEach((doc) => {
+          items.push({ id: doc.id, ...doc.data() } as Report);
+        });
+        setData(items);
+        setLoading(false);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, "reports");
+        setLoading(false);
+      },
+    );
+
+    return () => unsubscribe();
+  }, []);
+
+  return { data, loading };
+}
+
+export async function updateReportStatus(reportId: string, status: "pending" | "reviewed" | "resolved") {
+  const pathForWrite = `reports/${reportId}`;
+  try {
+    await setDoc(doc(db, "reports", reportId), { status }, { merge: true });
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, pathForWrite);
   }
 }
 

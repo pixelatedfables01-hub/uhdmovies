@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import CookieConsent from './components/CookieConsent';
 import HomeView from './views/HomeView';
 import DiscoverView from './views/DiscoverView';
 import MoviesView from './views/MoviesView';
@@ -13,6 +14,7 @@ import TvSeriesView from './views/TvSeriesView';
 import ChannelsView from './views/ChannelsView';
 import WatchView from './views/WatchView';
 import AdminView from './views/AdminView';
+import MembershipView from './views/MembershipView';
 import LoginModal from './components/LoginModal';
 import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
@@ -67,11 +69,14 @@ export default function App() {
         {currentView === 'tv-series' && <TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
         {currentView === 'channels' && <ChannelsView />}
         {currentView === 'admin' && <AdminView />}
+        {currentView === 'membership' && <MembershipView />}
         {currentView === 'watch' && selectedMedia && <WatchView item={selectedMedia} onBack={() => setCurrentView('home')} />}
       </main>
 
       <Footer />
       
+      <CookieConsent />
+
       {isLoginModalOpen && <LoginModal onClose={() => setLoginModalOpen(false)} />}
     </div>
   );

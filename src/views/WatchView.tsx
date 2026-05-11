@@ -9,7 +9,7 @@ import {
   Send,
   Check,
 } from "lucide-react";
-import { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { saveToWatchlist, saveReport } from "../firebase";
 import { Plyr } from "plyr-react";
 import "plyr/dist/plyr.css";
@@ -33,6 +33,81 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
   const [selectedSeason, setSelectedSeason] = useState(defaultSeason);
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
   const [isPlaying, setIsPlaying] = useState(false);
+
+  const plyrRef = useRef<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      const offButton = document.querySelector('button[data-plyr="language"][value="-1"]') as HTMLElement;
+      if (offButton && !document.querySelector('.plyr-upload-subtitle-btn')) {
+        const btn = document.createElement('button');
+        btn.className = 'plyr__control plyr-upload-subtitle-btn';
+        btn.type = 'button';
+        btn.role = 'menuitem';
+        // Plyr standard badge format if needed, but we'll just style it to match
+        btn.innerHTML = `<span class="plyr__menu__value" style="width:100%;text-align:left;padding-left:14px;display:inline-block;">Upload Subtitle</span>`;
+        
+        btn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (fileInputRef.current) {
+            fileInputRef.current.click();
+          }
+        };
+
+        offButton.parentNode?.insertBefore(btn, offButton);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isPlaying]);
+
+  const handleSubtitleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    let text = await file.text();
+    
+    // convert simple SRT to VTT if needed
+    if (file.name.endsWith('.srt') || text.trim().match(/^\d+$/m)) {
+      text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    }
+
+    const blob = new Blob([text], { type: 'text/vtt' });
+    const url = URL.createObjectURL(blob);
+    
+    if (plyrRef.current?.plyr) {
+      const currentTime = plyrRef.current.plyr.currentTime;
+      const wasPlaying = plyrRef.current.plyr.playing;
+
+      setLocalSubtitle({ url, label: file.name });
+
+      // After source reloads, restore playback and time
+      const restoreInterval = setInterval(() => {
+        if (plyrRef.current?.plyr?.ready) { 
+           plyrRef.current.plyr.currentTime = currentTime;
+           if (wasPlaying) plyrRef.current.plyr.play();
+           
+           // Also switch to the new subtitle track!
+           // The uploaded subtitle will ideally be index 1 or 2 depending on if there was an original one.
+           // Waiting slightly before setting the language usually works.
+           setTimeout(() => {
+             // Language code for our local is 'local' or we can just try to find the track and enable it.
+             plyrRef.current.plyr.language = 'local';
+           }, 500);
+
+           clearInterval(restoreInterval);
+        }
+      }, 100);
+      setTimeout(() => clearInterval(restoreInterval), 5000);
+    }
+    
+    // reset input
+    e.target.value = '';
+  };
 
   const currentVideoUrl = isSeries ? selectedEpisode?.videoUrl : item.videoUrl;
   const currentSubtitleUrl = isSeries
@@ -149,12 +224,21 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
 
         {/* Video Player Area */}
         <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0">
+          {/* Hidden File Input for Subtitles */}
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleSubtitleUpload} 
+            accept=".srt,.vtt" 
+            className="hidden" 
+          />
           {isPlaying && currentVideoUrl ? (
             <>
               {currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
-              currentSubtitleUrl ? (
+              currentSubtitleUrl || localSubtitle ? (
                 <Plyr
-                  crossOrigin={currentSubtitleUrl ? "anonymous" : undefined}
+                  ref={plyrRef}
+                  crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
                   source={{
                     type: "video",
                     sources: [
@@ -163,20 +247,35 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                         type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : "video/mp4",
                       },
                     ],
-                    tracks: currentSubtitleUrl
-                      ? [
-                          {
-                            kind: "captions",
-                            label: "English",
-                            srclang: "en",
-                            src: currentSubtitleUrl,
-                            default: true,
-                          },
-                        ]
-                      : [],
+                    tracks: [
+                      ...(currentSubtitleUrl
+                        ? [
+                            {
+                              kind: "captions",
+                              label: "English",
+                              srclang: "en",
+                              src: currentSubtitleUrl,
+                              default: !localSubtitle,
+                            },
+                          ]
+                        : []),
+                      ...(localSubtitle 
+                        ? [
+                            {
+                              kind: "captions",
+                              label: "Uploaded",
+                              srclang: "local",
+                              src: localSubtitle.url,
+                              default: true,
+                            }
+                          ]
+                        : [])
+                    ],
                   }}
                   options={{
-                    autoplay: true,
+                    autoplay: false,
+                    muted: false,
+                    volume: 1,
                     controls: [
                       "play-large",
                       "play",

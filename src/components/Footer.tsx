@@ -1,4 +1,7 @@
+import { useTranslation } from "react-i18next";
+
 export default function Footer() {
+  const { t } = useTranslation();
   return (
     <footer className="bg-[#111111] border-t border-[#222222] mt-auto py-12 px-6">
       <div className="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between gap-12">
@@ -8,16 +11,16 @@ export default function Footer() {
             <span className="text-white font-black text-2xl tracking-tighter">MOVIES</span>
           </div>
           <p className="text-sm text-gray-400 leading-relaxed mb-4">
-            Watch top-notch movies for free with English subtitles on RidoMovies. RidoMovies is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that RidoMovies is the premier website for free movie streaming that you simply can't afford to miss!
+            {t("home.description_1", "Watch top-notch movies for free with English subtitles on RidoMovies. RidoMovies is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that RidoMovies is the premier website for free movie streaming that you simply can't afford to miss!")}
           </p>
           <p className="text-sm text-gray-400 leading-relaxed">
-            Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.
+            {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}
           </p>
         </div>
 
         <div className="flex gap-24 lg:w-1/3 justify-start lg:justify-end">
           <div>
-            <h4 className="text-white font-bold tracking-wider text-sm mb-4">CHANNELS</h4>
+            <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.channels", "CHANNELS")}</h4>
             <ul className="space-y-3">
               {['Netflix', 'Amazon', 'Disney', 'HBO Max'].map(link => (
                 <li key={link}>
@@ -27,13 +30,14 @@ export default function Footer() {
             </ul>
           </div>
           <div>
-            <h4 className="text-white font-bold tracking-wider text-sm mb-4">ABOUT</h4>
+            <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "ABOUT")}</h4>
             <ul className="space-y-3">
-              {['Contact', 'FAQ'].map(link => (
-                <li key={link}>
-                  <a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">{link}</a>
-                </li>
-              ))}
+              <li>
+                <a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">{t("footer.contact", "Contact")}</a>
+              </li>
+              <li>
+                <a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">{t("footer.faq", "FAQ")}</a>
+              </li>
             </ul>
           </div>
         </div>

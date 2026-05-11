@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import { createServer as createViteServer } from "vite";
 import fs from "fs";
 import path from "path";
@@ -16,8 +17,9 @@ if (fs.existsSync(configPath)) {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
 
+  app.use(cors());
   app.use(express.json());
 
   // API routes FIRST

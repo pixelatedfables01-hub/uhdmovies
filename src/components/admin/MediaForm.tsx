@@ -134,6 +134,25 @@ export default function MediaForm({
     });
   };
 
+  const handleRemoveSeason = (seasonIndex: number) => {
+    setSeasons((prev) => prev.filter((_, i) => i !== seasonIndex));
+  };
+
+  const handleRemoveEpisode = (seasonIndex: number, episodeIndex: number) => {
+    setSeasons((prev) => {
+      const newSeasons = [...prev];
+      newSeasons[seasonIndex].episodes = newSeasons[seasonIndex].episodes.filter(
+        (_, i) => i !== episodeIndex
+      );
+      // Update remaining episode numbers to stay sequential
+      newSeasons[seasonIndex].episodes = newSeasons[seasonIndex].episodes.map((ep, idx) => ({
+        ...ep,
+        episodeNumber: idx + 1
+      }));
+      return newSeasons;
+    });
+  };
+
   const [uploadingSubtitle, setUploadingSubtitle] = useState(false);
 
   const handleSubtitleUpload = async (
@@ -664,14 +683,24 @@ export default function MediaForm({
                       <h5 className="text-lg font-bold text-white">
                         Season {season.seasonNumber}
                       </h5>
-                      <button
-                        type="button"
-                        onClick={() => handleAddEpisode(sIdx)}
-                        className="flex items-center gap-2 text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-full transition"
-                      >
-                        <Plus className="w-3 h-3" />
-                        ADD EPISODE
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleAddEpisode(sIdx)}
+                          className="flex items-center gap-2 text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-full transition"
+                        >
+                          <Plus className="w-3 h-3" />
+                          ADD EPISODE
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSeason(sIdx)}
+                          className="p-1.5 text-gray-500 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
+                          title="Remove Season"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {season.episodes.length > 0 ? (
@@ -727,45 +756,55 @@ export default function MediaForm({
                                 className={inputClass}
                                 placeholder="Video URL"
                               />
-                              <div className="relative flex items-center">
-                                <input
-                                  type="text"
-                                  value={ep.subtitleUrl || ""}
-                                  onChange={(e) =>
-                                    handleEpisodeChange(
-                                      sIdx,
-                                      eIdx,
-                                      "subtitleUrl",
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={inputClass}
-                                  placeholder="Subtitle URL"
-                                />
-                                <label
-                                  className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
-                                >
-                                  {uploadingSubtitle ? (
-                                    <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
-                                  ) : null}
-                                  Upload
+                              <div className="relative flex items-center justify-between col-span-full md:col-span-1 lg:col-span-1">
+                                <div className="relative flex-grow flex items-center">
                                   <input
-                                    type="file"
-                                    accept=".srt,.vtt"
-                                    className="hidden"
+                                    type="text"
+                                    value={ep.subtitleUrl || ""}
                                     onChange={(e) =>
-                                      handleSubtitleUpload(e, (url) =>
-                                        handleEpisodeChange(
-                                          sIdx,
-                                          eIdx,
-                                          "subtitleUrl",
-                                          url,
-                                        ),
+                                      handleEpisodeChange(
+                                        sIdx,
+                                        eIdx,
+                                        "subtitleUrl",
+                                        e.target.value,
                                       )
                                     }
-                                    disabled={uploadingSubtitle}
+                                    className={`${inputClass} pr-20`}
+                                    placeholder="Subtitle URL"
                                   />
-                                </label>
+                                  <label
+                                    className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
+                                  >
+                                    {uploadingSubtitle ? (
+                                      <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
+                                    ) : null}
+                                    Upload
+                                    <input
+                                      type="file"
+                                      accept=".srt,.vtt"
+                                      className="hidden"
+                                      onChange={(e) =>
+                                        handleSubtitleUpload(e, (url) =>
+                                          handleEpisodeChange(
+                                            sIdx,
+                                            eIdx,
+                                            "subtitleUrl",
+                                            url,
+                                          ),
+                                        )
+                                      }
+                                      disabled={uploadingSubtitle}
+                                    />
+                                  </label>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveEpisode(sIdx, eIdx)}
+                                  className="ml-4 shrink-0 p-2 text-gray-500 hover:text-red-500 hover:bg-red-500/10 rounded-md transition-colors"
+                                  title="Remove Episode"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
                               </div>
                             </div>
                           </div>
