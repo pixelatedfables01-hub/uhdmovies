@@ -185,7 +185,7 @@ export default function MediaForm({
       const prompt = `Provide the details for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}". Return only a JSON object matching the requested schema. Do not return markdown formatted code block. Just return pure JSON string`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-preview",
+        model: "gemini-3-flash-preview",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -250,7 +250,7 @@ export default function MediaForm({
       const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return ONLY the JSON object. Do not include markdown formatting or backticks.`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-preview",
+        model: "gemini-3-flash-preview",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
@@ -300,7 +300,7 @@ export default function MediaForm({
       const prompt = `Generate highly optimized SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return JSON format. Ensure the keywords array contains exactly 10 long-tail keywords relevant to the title and genre.`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-preview",
+        model: "gemini-3-flash-preview",
         contents: prompt,
         config: {
           responseMimeType: "application/json",
