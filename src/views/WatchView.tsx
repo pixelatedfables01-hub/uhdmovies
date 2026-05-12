@@ -219,14 +219,42 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         }
       };
 
+      const handleEnded = () => {
+        if (isSeries && item?.seasons && selectedSeason && selectedEpisode) {
+          const currentSeasonIndex = item.seasons.findIndex(s => s.seasonNumber === selectedSeason.seasonNumber);
+          if (currentSeasonIndex !== -1) {
+            const currentEpisodeIndex = selectedSeason.episodes.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber);
+            if (currentEpisodeIndex !== -1) {
+              if (currentEpisodeIndex < selectedSeason.episodes.length - 1) {
+                // Next episode in the same season
+                const nextEp = selectedSeason.episodes[currentEpisodeIndex + 1];
+                setSelectedEpisode(nextEp);
+                setIsPlaying(!!nextEp.videoUrl);
+              } else if (currentSeasonIndex < item.seasons.length - 1) {
+                // First episode of next season
+                const nextSeason = item.seasons[currentSeasonIndex + 1];
+                if (nextSeason.episodes && nextSeason.episodes.length > 0) {
+                  const nextEp = nextSeason.episodes[0];
+                  setSelectedSeason(nextSeason);
+                  setSelectedEpisode(nextEp);
+                  setIsPlaying(!!nextEp.videoUrl);
+                }
+              }
+            }
+          }
+        }
+      };
+
       plyrRef.current.plyr.on('play', handlePlay);
+      plyrRef.current.plyr.on('ended', handleEnded);
       return () => {
         if (plyrRef.current?.plyr) {
           plyrRef.current.plyr.off('play', handlePlay);
+          plyrRef.current.plyr.off('ended', handleEnded);
         }
       };
     }
-  }, [isPlaying, currentVideoUrl]);
+  }, [isPlaying, currentVideoUrl, isSeries, item, selectedSeason, selectedEpisode]);
 
 
   useEffect(() => {
@@ -342,6 +370,12 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
     }
   };
 
+  const handleSkipIntro = () => {
+    if (plyrRef.current?.plyr) {
+      plyrRef.current.plyr.currentTime += 85; 
+    }
+  };
+
   const handleNextEpisode = () => {
     if (!isSeries || !item.seasons || !selectedSeason || !selectedEpisode) return;
     
@@ -353,13 +387,17 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
     
     if (epIndex >= 0 && epIndex < season.episodes.length - 1) {
       // Next episode in current season
-      setSelectedEpisode(season.episodes[epIndex + 1]);
+      const nextEp = season.episodes[epIndex + 1];
+      setSelectedEpisode(nextEp);
+      setIsPlaying(!!nextEp.videoUrl);
     } else if (seasonIndex < item.seasons.length - 1) {
       // First episode of next season
       const nextSeason = item.seasons[seasonIndex + 1];
       if (nextSeason.episodes && nextSeason.episodes.length > 0) {
+        const nextEp = nextSeason.episodes[0];
         setSelectedSeason(nextSeason);
-        setSelectedEpisode(nextSeason.episodes[0]);
+        setSelectedEpisode(nextEp);
+        setIsPlaying(!!nextEp.videoUrl);
       } else {
         alert("Next season has no episodes available yet.");
       }
@@ -543,7 +581,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               {isSeries && (
                 <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
                   <button 
-                    onClick={() => alert("Skipped Intro! (Simulated)")}
+                    onClick={handleSkipIntro}
                     className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
                   >
                     Skip Intro

@@ -361,11 +361,12 @@ export default function MediaForm({
     }
   };
 
-  const [uploadingSubtitle, setUploadingSubtitle] = useState(false);
+  const [uploadingSubtitleFor, setUploadingSubtitleFor] = useState<string | null>(null);
 
   const handleSubtitleUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     callback: (url: string) => void,
+    id: string = 'movie'
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -375,7 +376,7 @@ export default function MediaForm({
       return;
     }
 
-    setUploadingSubtitle(true);
+    setUploadingSubtitleFor(id);
     let fileToUpload = file;
 
     try {
@@ -403,7 +404,7 @@ export default function MediaForm({
       console.error(error);
       toast.error("Failed to upload subtitle.");
     } finally {
-      setUploadingSubtitle(false);
+      setUploadingSubtitleFor(null);
       e.target.value = "";
     }
   };
@@ -964,9 +965,9 @@ export default function MediaForm({
                       placeholder="https://..."
                     />
                     <label
-                      className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
+                      className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingSubtitleFor === 'movie' ? "opacity-50 pointer-events-none" : ""}`}
                     >
-                      {uploadingSubtitle ? (
+                      {uploadingSubtitleFor === 'movie' ? (
                         <Loader2 className="w-4 h-4 animate-spin inline mr-1" />
                       ) : null}
                       Upload
@@ -980,9 +981,10 @@ export default function MediaForm({
                               ...prev,
                               subtitleUrl: url,
                             })),
+                            'movie'
                           )
                         }
-                        disabled={uploadingSubtitle}
+                        disabled={uploadingSubtitleFor === 'movie'}
                       />
                     </label>
                   </div>
@@ -1112,9 +1114,9 @@ export default function MediaForm({
                                     placeholder="Subtitle URL"
                                   />
                                   <label
-                                    className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitle ? "opacity-50 pointer-events-none" : ""}`}
+                                    className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitleFor === `${sIdx}-${eIdx}` ? "opacity-50 pointer-events-none" : ""}`}
                                   >
-                                    {uploadingSubtitle ? (
+                                    {uploadingSubtitleFor === `${sIdx}-${eIdx}` ? (
                                       <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
                                     ) : null}
                                     Upload
@@ -1130,9 +1132,10 @@ export default function MediaForm({
                                             "subtitleUrl",
                                             url,
                                           ),
+                                          `${sIdx}-${eIdx}`
                                         )
                                       }
-                                      disabled={uploadingSubtitle}
+                                      disabled={uploadingSubtitleFor === `${sIdx}-${eIdx}`}
                                     />
                                   </label>
                                 </div>
