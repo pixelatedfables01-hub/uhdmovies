@@ -86,7 +86,33 @@ async function startServer() {
 
   // API routes FIRST
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+    res.json({ status: "ok", hasKey: !!process.env.GEMINI_API_KEY });
+  });
+
+  app.post("/api/gemini", async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(500).json({ error: 'Gemini API Key is missing on backend.' });
+      }
+      
+      const { GoogleGenAI } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const { prompt, schema } = req.body;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-preview", 
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: schema
+        }
+      });
+      
+      res.json({ text: response.text });
+    } catch (error: any) {
+      console.error("Gemini Error:", error);
+      res.status(500).json({ error: error.message || "Failed to generate content" });
+    }
   });
 
   app.get("/robots.txt", (req, res) => {

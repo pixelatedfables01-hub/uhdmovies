@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { MediaItem } from "../../types";
-import { GoogleGenAI, Type } from "@google/genai";
 import {
   saveMediaItem,
   updateMediaItem,
@@ -178,32 +177,35 @@ export default function MediaForm({
     const toastId = toast.loading('Generating details with AI...');
     
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('Gemini API Key is missing.');
-      }
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const prompt = `Provide the details for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}". Return only a JSON object matching the requested schema. Do not return markdown formatted code block. Just return pure JSON string`;
       
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+      const reqRes = await fetch("/api/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          schema: {
+            type: "object",
             properties: {
-              year: { type: Type.STRING, description: "Release year as a string" },
-              rating: { type: Type.STRING, description: "IMDb rating as a string. (e.g. '8.5')" },
-              genre: { type: Type.STRING, description: "Primary genre. (e.g. 'Action', 'Sci-Fi')" },
-              country: { type: Type.STRING, description: "Country of origin. (e.g. 'USA', 'UK')" },
-              network: { type: Type.STRING, description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
-              duration: { type: Type.STRING, description: "Duration (e.g. '2h 15m' or '45m/ep')" },
-              castString: { type: Type.STRING, description: "Comma-separated list of 5 main cast members" },
-              description: { type: Type.STRING, description: "A compelling summary of the plot (up to 300 characters)" }
+              year: { type: "string", description: "Release year as a string" },
+              rating: { type: "string", description: "IMDb rating as a string. (e.g. '8.5')" },
+              genre: { type: "string", description: "Primary genre. (e.g. 'Action', 'Sci-Fi')" },
+              country: { type: "string", description: "Country of origin. (e.g. 'USA', 'UK')" },
+              network: { type: "string", description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
+              duration: { type: "string", description: "Duration (e.g. '2h 15m' or '45m/ep')" },
+              castString: { type: "string", description: "Comma-separated list of 5 main cast members" },
+              description: { type: "string", description: "A compelling summary of the plot (up to 300 characters)" }
             }
           }
-        }
+        })
       });
+
+      if (!reqRes.ok) {
+        const errorData = await reqRes.json();
+        throw new Error(errorData.error || 'Failed to generate');
+      }
+
+      const response = await reqRes.json();
       
       let aiDataStr = response.text || "{}";
       const aiData = JSON.parse(aiDataStr);
@@ -243,23 +245,26 @@ export default function MediaForm({
     const toastId = toast.loading('Generating Schema Markup with Gemini...');
     
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('Gemini API Key is missing.');
-      }
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return ONLY the JSON object. Do not include markdown formatting or backticks.`;
       
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+      const reqRes = await fetch("/api/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          schema: {
+            type: "object",
             description: "JSON-LD schema markup for Movie or TVSeries"
           }
-        }
+        })
       });
+
+      if (!reqRes.ok) {
+        const errorData = await reqRes.json();
+        throw new Error(errorData.error || 'Failed to generate');
+      }
+
+      const response = await reqRes.json();
       
       let schemaDataStr = response.text || "{}";
       // ensure it's pretty formatted
@@ -293,29 +298,32 @@ export default function MediaForm({
     const toastId = toast.loading('Generating SEO data with Gemini...');
     
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('Gemini API Key is missing.');
-      }
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const prompt = `Generate highly optimized SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return JSON format. Ensure the keywords array contains exactly 10 long-tail keywords relevant to the title and genre.`;
       
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
+      const reqRes = await fetch("/api/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          schema: {
+            type: "object",
             properties: {
-              seoTitle: { type: Type.STRING, description: "Highly optimized SEO title tag (under 60 characters)" },
-              metaDescription: { type: Type.STRING, description: "Highly engaging meta description optimized for CTR (about 160 characters)" },
-              keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 10 long-tail keywords/tags relevant to the movie's title and genre." },
-              articleBody: { type: Type.STRING, description: "A 300-word SEO optimized movie synopsis or article body." },
-              schemaMarkup: { type: Type.STRING, description: "Valid JSON-LD schema as a string for this Movie/TVSeries." }
+              seoTitle: { type: "string", description: "Highly optimized SEO title tag (under 60 characters)" },
+              metaDescription: { type: "string", description: "Highly engaging meta description optimized for CTR (about 160 characters)" },
+              keywords: { type: "array", items: { type: "string" }, description: "Array of exactly 10 long-tail keywords/tags relevant to the movie's title and genre." },
+              articleBody: { type: "string", description: "A 300-word SEO optimized movie synopsis or article body." },
+              schemaMarkup: { type: "string", description: "Valid JSON-LD schema as a string for this Movie/TVSeries." }
             }
           }
-        }
+        })
       });
+
+      if (!reqRes.ok) {
+        const errorData = await reqRes.json();
+        throw new Error(errorData.error || 'Failed to generate');
+      }
+
+      const response = await reqRes.json();
       
       let seoDataStr = response.text || "{}";
       const seoData = JSON.parse(seoDataStr);
