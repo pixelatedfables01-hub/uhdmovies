@@ -86,7 +86,13 @@ async function startServer() {
 
   // API routes FIRST
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", hasKey: !!process.env.GEMINI_API_KEY });
+    const key = process.env.GEMINI_API_KEY;
+    res.json({ 
+      status: "ok", 
+      hasKey: !!key,
+      keyLength: key ? key.length : null,
+      keyStart: key ? key.substring(0, 4) : null
+    });
   });
 
   app.post("/api/gemini", async (req, res) => {
@@ -94,13 +100,14 @@ async function startServer() {
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ error: 'Gemini API Key is missing on backend.' });
       }
+      console.log('Using API key:', process.env.GEMINI_API_KEY.substring(0, 5) + '...');
       
       const { GoogleGenAI } = await import("@google/genai");
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const { prompt, schema } = req.body;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-preview", 
+        model: "gemini-2.0-flash", 
         contents: prompt,
         config: {
           responseMimeType: "application/json",

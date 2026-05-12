@@ -201,7 +201,8 @@ export default function MediaForm({
       });
 
       if (!reqRes.ok) {
-        const errorData = await reqRes.json();
+        let errorData = { error: "Unknown error" };
+        try { errorData = await reqRes.json(); } catch(e) { /* ignore */ }
         throw new Error(errorData.error || 'Failed to generate');
       }
 
@@ -260,7 +261,8 @@ export default function MediaForm({
       });
 
       if (!reqRes.ok) {
-        const errorData = await reqRes.json();
+        let errorData = { error: "Unknown error" };
+        try { errorData = await reqRes.json(); } catch(e) { /* ignore */ }
         throw new Error(errorData.error || 'Failed to generate');
       }
 
@@ -319,7 +321,8 @@ export default function MediaForm({
       });
 
       if (!reqRes.ok) {
-        const errorData = await reqRes.json();
+        let errorData = { error: "Unknown error" };
+        try { errorData = await reqRes.json(); } catch(e) { /* ignore */ }
         throw new Error(errorData.error || 'Failed to generate');
       }
 
