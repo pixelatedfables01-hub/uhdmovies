@@ -4,7 +4,7 @@ import { createServer as createViteServer } from "vite";
 import fs from "fs";
 import path from "path";
 import { initializeApp } from "firebase/app";
-import { getFirestore, collection, getDocs, doc, getDoc } from "firebase/firestore";
+import { getFirestore, collection, getDocs, doc, getDoc, query, where, limit } from "firebase/firestore";
 
 // Read config at root
 const configPath = path.resolve(process.cwd(), "firebase-applet-config.json");
@@ -16,27 +16,40 @@ if (fs.existsSync(configPath)) {
 }
 
 const generateMetaTags = (item: any, url: string) => {
-  if (!item) return '';
-  const title = `Watch ${item.title} (${item.year}) Full Movie Online Free HD`;
-  const desc = `Watch ${item.title} (${item.year}) online in 1080p or 720p HD. 100% Free streaming with NO account required.`;
-  const image = item.posterUrl || item.imageUrl || '';
+  if (!item) return { meta: '', content: '' };
   
-  const schemaOrg = {
-    "@context": "https://schema.org",
-    "@type": item.type === 'MOVIE' ? "Movie" : "TVSeries",
-    "name": item.title,
-    "image": image,
-    "description": desc,
-    "datePublished": item.year ? `${item.year}-01-01` : undefined,
-    "director": item.cast ? { "@type": "Person", "name": item.cast[0] } : undefined, // simplified for demo
-    "actor": item.cast?.map((a: string) => ({ "@type": "Person", "name": a }))
-  };
+  const title = item.seoTitle || `Watch ${item.title} (${item.year || ''}) Full Movie Online Free HD`;
+  const desc = item.metaDescription || `Watch ${item.title} (${item.year || ''}) online in 1080p or 720p HD. 100% Free streaming with NO account required. ${item.description?.substring(0, 100) || ''}`;
+  const image = item.bannerUrl || item.imageUrl || '';
+  
+  let keywordsTags = '';
+  if (item.keywords && Array.isArray(item.keywords)) {
+    keywordsTags = `<meta name="keywords" content="${item.keywords.join(', ')}">`;
+  }
+  
+  let schemaOrgString = '';
+  if (item.schemaMarkup) {
+    schemaOrgString = typeof item.schemaMarkup === 'string' ? item.schemaMarkup : JSON.stringify(item.schemaMarkup);
+  } else {
+    const schemaOrg = {
+      "@context": "https://schema.org",
+      "@type": item.type === 'MOVIE' ? "Movie" : "TVSeries",
+      "name": item.title,
+      "image": image,
+      "description": desc,
+      "datePublished": item.year ? `${item.year}-01-01` : undefined,
+      "director": item.cast ? { "@type": "Person", "name": item.cast[0] } : undefined,
+      "actor": item.cast?.map((a: string) => ({ "@type": "Person", "name": a }))
+    };
+    schemaOrgString = JSON.stringify(schemaOrg);
+  }
 
-  return `
+  const meta = `
     <title>${title}</title>
     <link rel="canonical" href="${url}" />
     <meta name="title" content="${title}">
     <meta name="description" content="${desc}">
+    ${keywordsTags}
     <meta property="og:type" content="video.movie">
     <meta property="og:url" content="${url}">
     <meta property="og:title" content="${title}">
@@ -48,9 +61,20 @@ const generateMetaTags = (item: any, url: string) => {
     <meta property="twitter:description" content="${desc}">
     <meta property="twitter:image" content="${image}">
     <script type="application/ld+json">
-      ${JSON.stringify(schemaOrg)}
+      ${schemaOrgString}
     </script>
   `;
+
+  const content = `
+    <div itemtype="https://schema.org/${item.type === 'MOVIE' ? 'Movie' : 'TVSeries'}" itemscope>
+      <h1 itemprop="name">${title}</h1>
+      <p itemprop="description">${desc}</p>
+      ${item.imageUrl ? `<img itemprop="image" src="${item.imageUrl}" alt="${item.title}" />` : ''}
+      ${item.articleBody ? `<div>${item.articleBody}</div>` : `<p>${item.description || ''}</p>`}
+    </div>
+  `;
+
+  return { meta, content };
 };
 
 async function startServer() {
@@ -91,9 +115,10 @@ async function startServer() {
       querySnapshot.forEach((docSnapshot) => {
         const item = docSnapshot.data();
         const typePath = item.type === 'MOVIE' ? 'movie' : 'tv';
+        const urlPath = item.slug || docSnapshot.id;
         xml += `
   <url>
-    <loc>${domain}/${typePath}/${docSnapshot.id}</loc>
+    <loc>${domain}/${typePath}/${urlPath}</loc>
     <lastmod>${item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -150,15 +175,37 @@ async function startServer() {
       try {
         const id = req.originalUrl.split("/").pop();
         if (id) {
-          const docRef = doc(db, "media", id.split("?")[0]);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const item = docSnap.data();
-            const metaTags = generateMetaTags(item, fullUrl);
+          const pathId = id.split("?")[0];
+          let item = null;
+
+          if (pathId.length === 20) {
+            const docRef = doc(db, "media", pathId);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+              item = docSnap.data();
+            }
+          }
+
+          if (!item) {
+            const slugQuery = query(collection(db, "media"), where("slug", "==", pathId), limit(1));
+            const slugSnap = await getDocs(slugQuery);
+            if (!slugSnap.empty) {
+              item = slugSnap.docs[0].data();
+            }
+          }
+
+          if (item) {
+            const { meta, content } = generateMetaTags(item, fullUrl);
             
             // Inject before </head>
-            resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
+            resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
             resultHtml = resultHtml.replace(/<title>.*?<\/title>/, "");
+            
+            // Inject content into body for bots
+            resultHtml = resultHtml.replace(
+              "<body>",
+              `<body>\n<div id="ssr-content" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;">${content}</div>`
+            );
           }
         }
       } catch (err) {

@@ -32,7 +32,13 @@ export interface MediaItem {
   featured?: boolean;
   trending?: boolean;
   status?: "Published" | "Draft";
+  slug?: string;
   createdAt?: any;
+  seoTitle?: string;
+  metaDescription?: string;
+  keywords?: string[];
+  articleBody?: string;
+  schemaMarkup?: string;
 }
 
 export type ViewState =

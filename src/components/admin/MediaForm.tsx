@@ -5,6 +5,7 @@ import {
   saveMediaItem,
   updateMediaItem,
   uploadSubtitleFile,
+  uploadImageFile,
 } from "../../firebase";
 import {
   ArrowLeft,
@@ -47,6 +48,11 @@ export default function MediaForm({
     featured: false,
     trending: false,
     status: "Published",
+    seoTitle: "",
+    metaDescription: "",
+    keywordsString: "",
+    articleBody: "",
+    schemaMarkup: "",
   });
 
   const [seasons, setSeasons] = useState<
@@ -83,6 +89,11 @@ export default function MediaForm({
         featured: initialData.featured || false,
         trending: initialData.trending || false,
         status: initialData.status || "Published",
+        seoTitle: initialData.seoTitle || "",
+        metaDescription: initialData.metaDescription || "",
+        keywordsString: initialData.keywords ? initialData.keywords.join(", ") : "",
+        articleBody: initialData.articleBody || "",
+        schemaMarkup: initialData.schemaMarkup || "",
       });
       if (initialData.type === "TV" && initialData.seasons) {
         setSeasons(
@@ -219,6 +230,137 @@ export default function MediaForm({
     }
   };
 
+  const [isGeneratingSEO, setIsGeneratingSEO] = useState(false);
+  const [isGeneratingSchema, setIsGeneratingSchema] = useState(false);
+
+  const handleSchemaGenerate = async () => {
+    if (!formData.title) {
+      toast.error('Please enter a title first to generate Schema Markup');
+      return;
+    }
+    
+    setIsGeneratingSchema(true);
+    const toastId = toast.loading('Generating Schema Markup with Gemini...');
+    
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        throw new Error('Gemini API Key is missing.');
+      }
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return ONLY the JSON object. Do not include markdown formatting or backticks.`;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-preview",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            description: "JSON-LD schema markup for Movie or TVSeries"
+          }
+        }
+      });
+      
+      let schemaDataStr = response.text || "{}";
+      // ensure it's pretty formatted
+      try {
+        schemaDataStr = JSON.stringify(JSON.parse(schemaDataStr), null, 2);
+      } catch (e) {
+        // ignore parse error, keep string
+      }
+      
+      setFormData(prev => ({
+        ...prev,
+        schemaMarkup: schemaDataStr
+      }));
+      
+      toast.success('Schema Markup generated successfully!', { id: toastId });
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to generate Schema Markup: ' + err.message, { id: toastId });
+    } finally {
+      setIsGeneratingSchema(false);
+    }
+  };
+
+  const handleSEOGenerate = async () => {
+    if (!formData.title) {
+      toast.error('Please enter a title first to generate SEO data');
+      return;
+    }
+    
+    setIsGeneratingSEO(true);
+    const toastId = toast.loading('Generating SEO data with Gemini...');
+    
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        throw new Error('Gemini API Key is missing.');
+      }
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Generate highly optimized SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return JSON format. Ensure the keywords array contains exactly 10 long-tail keywords relevant to the title and genre.`;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-preview",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              seoTitle: { type: Type.STRING, description: "Highly optimized SEO title tag (under 60 characters)" },
+              metaDescription: { type: Type.STRING, description: "Highly engaging meta description optimized for CTR (about 160 characters)" },
+              keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 10 long-tail keywords/tags relevant to the movie's title and genre." },
+              articleBody: { type: Type.STRING, description: "A 300-word SEO optimized movie synopsis or article body." },
+              schemaMarkup: { type: Type.STRING, description: "Valid JSON-LD schema as a string for this Movie/TVSeries." }
+            }
+          }
+        }
+      });
+      
+      let seoDataStr = response.text || "{}";
+      const seoData = JSON.parse(seoDataStr);
+      
+      setFormData(prev => ({
+        ...prev,
+        seoTitle: seoData.seoTitle || prev.seoTitle,
+        metaDescription: seoData.metaDescription || prev.metaDescription,
+        keywordsString: seoData.keywords ? seoData.keywords.join(", ") : prev.keywordsString,
+        articleBody: seoData.articleBody || prev.articleBody,
+        schemaMarkup: typeof seoData.schemaMarkup === 'string' ? seoData.schemaMarkup : JSON.stringify(seoData.schemaMarkup) || prev.schemaMarkup
+      }));
+      
+      toast.success('SEO data generated successfully!', { id: toastId });
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to generate SEO data: ' + err.message, { id: toastId });
+    } finally {
+      setIsGeneratingSEO(false);
+    }
+  };
+
+  const [uploadingImage, setUploadingImage] = useState<"imageUrl" | "bannerUrl" | null>(null);
+
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: "imageUrl" | "bannerUrl"
+  ) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUploadingImage(field);
+      const toastId = toast.loading("Compressing and converting to WebP...");
+      try {
+        const url = await uploadImageFile(file);
+        setFormData((prev) => ({ ...prev, [field]: url }));
+        toast.success("Image auto-compressed and uploaded in WebP format!", { id: toastId });
+      } catch (err: any) {
+        toast.error("Failed to upload image.", { id: toastId });
+      } finally {
+        setUploadingImage(null);
+        e.target.value = "";
+      }
+    }
+  };
+
   const [uploadingSubtitle, setUploadingSubtitle] = useState(false);
 
   const handleSubtitleUpload = async (
@@ -292,14 +434,28 @@ export default function MediaForm({
     setIsSubmitting(true);
 
     try {
+      const slug = `${formData.title} ${formData.year || ''} ${formData.quality || ''}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+
       const itemToSave = Object.fromEntries(
         Object.entries(formData).filter(
-          ([key, value]) => value !== "" && key !== "castString",
+          ([key, value]) => value !== "" && key !== "castString" && key !== "keywordsString",
         ),
       ) as any;
+      
+      itemToSave.slug = slug;
 
       if (formData.castString.trim()) {
         itemToSave.cast = formData.castString
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s !== "");
+      }
+
+      if (formData.keywordsString.trim()) {
+        itemToSave.keywords = formData.keywordsString
           .split(",")
           .map((s) => s.trim())
           .filter((s) => s !== "");
@@ -448,27 +604,53 @@ export default function MediaForm({
               <label className={labelClass}>
                 Thumbnail Image URL * (Portrait)
               </label>
-              <input
-                type="text"
-                name="imageUrl"
-                value={formData.imageUrl}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="https://..."
-                required
-              />
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  name="imageUrl"
+                  value={formData.imageUrl}
+                  onChange={handleChange}
+                  className={inputClass}
+                  placeholder="https://..."
+                  required
+                />
+                <label className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingImage === "imageUrl" ? "opacity-50 pointer-events-none" : ""}`}>
+                  {uploadingImage === "imageUrl" ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageUpload(e, "imageUrl")}
+                    disabled={!!uploadingImage}
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-col">
               <label className={labelClass}>Banner Image URL (Landscape)</label>
-              <input
-                type="text"
-                name="bannerUrl"
-                value={formData.bannerUrl}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="https://..."
-              />
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  name="bannerUrl"
+                  value={formData.bannerUrl}
+                  onChange={handleChange}
+                  className={inputClass}
+                  placeholder="https://..."
+                />
+                <label className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingImage === "bannerUrl" ? "opacity-50 pointer-events-none" : ""}`}>
+                  {uploadingImage === "bannerUrl" ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageUpload(e, "bannerUrl")}
+                    disabled={!!uploadingImage}
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-col">
@@ -678,6 +860,81 @@ export default function MediaForm({
                 className={`${inputClass} min-h-[120px] resize-y`}
                 placeholder="Movie or TV Show description..."
               />
+            </div>
+
+            <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
+              <div className="flex justify-between items-center mb-2">
+                <h3 className="text-lg font-bold text-white">SEO Configuration</h3>
+                <button
+                  type="button"
+                  onClick={handleSEOGenerate}
+                  disabled={isGeneratingSEO || !formData.title}
+                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 py-2 rounded-lg font-bold text-sm transition-colors flex items-center gap-2"
+                >
+                  {isGeneratingSEO ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  {isGeneratingSEO ? "Generating..." : "Generate SEO with Gemini"}
+                </button>
+              </div>
+              
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <label className={labelClass}>SEO Title</label>
+                  <input
+                    type="text"
+                    name="seoTitle"
+                    value={formData.seoTitle}
+                    onChange={handleChange}
+                    className={inputClass}
+                    placeholder="e.g. Watch Inception (2010) Full Movie Online Free"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Meta Description (160 chars)</label>
+                  <textarea
+                    name="metaDescription"
+                    value={formData.metaDescription}
+                    onChange={handleChange}
+                    className={`${inputClass} min-h-[80px]`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Keywords (Comma Separated)</label>
+                  <input
+                    type="text"
+                    name="keywordsString"
+                    value={formData.keywordsString}
+                    onChange={handleChange}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Article Body / Synopsis (SEO)</label>
+                  <textarea
+                    name="articleBody"
+                    value={formData.articleBody}
+                    onChange={handleChange}
+                    className={`${inputClass} min-h-[150px]`}
+                  />
+                </div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="text-sm font-bold text-gray-300">Schema Markup (JSON-LD)</label>
+                  <button
+                    type="button"
+                    onClick={handleSchemaGenerate}
+                    disabled={isGeneratingSchema || !formData.title}
+                    className="text-blue-400 hover:text-blue-300 text-xs font-bold transition-colors flex items-center gap-1"
+                  >
+                    {isGeneratingSchema ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    {isGeneratingSchema ? "Generating..." : "Auto-Generate Schema"}
+                  </button>
+                </div>
+                <textarea
+                  name="schemaMarkup"
+                  value={formData.schemaMarkup}
+                  onChange={handleChange}
+                  className={`${inputClass} min-h-[150px] font-mono text-xs`}
+                />
+              </div>
             </div>
 
             {formData.type === "MOVIE" && (

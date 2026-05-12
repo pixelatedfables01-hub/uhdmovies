@@ -184,6 +184,73 @@ export async function uploadSubtitleFile(file: File): Promise<string> {
   }
 }
 
+export async function uploadImageFile(file: File): Promise<string> {
+  const pathForWrite = `images/${Date.now()}_${file.name.replace(/\.[^/.]+$/, "")}.webp`;
+  try {
+    const webpFile = await compressImageToWebP(file);
+    const storageRef = ref(storage, pathForWrite);
+    const snapshot = await uploadBytes(storageRef, webpFile);
+    return await getDownloadURL(snapshot.ref);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, pathForWrite);
+    throw error;
+  }
+}
+
+async function compressImageToWebP(file: File): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        
+        let width = img.width;
+        let height = img.height;
+        const maxDimension = 1920; 
+        
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                const newFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".webp", {
+                  type: "image/webp",
+                });
+                resolve(newFile);
+              } else {
+                reject(new Error("Canvas toBlob failed"));
+              }
+            },
+            "image/webp",
+            0.85
+          );
+        } else {
+          reject(new Error("Failed to get canvas context"));
+        }
+      };
+      img.onerror = () => reject(new Error("Failed to load image for compression"));
+      img.src = event.target?.result as string;
+    };
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, "test", "connection"));

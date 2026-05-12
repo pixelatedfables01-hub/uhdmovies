@@ -18,49 +18,59 @@ export default function SEO({ title, description, type = 'website', item, url, k
 
   // Base details based on item
   const formattedTitle = item 
-    ? `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} Online Free HD` 
+    ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} Online Free HD`) 
     : (title ? `${title} | ${siteName}` : `${siteName} - Watch Free Movies & TV Shows Online`);
 
   const formattedDescription = item
-    ? `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`
+    ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)
     : (description || defaultDescription);
 
   const defaultKeywords = ["watch movies online", "free movies", "HD movies", "stream tv shows", "watch online free"];
   const formattedKeywords = item 
-    ? ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", item.genre || ""].filter(Boolean)
+    ? (item.keywords && item.keywords.length > 0 ? item.keywords : ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", item.genre || ""].filter(Boolean))
     : (keywords || defaultKeywords);
 
   // Generate JSON-LD schema
   let schemaData = null;
 
   if (item) {
-    const isMovie = item.type === 'MOVIE';
-    const schemaType = isMovie ? 'Movie' : 'TVSeries';
-    
-    schemaData = {
-      "@context": "https://schema.org",
-      "@type": schemaType,
-      "name": item.title,
-      "image": item.posterUrl || item.thumbnailUrl,
-      "description": formattedDescription,
-      ...(item.year && { "datePublished": `${item.year}` }),
-      "aggregateRating": item.rating ? {
-        "@type": "AggregateRating",
-        "ratingValue": item.rating,
-        "bestRating": "10",
-        "ratingCount": "100" 
-      } : undefined,
-      "contentRating": isMovie ? "PG-13" : "TV-14", // Fallback ratings
-      // Mock some standard video objects structure for rich snippets
-      "video": {
-        "@type": "VideoObject",
-        "name": item.title,
-        "description": formattedDescription,
-        "thumbnailUrl": item.thumbnailUrl || item.posterUrl,
-        "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
-        "duration": isMovie ? "PT1H52M" : undefined, // Sample fallback duration for movies
+    if (item.schemaMarkup) {
+      try {
+        schemaData = typeof item.schemaMarkup === 'string' ? JSON.parse(item.schemaMarkup) : item.schemaMarkup;
+      } catch (err) {
+        console.error("Failed to parse schemaMarkup", err);
       }
-    };
+    }
+
+    if (!schemaData) {
+      const isMovie = item.type === 'MOVIE';
+      const schemaType = isMovie ? 'Movie' : 'TVSeries';
+      
+      schemaData = {
+        "@context": "https://schema.org",
+        "@type": schemaType,
+        "name": item.title,
+        "image": item.imageUrl || item.bannerUrl,
+        "description": formattedDescription,
+        ...(item.year && { "datePublished": `${item.year}` }),
+        "aggregateRating": item.rating ? {
+          "@type": "AggregateRating",
+          "ratingValue": item.rating,
+          "bestRating": "10",
+          "ratingCount": "100" 
+        } : undefined,
+        "contentRating": isMovie ? "PG-13" : "TV-14", // Fallback ratings
+        // Mock some standard video objects structure for rich snippets
+        "video": {
+          "@type": "VideoObject",
+          "name": item.title,
+          "description": formattedDescription,
+          "thumbnailUrl": item.imageUrl || item.bannerUrl,
+          "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
+          "duration": isMovie ? "PT1H52M" : undefined, // Sample fallback duration for movies
+        }
+      };
+    }
   }
 
   return (
@@ -77,8 +87,8 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta property="og:title" content={formattedTitle} />
       <meta property="og:description" content={formattedDescription} />
       {currentUrl && <meta property="og:url" content={currentUrl} />}
-      {item && (item.posterUrl || item.thumbnailUrl) && (
-        <meta property="og:image" content={item.posterUrl || item.thumbnailUrl} />
+      {item && (item.imageUrl || item.bannerUrl) && (
+        <meta property="og:image" content={item.imageUrl || item.bannerUrl} />
       )}
 
       {/* Twitter */}
@@ -86,8 +96,8 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta property="twitter:title" content={formattedTitle} />
       <meta property="twitter:description" content={formattedDescription} />
       {currentUrl && <meta property="twitter:url" content={currentUrl} />}
-      {item && (item.thumbnailUrl || item.posterUrl) && (
-        <meta property="twitter:image" content={item.thumbnailUrl || item.posterUrl} />
+      {item && (item.bannerUrl || item.imageUrl) && (
+        <meta property="twitter:image" content={item.bannerUrl || item.imageUrl} />
       )}
 
       {/* JSON-LD Schema */}

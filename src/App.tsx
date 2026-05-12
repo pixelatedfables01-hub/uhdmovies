@@ -31,7 +31,7 @@ export default function App() {
 
   const handleSelectMedia = (item: MediaItem) => {
     setSelectedMedia(item);
-    navigate(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.id}`);
+    navigate(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.slug || item.id}`);
   };
 
   useEffect(() => {

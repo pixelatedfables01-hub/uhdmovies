@@ -10,15 +10,17 @@ import {
   Check,
   Share2,
 } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { saveToWatchlist, saveReport, db } from "../firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Plyr } from "plyr-react";
+import { GoogleGenAI, Type } from "@google/genai";
 import "plyr/dist/plyr.css";
 import SEO from "../components/SEO";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
+import MovieCard from "../components/MovieCard";
 
 interface WatchViewProps {
   item: MediaItem | null;
@@ -40,10 +42,20 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
       setLoading(true);
       const fetchItem = async () => {
         try {
-          const docRef = doc(db, "media", id);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            setItem({ id: docSnap.id, ...docSnap.data() } as MediaItem);
+          if (id.length === 20) {
+            const docRef = doc(db, "media", id);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+              setItem({ id: docSnap.id, ...docSnap.data() } as MediaItem);
+              return;
+            }
+          }
+          
+          // Try fetching by slug
+          const slugQuery = query(collection(db, "media"), where("slug", "==", id), limit(1));
+          const slugSnap = await getDocs(slugQuery);
+          if (!slugSnap.empty) {
+            setItem({ id: slugSnap.docs[0].id, ...slugSnap.docs[0].data() } as MediaItem);
           } else {
             console.error("No such document!");
           }
@@ -76,12 +88,114 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
   const [selectedSeason, setSelectedSeason] = useState(defaultSeason);
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [relatedItems, setRelatedItems] = useState<MediaItem[]>([]);
+
+  useEffect(() => {
+    if (item && item.genre) {
+      const fetchRelated = async () => {
+        try {
+          // 1. Try fetching by genre
+          const q = query(
+            collection(db, "media"),
+            where("genre", "==", item.genre),
+            where("status", "==", "Published"),
+            limit(10)
+          );
+          const querySnapshot = await getDocs(q);
+          const related = querySnapshot.docs
+            .map((doc) => ({ id: doc.id, ...doc.data() } as MediaItem))
+            .filter((i) => i.id !== item.id)
+            .slice(0, 10);
+            
+          if (related.length >= 4) {
+            setRelatedItems(related);
+          } else {
+            // 2. Use Gemini API fallback to find related items based on plot/description etc
+            try {
+              const allQ = query(
+                collection(db, "media"),
+                where("status", "==", "Published"),
+                limit(50) // limit to 50 for cost and token constraints
+              );
+              const allQuerySnapshot = await getDocs(allQ);
+              const allMedias = allQuerySnapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() } as MediaItem))
+                .filter(i => i.id !== item.id);
+              
+              if (process.env.GEMINI_API_KEY && allMedias.length > 0) {
+                const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+                const prompt = `I am currently viewing the ${item.type} titled "${item.title}" (Genre: ${item.genre}, Description: ${item.description}). 
+I have a list of other available media items. Please recommend the IDs of the top 8 most similar or related items from the list below based on plot, theme, cast, series, or genre. 
+List of available items:
+${allMedias.map(m => `- ID: ${m.id}, Title: ${m.title}, Genre: ${m.genre}, Description: ${m.description || ''}`).join('\n')}
+
+Respond with a JSON array of string IDs ONLY. No markdown formatting or extra text.`;
+
+                const response = await ai.models.generateContent({
+                  model: "gemini-3.1-flash-preview",
+                  contents: prompt,
+                  config: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                      description: "Array of related media IDs"
+                    }
+                  }
+                });
+                
+                let recommendedIds: string[] = [];
+                try {
+                  recommendedIds = JSON.parse(response.text || "[]");
+                } catch (e) {
+                  // Ignore JSON parse error, fallback to related
+                }
+                
+                const baseIds = new Set(related.map(r => r.id));
+                const finalRelated = [...related];
+                
+                for (const rId of recommendedIds) {
+                  if (!baseIds.has(rId)) {
+                    const found = allMedias.find(m => m.id === rId);
+                    if (found) {
+                      finalRelated.push(found);
+                      baseIds.add(rId);
+                    }
+                  }
+                  if (finalRelated.length >= 10) break;
+                }
+                
+                setRelatedItems(finalRelated);
+              } else {
+                setRelatedItems(related);
+              }
+            } catch (err) {
+              console.error("Gemini API fallback error:", err);
+              setRelatedItems(related);
+            }
+          }
+        } catch (error) {
+          console.error("Error fetching related items:", error);
+        }
+      };
+      
+      fetchRelated();
+    }
+  }, [item]);
 
   const plyrRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
 
-  const currentVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
+  const rawVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
+  const videoUrls = rawVideoUrl ? rawVideoUrl.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
+  const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
+
+  useEffect(() => {
+    setSelectedVideoIndex(0);
+  }, [item, selectedEpisode]);
+
+  const currentVideoUrl = videoUrls[selectedVideoIndex] || null;
   const currentSubtitleUrl = isSeries
     ? selectedEpisode?.subtitleUrl
     : item?.subtitleUrl;
@@ -306,20 +420,47 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
       </div>
 
       <div className="w-full max-w-6xl flex flex-col gap-6">
-        {/* Action bar above player (for Series only in the image) */}
-        {isSeries && (
-          <div className="flex gap-4">
-            <button
-              onClick={onBack}
-              className="bg-red-700/80 hover:bg-red-700 w-10 h-10 rounded flex items-center justify-center transition-colors"
-            >
-              <ChevronLeft className="text-white w-5 h-5" />
-            </button>
-            <button className="bg-red-700 hover:bg-red-600 text-white px-6 py-2 rounded font-semibold text-sm transition-colors">
-              Series Home
-            </button>
-          </div>
-        )}
+        {/* Action bar above player */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Series Only */}
+          {isSeries ? (
+            <div className="flex gap-4">
+              <button
+                onClick={onBack}
+                className="bg-red-700/80 hover:bg-red-700 w-10 h-10 rounded flex items-center justify-center transition-colors"
+              >
+                <ChevronLeft className="text-white w-5 h-5" />
+              </button>
+              <button className="bg-red-700 hover:bg-red-600 text-white px-6 py-2 rounded font-semibold text-sm transition-colors">
+                Series Home
+              </button>
+            </div>
+          ) : <div />}
+
+          {/* Quality/Source Selector */}
+          {videoUrls.length > 1 && isPlaying && (
+              <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-gray-400 text-sm font-semibold mr-2">Quality:</span>
+                  {videoUrls.map((url: string, idx: number) => {
+                      let label = `Source ${idx + 1}`;
+                      if (url.toLowerCase().includes('1080')) label = '1080p';
+                      else if (url.toLowerCase().includes('720')) label = '720p';
+                      else if (url.toLowerCase().includes('480')) label = '480p';
+                      else if (url.toLowerCase().includes('4k')) label = '4K';
+                      
+                      return (
+                          <button
+                              key={idx}
+                              onClick={() => setSelectedVideoIndex(idx)}
+                              className={`px-3 py-1.5 rounded text-sm font-semibold transition-colors ${selectedVideoIndex === idx ? 'bg-red-700 text-white' : 'bg-[#1a1a1a] border border-[#2a2a2a] text-gray-300 hover:text-white hover:bg-[#222]'}`}
+                          >
+                              {label}
+                          </button>
+                      )
+                  })}
+              </div>
+          )}
+        </div>
 
         {/* Video Player Area */}
         <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0">
@@ -468,11 +609,22 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
               loading="lazy"
             />
           </div>
-          <div className="flex flex-col max-w-3xl">
-            <h1 className="text-4xl text-white font-bold mb-2">
-              {item.title}{" "}
-              <span className="text-gray-400">({item.year})</span>
-            </h1>
+          <div className="flex flex-col max-w-3xl w-full">
+            <div className="flex items-center gap-4 mb-2 flex-wrap">
+              <h1 className="text-4xl text-white font-bold">
+                {item.title}{" "}
+                <span className="text-gray-400 text-3xl">({item.year})</span>
+              </h1>
+              {isPlaying && (
+                <span className="flex items-center gap-2 bg-red-600 text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-red-500/50 shadow-[0_0_15px_rgba(220,38,38,0.4)] uppercase tracking-wider">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                  </span>
+                  Playing
+                </span>
+              )}
+            </div>
             {item.network && (
               <p className="text-red-500 font-semibold text-sm mb-4">
                 {item.network}
@@ -542,9 +694,16 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
               </button>
             </div>
 
-            <p className="text-sm leading-relaxed text-gray-300">
-              {item.description || "No description available."}
-            </p>
+            <div 
+              id="movie-description-container" 
+              className="text-sm leading-relaxed text-gray-300"
+            >
+              {item.articleBody ? (
+                <div dangerouslySetInnerHTML={{ __html: item.articleBody }} />
+              ) : (
+                item.description || "No description available."
+              )}
+            </div>
           </div>
         </div>
 
@@ -670,6 +829,23 @@ export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
                 </div>
               </>
             )}
+          </div>
+        )}
+
+        {/* Related Items Section */}
+        {relatedItems.length > 0 && (
+          <div className="w-full mt-12 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+            <h3 className="text-white font-bold text-xl mb-6">You May Also Like</h3>
+            <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
+              {relatedItems.map((relatedItem) => (
+                <div key={relatedItem.id} className="min-w-[150px] md:min-w-[180px] flex-shrink-0">
+                  <MovieCard
+                    item={relatedItem}
+                    onClick={() => navigate(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`)}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
