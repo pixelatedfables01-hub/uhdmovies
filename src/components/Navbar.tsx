@@ -223,11 +223,12 @@ export default function Navbar({
             <button
               key={item.view}
               onClick={() => setCurrentView(item.view)}
-              className={`font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 ${
+              className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 overflow-hidden group ${
                 currentView === item.view ? "text-white" : "text-gray-400"
               }`}
             >
               {item.label}
+              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-red-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
             </button>
           ))}
         </div>
@@ -291,6 +292,11 @@ export default function Navbar({
               onFocus={() => setIsSearchOpen(true)}
               className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 lg:w-32 xl:w-48 placeholder:text-sm"
             />
+            {isSearching && (
+              <div className="mx-1 shrink-0">
+                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            )}
             <button
               onClick={() => handleSearchCommit(searchQuery)}
               className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0"
@@ -501,7 +507,7 @@ export default function Navbar({
         ) : (
           <button
             onClick={onLoginClick}
-            className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-colors ml-1 whitespace-nowrap shrink-0"
+            className="bg-[#1a1a1a] hover:bg-red-600 border border-[#2a2a2a] hover:border-red-500 hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
           >
             {t("nav.sign_in", "Sign In")}
           </button>
@@ -609,6 +615,11 @@ export default function Navbar({
                 }
               }}
             />
+            {isSearching && (
+              <div className="shrink-0 mr-1">
+                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            )}
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery("")} 

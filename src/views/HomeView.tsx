@@ -95,20 +95,20 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
   };
 
   return (
-    <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111]">
-      <div className="flex items-center gap-1 mb-8 scale-150">
+    <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
+      <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
         <span className="text-red-600 font-black text-4xl tracking-tighter">RIDO</span>
         <span className="text-white font-black text-4xl tracking-tighter">MOVIES</span>
       </div>
 
-      <h1 className="text-3xl md:text-4xl font-bold text-white mt-4 mb-2 text-center">
+      <h1 className="text-3xl md:text-4xl font-bold text-white mt-4 mb-2 text-center drop-shadow-lg">
         {t("home.hero_title", "Watch Movies And Series for Free")}
       </h1>
-      <p className="text-gray-400 mb-10 text-center">
+      <p className="text-gray-400 mb-10 text-center text-lg">
         {t("home.hero_subtitle", "The best option for watching movies online in HD quality")}
       </p>
 
-      <div className="flex w-full max-w-3xl gap-4 mb-6 relative" ref={searchRef}>
+      <div className="flex w-full max-w-3xl gap-4 mb-6 relative group" ref={searchRef}>
         <div className="flex-grow relative">
           <input 
             type="text" 
@@ -137,7 +137,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                 setSelectedIndex((prev) => Math.max(prev - 1, -1));
               }
             }}
-            className={`w-full bg-[#1a1a1a] border text-white rounded-full px-6 py-4 focus:outline-none transition-colors ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] hover:border-gray-500'}`}
+            className={`w-full bg-[#1a1a1a] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border text-white rounded-full px-6 py-4 focus:outline-none transition-all duration-300 focus:shadow-[0_0_20px_rgba(220,38,38,0.2)] focus:scale-[1.02] ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] group-hover:border-gray-600'}`}
           />
           
           {isSearchOpen && (
@@ -171,6 +171,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                                 src={item.imageUrl}
                                 alt={item.title}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                loading="lazy"
                               />
                               <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
                                 <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
@@ -263,7 +264,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
         </div>
         <button 
           onClick={() => handleSearchCommit(searchQuery)}
-          className="hidden sm:block bg-red-700 hover:bg-red-600 text-white font-semibold rounded-full px-8 py-4 transition-colors"
+          className="hidden sm:block bg-red-600 hover:bg-red-500 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] text-white font-semibold rounded-full px-8 py-4 transition-all duration-300 hover:scale-[1.05]"
         >
           {t("home.search_button", "Search")}
         </button>
@@ -292,7 +293,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
 
       <button 
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-700/20 text-red-500 border border-red-800/40 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors mt-4"
+        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-700/20 text-red-500 border border-red-800/40 hover:border-red-500/50 hover:shadow-[0_0_30px_rgba(220,38,38,0.15)] rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-all duration-300 hover:scale-[1.02] mt-4"
       >
         <span className="border border-red-500 rounded p-1">
            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>

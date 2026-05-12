@@ -8,27 +8,70 @@ import {
   MessageCircle,
   Send,
   Check,
+  Share2,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
-import { saveToWatchlist, saveReport } from "../firebase";
+import { useState, useRef, useEffect } from "react";
+import { saveToWatchlist, saveReport, db } from "../firebase";
+import { doc, getDoc } from "firebase/firestore";
 import { Plyr } from "plyr-react";
 import "plyr/dist/plyr.css";
+import SEO from "../components/SEO";
+import { useParams, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import ShareModal from "../components/ShareModal";
 
 interface WatchViewProps {
-  item: MediaItem;
+  item: MediaItem | null;
   onBack: () => void;
 }
 
-export default function WatchView({ item, onBack }: WatchViewProps) {
+export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [item, setItem] = useState<MediaItem | null>(propItem);
+  const [loading, setLoading] = useState(!propItem);
+
+  useEffect(() => {
+    if (propItem) {
+      setItem(propItem);
+      setLoading(false);
+    } else if (id) {
+      // Fetch from API or Firestore
+      setLoading(true);
+      const fetchItem = async () => {
+        try {
+          const docRef = doc(db, "media", id);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            setItem({ id: docSnap.id, ...docSnap.data() } as MediaItem);
+          } else {
+            console.error("No such document!");
+          }
+        } catch (error) {
+          console.error("Error fetching media:", error);
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      fetchItem();
+    }
+  }, [propItem, id]);
+
   const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
+  const handleShare = () => {
+    setIsShareModalOpen(true);
+  };
+
   // For TV Shows, track selected episode
-  const isSeries = item.type === "TV";
-  const defaultSeason = item.seasons?.[0];
+  const isSeries = item?.type === "TV";
+  const defaultSeason = item?.seasons?.[0];
   const defaultEpisode = defaultSeason?.episodes?.[0];
   const [selectedSeason, setSelectedSeason] = useState(defaultSeason);
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
@@ -37,6 +80,18 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
   const plyrRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
+
+  const currentVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
+  const currentSubtitleUrl = isSeries
+    ? selectedEpisode?.subtitleUrl
+    : item?.subtitleUrl;
+
+  useEffect(() => {
+    if (item && !selectedSeason && !selectedEpisode) {
+        setSelectedSeason(item.seasons?.[0]);
+        setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
+    }
+  }, [item]);
 
   useEffect(() => {
     if (plyrRef.current?.plyr) {
@@ -58,6 +113,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
       };
     }
   }, [isPlaying, currentVideoUrl]);
+
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -130,11 +186,6 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
     e.target.value = '';
   };
 
-  const currentVideoUrl = isSeries ? selectedEpisode?.videoUrl : item.videoUrl;
-  const currentSubtitleUrl = isSeries
-    ? selectedEpisode?.subtitleUrl
-    : item.subtitleUrl;
-
   const handlePlay = () => {
     if (currentVideoUrl) {
       setIsPlaying(true);
@@ -203,10 +254,37 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex-grow flex items-center justify-center min-h-[50vh]">
+        <div className="w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (!item) {
+    return (
+      <div className="flex-grow flex flex-col items-center justify-center text-center p-8 gap-4 min-h-[50vh]">
+        <h2 className="text-2xl font-bold text-white">Media Not Found</h2>
+        <p className="text-gray-400">The requested movie or show could not be found.</p>
+        <button onClick={() => navigate('/')} className="px-6 py-2 bg-red-700 text-white font-medium rounded">Return Home</button>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
-      {/* Top filter bar (Simulated from images) */}
-      <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
+    <>
+      <SEO item={item} type={item.type === 'MOVIE' ? 'video.movie' : 'video.tv_show'} />
+      <ShareModal 
+        isOpen={isShareModalOpen} 
+        onClose={() => setIsShareModalOpen(false)} 
+        url={window.location.href} 
+        title={item.title} 
+      />
+
+      <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
+        {/* Top filter bar (Simulated from images) */}
+        <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
           <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
             Genres <ChevronLeft className="w-3 h-3 -rotate-90" />
@@ -344,6 +422,7 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                 src={item.imageUrl}
                 alt={item.title}
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
+                loading="lazy"
               />
               <div className="absolute inset-0 bg-black/30"></div>
 
@@ -358,16 +437,16 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         </div>
 
         {/* Below Player Actions */}
-        <div className="flex justify-between items-center py-2">
+        <div className="flex justify-between items-center py-2 mb-4">
           <button 
             onClick={() => setIsReportModalOpen(true)}
-            className="bg-red-900/60 hover:bg-red-900/80 text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-colors text-sm"
+            className="bg-red-900/60 hover:bg-red-900/80 hover:shadow-[0_0_15px_rgba(220,38,38,0.3)] text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-all duration-300 text-sm hover:scale-[1.05]"
           >
             <Flag className="w-4 h-4" /> Report
           </button>
 
           <div className="flex gap-2">
-            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-white">
+            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-black hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-300 text-gray-400 hover:text-white hover:scale-[1.1]">
               <CloseIcon className="w-4 h-4" /> {/* X icon */}
             </button>
             <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-red-500">
@@ -379,8 +458,126 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
           </div>
         </div>
 
-        {isSeries ? (
-          <div className="flex flex-col gap-6 mt-8">
+        {/* Unified Details Hero Card */}
+        <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
+          <div className="w-40 sm:w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0">
+            <img
+              src={item.imageUrl}
+              alt={item.title}
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <div className="flex flex-col max-w-3xl">
+            <h1 className="text-4xl text-white font-bold mb-2">
+              {item.title}{" "}
+              <span className="text-gray-400">({item.year})</span>
+            </h1>
+            {item.network && (
+              <p className="text-red-500 font-semibold text-sm mb-4">
+                {item.network}
+              </p>
+            )}
+
+            <div className="flex items-center gap-4 text-xs font-semibold text-gray-300 mb-6 flex-wrap">
+              <div className="flex gap-2">
+                <span className="bg-yellow-500 text-black px-1.5 rounded-sm">
+                  IMDb
+                </span>
+                <span>{item.rating || "N/A"}</span>
+              </div>
+              {item.genre && (
+                <span>
+                  <span className="text-gray-500">Genre:</span> {item.genre}
+                </span>
+              )}
+              {item.duration && (
+                <span>
+                  <span className="text-gray-500">Duration:</span>{" "}
+                  {item.duration}
+                </span>
+              )}
+              {item.country && (
+                <span>
+                  <span className="text-gray-500">Country:</span>{" "}
+                  {item.country}
+                </span>
+              )}
+              <span>
+                <span className="text-gray-500">Type:</span>{" "}
+                {item.type === "MOVIE" ? "Movie" : "TV Series"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
+              <button className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]">
+                <Play className="w-4 h-4" /> Trailer
+              </button>
+              <button className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-pink-500/50 hover:shadow-[0_0_15px_rgba(236,72,153,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]">
+                <svg
+                  className="w-4 h-4 fill-white flex-shrink-0 group-hover:fill-pink-500 transition-colors duration-300"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+                Like
+              </button>
+              <button
+                onClick={handleAddToWatchlist}
+                disabled={isAdding || isAdded}
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-red-600/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 disabled:opacity-75 hover:scale-[1.05]"
+              >
+                {isAdded ? (
+                  <Check className="w-4 h-4 text-red-500" />
+                ) : (
+                  <Plus className="w-4 h-4 items-center" />
+                )}
+                {isAdded ? "Added" : "Add"}
+              </button>
+              <button
+                onClick={handleShare}
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+              >
+                <Share2 className="w-4 h-4" /> Share
+              </button>
+            </div>
+
+            <p className="text-sm leading-relaxed text-gray-300">
+              {item.description || "No description available."}
+            </p>
+          </div>
+        </div>
+
+        {/* Cast section - common for both */}
+        {item.cast && item.cast.length > 0 && (
+          <div className="w-full mb-8 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+            <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
+            <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
+              {item.cast.map((actor, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col items-center gap-3 shrink-0"
+                >
+                  <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
+                    <img
+                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`}
+                      alt={actor}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+                  <span className="text-xs font-bold text-white text-center max-w-[80px]">
+                    {actor}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Series Episodes block */}
+        {isSeries && (
+          <div className="flex flex-col gap-6 w-full mb-8">
             <div className="flex items-center gap-3">
               <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white">
                 <path d="M2 11h20v2H2zm0-4h20v2H2zm0 8h20v2H2z" />
@@ -473,149 +670,6 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
                 </div>
               </>
             )}
-
-            {item.description && (
-              <div className="mt-8">
-                <h3 className="text-white font-bold text-xl mb-4">
-                  Description
-                </h3>
-                <p className="text-sm leading-relaxed text-gray-300">
-                  {item.description}
-                </p>
-              </div>
-            )}
-
-            {item.cast && item.cast.length > 0 && (
-              <div className="w-full mt-4 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-                <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
-                <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
-                  {item.cast.map((actor, i) => (
-                    <div
-                      key={i}
-                      className="flex flex-col items-center gap-3 shrink-0"
-                    >
-                      <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
-                        <img
-                          src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`}
-                          alt={actor}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <span className="text-xs font-bold text-white text-center max-w-[80px]">
-                        {actor}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
-            <div className="w-40 sm:w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0">
-              <img
-                src={item.imageUrl}
-                alt={item.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="flex flex-col max-w-3xl">
-              <h1 className="text-4xl text-white font-bold mb-2">
-                {item.title}{" "}
-                <span className="text-gray-400">({item.year})</span>
-              </h1>
-              {item.network && (
-                <p className="text-red-500 font-semibold text-sm mb-4">
-                  {item.network}
-                </p>
-              )}
-
-              <div className="flex items-center gap-4 text-xs font-semibold text-gray-300 mb-6 flex-wrap">
-                <div className="flex gap-2">
-                  <span className="bg-yellow-500 text-black px-1.5 rounded-sm">
-                    IMDb
-                  </span>
-                  <span>{item.rating || "N/A"}</span>
-                </div>
-                {item.genre && (
-                  <span>
-                    <span className="text-gray-500">Genre:</span> {item.genre}
-                  </span>
-                )}
-                {item.duration && (
-                  <span>
-                    <span className="text-gray-500">Duration:</span>{" "}
-                    {item.duration}
-                  </span>
-                )}
-                {item.country && (
-                  <span>
-                    <span className="text-gray-500">Country:</span>{" "}
-                    {item.country}
-                  </span>
-                )}
-                <span>
-                  <span className="text-gray-500">Type:</span>{" "}
-                  {item.type === "MOVIE" ? "Movie" : "TV Series"}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
-                <button className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors">
-                  <Play className="w-4 h-4" /> Trailer
-                </button>
-                <button className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors">
-                  <svg
-                    className="w-4 h-4 fill-white flex-shrink-0"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                  </svg>
-                  Like
-                </button>
-                <button
-                  onClick={handleAddToWatchlist}
-                  disabled={isAdding || isAdded}
-                  className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-colors disabled:opacity-75"
-                >
-                  {isAdded ? (
-                    <Check className="w-4 h-4 text-red-500" />
-                  ) : (
-                    <Plus className="w-4 h-4" />
-                  )}
-                  {isAdded ? "Added" : "Add"}
-                </button>
-              </div>
-
-              <p className="text-sm leading-relaxed text-gray-300">
-                {item.description || "No description available."}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {!isSeries && item.cast && item.cast.length > 0 && (
-          <div className="w-full mb-12 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-            <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
-            <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
-              {item.cast.map((actor, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col items-center gap-3 shrink-0"
-                >
-                  <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
-                    <img
-                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`}
-                      alt={actor}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-white text-center max-w-[80px]">
-                    {actor}
-                  </span>
-                </div>
-              ))}
-            </div>
           </div>
         )}
       </div>
@@ -682,5 +736,6 @@ export default function WatchView({ item, onBack }: WatchViewProps) {
         </div>
       )}
     </div>
+    </>
   );
 }

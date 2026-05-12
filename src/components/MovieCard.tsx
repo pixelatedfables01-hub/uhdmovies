@@ -31,16 +31,19 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
 
   return (
     <div
-      className="group cursor-pointer flex flex-col gap-3 transition-opacity hover:opacity-90 relative"
+      className="group cursor-pointer flex flex-col gap-3 relative transition-all duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:shadow-[0_20px_40px_-15px_rgba(220,38,38,0.2)] hover:z-10 focus-within:z-10"
       onClick={onClick}
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-[#222] border-2 border-transparent group-hover:border-red-600 transition-colors duration-300">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-[#222] shadow-[0_4px_10px_rgba(0,0,0,0.5)] transition-all duration-300 group-hover:shadow-[0_8px_30px_rgb(0,0,0,0.8)] border-2 border-transparent group-hover:border-red-600/60">
         <img
           src={item.imageUrl}
           alt={item.title}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
           loading="lazy"
         />
+        
+        {/* Subtle gradient overlay to make things pop on hover */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
         {/* Rating overlay */}
         <div className="absolute top-2 left-2 bg-[#1a1a1a]/95 text-white text-[11px] px-1.5 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333] z-20 transition-opacity">

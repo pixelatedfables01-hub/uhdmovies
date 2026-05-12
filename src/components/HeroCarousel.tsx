@@ -49,7 +49,7 @@ export default function HeroCarousel({
           >
             {/* Background Image with subtle zoom */}
             <div
-              className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-105" : "scale-100"}`}
+              className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-110" : "scale-100"}`}
             >
               <img
                 src={item.heroUrl || item.imageUrl}
@@ -94,9 +94,9 @@ export default function HeroCarousel({
                   e.stopPropagation();
                   onSelectMedia(item);
                 }}
-                className="self-end bg-red-700/90 hover:bg-red-700/100 backdrop-blur text-white px-5 py-2.5 rounded flex items-center gap-2 font-semibold transition-colors pointer-events-auto"
+                className="self-end bg-red-600 hover:bg-red-500 hover:shadow-[0_0_20px_rgba(220,38,38,0.5)] text-white px-6 py-3 rounded flex items-center gap-2 font-bold transition-all duration-300 pointer-events-auto hover:-translate-y-0.5"
               >
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
                 </svg>{" "}
                 Watch Now

@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CookieConsent from './components/CookieConsent';
@@ -20,31 +21,42 @@ import { useMediaData, useAuth } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<ViewState>('home');
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
   
   const { data: customMedia } = useMediaData();
   const { isAdmin, user, loading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const handleSelectMedia = (item: MediaItem) => {
     setSelectedMedia(item);
-    setCurrentView('watch');
+    navigate(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.id}`);
   };
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [currentView]);
+  }, [location.pathname]);
 
   // If unauthenticated or not an admin, don't let them stay on admin view
   useEffect(() => {
-    if (currentView === 'admin' && !loading) {
+    if (location.pathname === '/admin' && !loading) {
       if (!isAdmin) {
         toast.error('Access Denied: You do not have permission to view the Admin Dashboard.');
-        setCurrentView('home');
+        navigate('/');
       }
     }
-  }, [currentView, isAdmin, loading]);
+  }, [location.pathname, isAdmin, loading, navigate]);
+
+  // Derive currentView for Navbar
+  const currentView = location.pathname === '/' ? 'home' 
+                    : location.pathname.startsWith('/discover') ? 'discover'
+                    : location.pathname.startsWith('/movies') ? 'movies'
+                    : location.pathname.startsWith('/tv-series') ? 'tv-series'
+                    : location.pathname.startsWith('/channels') ? 'channels'
+                    : location.pathname.startsWith('/admin') ? 'admin'
+                    : location.pathname.startsWith('/movie') || location.pathname.startsWith('/tv') ? 'watch'
+                    : 'home';
 
   return (
     <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50">
@@ -53,7 +65,10 @@ export default function App() {
       }} />
       <Navbar 
         currentView={currentView} 
-        setCurrentView={setCurrentView} 
+        setCurrentView={(view) => {
+          if (view === 'home') navigate('/');
+          else navigate(`/${view}`);
+        }} 
         onLoginClick={() => setLoginModalOpen(true)}
         onSelectMedia={handleSelectMedia}
         customMedia={customMedia}
@@ -62,13 +77,16 @@ export default function App() {
       />
       
       <main className="flex-grow flex flex-col w-full">
-        {currentView === 'home' && <HomeView setCurrentView={setCurrentView} onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
-        {currentView === 'discover' && <DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
-        {currentView === 'movies' && <MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
-        {currentView === 'tv-series' && <TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />}
-        {currentView === 'channels' && <ChannelsView />}
-        {currentView === 'admin' && <AdminView />}
-        {currentView === 'watch' && selectedMedia && <WatchView item={selectedMedia} onBack={() => setCurrentView('home')} />}
+        <Routes>
+          <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+          <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+          <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+          <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+          <Route path="/channels" element={<ChannelsView />} />
+          <Route path="/admin" element={<AdminView />} />
+          <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
+          <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
+        </Routes>
       </main>
 
       <Footer />

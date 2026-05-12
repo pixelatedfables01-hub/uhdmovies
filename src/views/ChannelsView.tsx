@@ -42,6 +42,7 @@ export default function ChannelsView() {
                 alt={channel.name}
                 referrerPolicy="no-referrer"
                 className={`max-w-full max-h-16 object-contain group-hover:scale-110 transition-transform duration-300 ${channel.invert ? "filter invert brightness-0" : ""}`}
+                loading="lazy"
               />
             </div>
             <span className="text-sm font-bold text-white tracking-wide">

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { MediaItem } from "../../types";
+import { GoogleGenAI, Type } from "@google/genai";
 import {
   saveMediaItem,
   updateMediaItem,
@@ -12,6 +13,7 @@ import {
   Plus,
   ChevronDown,
   Loader2,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -151,6 +153,70 @@ export default function MediaForm({
       }));
       return newSeasons;
     });
+  };
+
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleAIEnhance = async () => {
+    if (!formData.title) {
+      toast.error('Please enter a title first to use AI Auto-complete');
+      return;
+    }
+    
+    setIsEnhancing(true);
+    const toastId = toast.loading('Generating details with AI...');
+    
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        throw new Error('Gemini API Key is missing.');
+      }
+      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const prompt = `Provide the details for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}". Return only a JSON object matching the requested schema. Do not return markdown formatted code block. Just return pure JSON string`;
+      
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-preview",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              year: { type: Type.STRING, description: "Release year as a string" },
+              rating: { type: Type.STRING, description: "IMDb rating as a string. (e.g. '8.5')" },
+              genre: { type: Type.STRING, description: "Primary genre. (e.g. 'Action', 'Sci-Fi')" },
+              country: { type: Type.STRING, description: "Country of origin. (e.g. 'USA', 'UK')" },
+              network: { type: Type.STRING, description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
+              duration: { type: Type.STRING, description: "Duration (e.g. '2h 15m' or '45m/ep')" },
+              castString: { type: Type.STRING, description: "Comma-separated list of 5 main cast members" },
+              description: { type: Type.STRING, description: "A compelling summary of the plot (up to 300 characters)" }
+            }
+          }
+        }
+      });
+      
+      let aiDataStr = response.text || "{}";
+      const aiData = JSON.parse(aiDataStr);
+      
+      setFormData(prev => {
+        const newData = { ...prev };
+        if (aiData.year && aiData.year !== "") newData.year = aiData.year;
+        if (aiData.rating && aiData.rating !== "") newData.rating = aiData.rating;
+        if (aiData.genre && aiData.genre !== "") newData.genre = aiData.genre;
+        if (aiData.country && aiData.country !== "") newData.country = aiData.country;
+        if (aiData.network && aiData.network !== "") newData.network = aiData.network;
+        if (aiData.duration && aiData.duration !== "") newData.duration = aiData.duration;
+        if (aiData.castString && aiData.castString !== "") newData.castString = aiData.castString;
+        if (aiData.description && aiData.description !== "") newData.description = aiData.description;
+        return newData;
+      });
+      
+      toast.success('Fields populated with AI!', { id: toastId });
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to generate AI data: ' + err.message, { id: toastId });
+    } finally {
+      setIsEnhancing(false);
+    }
   };
 
   const [uploadingSubtitle, setUploadingSubtitle] = useState(false);
@@ -331,17 +397,33 @@ export default function MediaForm({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="flex flex-col">
+            <div className="flex flex-col md:col-span-2">
               <label className={labelClass}>Title *</label>
-              <input
-                type="text"
-                name="title"
-                value={formData.title}
-                onChange={handleChange}
-                className={inputClass}
-                placeholder="e.g. Inception"
-                required
-              />
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  className={`${inputClass} flex-grow`}
+                  placeholder="e.g. Inception"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={handleAIEnhance}
+                  disabled={isEnhancing || !formData.title}
+                  className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white px-5 rounded-lg font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 border border-purple-500/50"
+                  title="Generate details automatically with AI based on the Title"
+                >
+                  {isEnhancing ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-5 h-5" />
+                  )}
+                  {isEnhancing ? "Loading..." : "AI Auto-fill"}
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col">
