@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 export default function Footer() {
   const { t } = useTranslation();
@@ -37,6 +38,12 @@ export default function Footer() {
               </li>
               <li>
                 <a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">{t("footer.faq", "FAQ")}</a>
+              </li>
+              <li>
+                <Link to="/dmca" className="text-sm text-gray-400 hover:text-white transition-colors">DMCA</Link>
+              </li>
+              <li>
+                <Link to="/disclaimer" className="text-sm text-gray-400 hover:text-white transition-colors">Disclaimer</Link>
               </li>
             </ul>
           </div>

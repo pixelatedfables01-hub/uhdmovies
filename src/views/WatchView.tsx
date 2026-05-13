@@ -15,6 +15,7 @@ import { saveToWatchlist, saveReport, db } from "../firebase";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Plyr } from "plyr-react";
 import { GoogleGenAI, Type } from "@google/genai";
+import Hls from "hls.js";
 import "plyr/dist/plyr.css";
 import SEO from "../components/SEO";
 import { useParams, useNavigate } from "react-router-dom";
@@ -207,6 +208,26 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
     }
   }, [item]);
+
+  useEffect(() => {
+    if (isPlaying && currentVideoUrl && currentVideoUrl.includes('.m3u8')) {
+      const interval = setInterval(() => {
+        if (plyrRef.current?.plyr?.media) {
+           clearInterval(interval);
+           const video = plyrRef.current.plyr.media as HTMLVideoElement;
+           if (Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl')) {
+             const hls = new Hls();
+             hls.loadSource(currentVideoUrl);
+             hls.attachMedia(video);
+             hls.on(Hls.Events.MANIFEST_PARSED, () => {
+               plyrRef.current.plyr.play().catch(() => {});
+             });
+           }
+        }
+      }, 100);
+      return () => clearInterval(interval);
+    }
+  }, [isPlaying, currentVideoUrl]);
 
   useEffect(() => {
     if (plyrRef.current?.plyr) {
@@ -475,30 +496,6 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               </button>
             </div>
           ) : <div />}
-
-          {/* Quality/Source Selector */}
-          {videoUrls.length > 1 && isPlaying && (
-              <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-gray-400 text-sm font-semibold mr-2">Quality:</span>
-                  {videoUrls.map((url: string, idx: number) => {
-                      let label = `Source ${idx + 1}`;
-                      if (url.toLowerCase().includes('1080')) label = '1080p';
-                      else if (url.toLowerCase().includes('720')) label = '720p';
-                      else if (url.toLowerCase().includes('480')) label = '480p';
-                      else if (url.toLowerCase().includes('4k')) label = '4K';
-                      
-                      return (
-                          <button
-                              key={idx}
-                              onClick={() => setSelectedVideoIndex(idx)}
-                              className={`px-3 py-1.5 rounded text-sm font-semibold transition-colors ${selectedVideoIndex === idx ? 'bg-red-700 text-white' : 'bg-[#1a1a1a] border border-[#2a2a2a] text-gray-300 hover:text-white hover:bg-[#222]'}`}
-                          >
-                              {label}
-                          </button>
-                      )
-                  })}
-              </div>
-          )}
         </div>
 
         {/* Video Player Area */}
@@ -513,7 +510,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
           />
           {isPlaying && currentVideoUrl ? (
             <>
-              {currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ? (
+              {!currentVideoUrl.includes('/embed') && !currentVideoUrl.includes('youtube.com/embed') && !currentVideoUrl.includes('vimeo.com') && !currentVideoUrl.includes('.html') && !currentVideoUrl.includes('.php') ? (
                 <Plyr
                   ref={plyrRef}
                   crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
@@ -522,7 +519,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                     sources: [
                       {
                         src: currentVideoUrl,
-                        type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : "video/mp4",
+                        type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : currentVideoUrl.match(/\.m3u8/i) ? "application/x-mpegURL" : "video/mp4",
                       },
                     ],
                     tracks: [
@@ -577,22 +574,22 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                 />
               )}
 
-              {isSeries && (
-                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
-                  <button 
-                    onClick={handleSkipIntro}
-                    className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
-                  >
-                    Skip Intro
-                  </button>
+              <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
+                <button 
+                  onClick={handleSkipIntro}
+                  className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
+                >
+                  Skip Intro
+                </button>
+                {isSeries && (
                   <button 
                     onClick={handleNextEpisode}
                     className="bg-white/90 hover:bg-white text-black px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
                   >
                     Next Episode
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -604,12 +601,39 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               />
               <div className="absolute inset-0 bg-black/30"></div>
 
-              <button
-                onClick={handlePlay}
-                className="relative w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 z-10"
-              >
-                <Play className="fill-black w-8 h-8 ml-1" />
-              </button>
+              <div className="relative z-10 flex flex-col items-center gap-6">
+                <button
+                  onClick={handlePlay}
+                  className="w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                >
+                  <Play className="fill-black w-8 h-8 ml-1" />
+                </button>
+                
+                {videoUrls.length > 1 && (
+                  <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm">
+                    <span className="text-gray-300 font-medium text-sm">Quality:</span>
+                    <select
+                      value={selectedVideoIndex}
+                      onChange={(e) => setSelectedVideoIndex(Number(e.target.value))}
+                      className="bg-[#1a1a1a] border border-[#333] text-white rounded px-3 py-1.5 focus:outline-none focus:border-gray-500 cursor-pointer font-bold text-sm"
+                    >
+                      {videoUrls.map((url: string, idx: number) => {
+                        let label = `Source ${idx + 1}`;
+                        if (url.toLowerCase().includes('1080')) label = '1080p';
+                        else if (url.toLowerCase().includes('720')) label = '720p';
+                        else if (url.toLowerCase().includes('480')) label = '480p';
+                        else if (url.toLowerCase().includes('4k')) label = '4K';
+                        
+                        return (
+                          <option key={idx} value={idx}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

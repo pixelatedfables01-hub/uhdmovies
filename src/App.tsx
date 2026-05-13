@@ -15,6 +15,8 @@ import TvSeriesView from './views/TvSeriesView';
 import ChannelsView from './views/ChannelsView';
 import WatchView from './views/WatchView';
 import AdminView from './views/AdminView';
+import DmcaView from './views/DmcaView';
+import DisclaimerView from './views/DisclaimerView';
 import LoginModal from './components/LoginModal';
 import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
@@ -86,6 +88,8 @@ export default function App() {
           <Route path="/admin" element={<AdminView />} />
           <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
           <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
+          <Route path="/dmca" element={<DmcaView />} />
+          <Route path="/disclaimer" element={<DisclaimerView />} />
         </Routes>
       </main>
 

@@ -47,10 +47,11 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
 
         {/* Rating overlay */}
         {item.rating && (
-          <div className="absolute top-2 left-2 bg-[#f5c518] text-black text-[12px] px-2 py-1 rounded-sm flex items-center gap-1.5 font-extrabold shadow-lg z-20 transition-opacity">
-            <span className="tracking-tight">IMDb</span>
-            <Star className="w-3.5 h-3.5 fill-black text-black" />
-            <span className="text-[13px]">{item.rating}</span>
+          <div className="absolute top-2 right-2 bg-[#f5c518] text-black text-[12px] px-2 py-1 rounded-md flex items-center shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20 transition-transform hover:scale-105">
+            <span className="flex items-center gap-1 font-black">
+              <Star className="w-3.5 h-3.5 fill-black text-black" />
+              <span className="text-[13px]">{item.rating}</span>
+            </span>
           </div>
         )}
 
