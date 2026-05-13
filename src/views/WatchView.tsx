@@ -530,7 +530,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                       ...(currentSubtitleUrl
                         ? [
                             {
-                              kind: "captions",
+                              kind: "captions" as const,
                               label: "English",
                               srcLang: "en",
                               src: currentSubtitleUrl,
@@ -541,7 +541,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                       ...(localSubtitle 
                         ? [
                             {
-                              kind: "captions",
+                              kind: "captions" as const,
                               label: "Uploaded",
                               srcLang: "local",
                               src: localSubtitle.url,

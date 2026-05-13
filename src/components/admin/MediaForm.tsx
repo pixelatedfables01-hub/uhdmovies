@@ -296,16 +296,27 @@ export default function MediaForm({
     const toastId = toast.loading('Generating SEO data with Gemini...');
     
     try {
-      const prompt = `Generate highly optimized SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return JSON format. Ensure the keywords array contains exactly 10 long-tail keywords relevant to the title and genre.`;
+      const prompt = `Generate highly optimized, top-ranking SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.year ? ` released in ${formData.year}` : ''}${formData.genre ? `, genre: "${formData.genre}"` : ''}. 
+This data will be used on a free movie streaming website.
+
+Instructions:
+1. SEO Title: Create a compelling, click-worthy title tag (approx 60 chars) including streaming keywords (e.g., "Watch", "Free", "Online", "HD").
+2. Meta Description: Create an engaging description (approx 150 chars) to maximize CTR, including the title, year, and streaming intent.
+3. Keywords: Provide 15 highly searched, long-tail keywords related to streaming this specific movie/show free online (e.g., "watch [Title] online free", "[Title] full movie hd 1080p").
+4. Article Body: Write a very comprehensive, SEO-optimized 400-500 word synopsis and review. Format it with Markdown headings (##, ###), paragraphs, and naturally insert the generated long-tail keywords. Provide deep insights about the plot.
+5. Schema Markup: Provide a fully valid, detailed JSON-LD Schema.org markup (type "Movie" or "TVSeries"). Include image, aggregateRating, director/actor if known. Return as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,
         properties: {
-          seoTitle: { type: Type.STRING, description: "Highly optimized SEO title tag (under 60 characters)" },
-          metaDescription: { type: Type.STRING, description: "Highly engaging meta description optimized for CTR (about 160 characters)" },
-          keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 10 long-tail keywords/tags relevant to the movie's title and genre." },
-          articleBody: { type: Type.STRING, description: "A 300-word SEO optimized movie synopsis or article body." },
-          schemaMarkup: { type: Type.STRING, description: "Valid JSON-LD schema as a string for this Movie/TVSeries." }
+          seoTitle: { type: Type.STRING, description: "Highly optimized SEO title tag (under 65 characters) with streaming keywords." },
+          metaDescription: { type: Type.STRING, description: "Highly engaging meta description for CTR (under 160 characters)." },
+          keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 highly searched long-tail streaming keywords." },
+          articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 400-500 word article body in Markdown format." },
+          schemaMarkup: { 
+            type: Type.OBJECT, 
+            description: "Valid JSON-LD schema (Movie or TVSeries) object including description, actors, director, rating, etc." 
+          }
         }
       });
       
@@ -318,7 +329,7 @@ export default function MediaForm({
         metaDescription: seoData.metaDescription || prev.metaDescription,
         keywordsString: seoData.keywords ? seoData.keywords.join(", ") : prev.keywordsString,
         articleBody: seoData.articleBody || prev.articleBody,
-        schemaMarkup: typeof seoData.schemaMarkup === 'string' ? seoData.schemaMarkup : JSON.stringify(seoData.schemaMarkup) || prev.schemaMarkup
+        schemaMarkup: typeof seoData.schemaMarkup === 'string' ? seoData.schemaMarkup : JSON.stringify(seoData.schemaMarkup, null, 2) || prev.schemaMarkup
       }));
       
       toast.success('SEO data generated successfully!', { id: toastId });
