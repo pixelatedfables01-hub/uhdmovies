@@ -39,6 +39,7 @@ export interface MediaItem {
   keywords?: string[];
   articleBody?: string;
   schemaMarkup?: string;
+  trailerUrl?: string;
 }
 
 export type ViewState =

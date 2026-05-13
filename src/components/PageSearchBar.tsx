@@ -7,9 +7,10 @@ interface PageSearchBarProps {
   onSelectMedia: (item: MediaItem) => void;
   placeholder?: string;
   defaultLocalSearch?: (query: string) => void;
+  className?: string;
 }
 
-export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocalSearch }: PageSearchBarProps) {
+export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocalSearch, className }: PageSearchBarProps) {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -75,7 +76,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
   };
 
   return (
-    <div className="w-full relative mb-6 md:hidden" ref={searchRef}>
+    <div className={className || "w-full relative mb-6 md:hidden"} ref={searchRef}>
       <input
         type="text"
         placeholder={placeholder || t("nav.search", "Search...")}

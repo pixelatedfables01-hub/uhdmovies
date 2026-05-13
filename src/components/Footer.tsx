@@ -8,11 +8,11 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between gap-12">
         <div className="lg:w-1/2">
           <div className="flex items-center gap-1 mb-6 opacity-30 grayscale pointer-events-none">
-            <span className="text-white font-black text-2xl tracking-tighter">RIDO</span>
-            <span className="text-white font-black text-2xl tracking-tighter">MOVIES</span>
+            <span className="text-white font-black text-2xl tracking-tighter">Movie</span>
+            <span className="text-white font-black text-2xl tracking-tighter">Zen</span>
           </div>
           <p className="text-sm text-gray-400 leading-relaxed mb-4">
-            {t("home.description_1", "Watch top-notch movies for free with English subtitles on RidoMovies. RidoMovies is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that RidoMovies is the premier website for free movie streaming that you simply can't afford to miss!")}
+            {t("home.description_1", "Watch top-notch movies for free with English subtitles on MovieZen. MovieZen is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that MovieZen is the premier website for free movie streaming that you simply can't afford to miss!")}
           </p>
           <p className="text-sm text-gray-400 leading-relaxed">
             {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}

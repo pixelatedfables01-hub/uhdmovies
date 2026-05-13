@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "MovieZen",
+  "description": "A movie directory and SEO-optimized trailer website",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -86,8 +86,8 @@ export default function App() {
           <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
           <Route path="/channels" element={<ChannelsView />} />
           <Route path="/admin" element={<AdminView />} />
-          <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
-          <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} />} />
+          <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+          <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
           <Route path="/dmca" element={<DmcaView />} />
           <Route path="/disclaimer" element={<DisclaimerView />} />
         </Routes>

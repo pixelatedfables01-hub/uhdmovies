@@ -5,6 +5,8 @@ import SectionHeader from "../components/SectionHeader";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 
+import { useLocation } from "react-router-dom";
+
 interface DiscoverViewProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
@@ -15,9 +17,10 @@ export default function DiscoverView({
   customMedia = [],
 }: DiscoverViewProps) {
   const { t } = useTranslation();
+  const location = useLocation();
   const [quality, setQuality] = useState("All");
-  const [genre, setGenre] = useState("All");
-  const [year, setYear] = useState("All");
+  const [genre, setGenre] = useState(location.state?.genre || "All");
+  const [year, setYear] = useState(location.state?.year || "All");
   const [rating, setRating] = useState(0);
   const [country, setCountry] = useState("All");
   const [network, setNetwork] = useState("All");

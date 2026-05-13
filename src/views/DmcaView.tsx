@@ -5,7 +5,8 @@ export default function DmcaView() {
   return (
     <>
       <SEO 
-        item={{ title: 'DMCA Policy', description: 'DMCA Policy for RidoMovies' }} 
+        title="DMCA Policy"
+        description="DMCA Policy for MovieZen" 
         type="website" 
       />
       <div className="max-w-4xl mx-auto px-6 py-16 w-full text-gray-300">
@@ -14,7 +15,7 @@ export default function DmcaView() {
         <div className="space-y-6 text-sm leading-relaxed">
           <p>
             This Digital Millennium Copyright Act policy ("Policy") applies to the 
-            RidoMovies website ("Website" or "Service") and any of its related products and services.
+            MovieZen website ("Website" or "Service") and any of its related products and services.
           </p>
           
           <h2 className="text-xl font-bold text-white mt-8 mb-4">Reporting Copyright Infringement</h2>
@@ -41,7 +42,7 @@ export default function DmcaView() {
             Please allow 1-3 business days for an email response.
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: dmca@ridomovies.com
+            Email: dmca@moviezen.com
           </p>
 
           <p className="mt-8 text-xs text-gray-500">

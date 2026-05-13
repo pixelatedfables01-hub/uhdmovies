@@ -10,7 +10,7 @@ import {
   Check,
   Share2,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { saveToWatchlist, saveReport, db } from "../firebase";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Plyr } from "plyr-react";
@@ -23,13 +23,16 @@ import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
 import Markdown from 'react-markdown';
+import PageSearchBar from "../components/PageSearchBar";
+import { ChevronDown } from "lucide-react";
 
 interface WatchViewProps {
   item: MediaItem | null;
   onBack: () => void;
+  onSelectMedia?: (item: MediaItem) => void;
 }
 
-export default function WatchView({ item: propItem, onBack }: WatchViewProps) {
+export default function WatchView({ item: propItem, onBack, onSelectMedia }: WatchViewProps) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [item, setItem] = useState<MediaItem | null>(propItem);
@@ -192,15 +195,36 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
   const rawVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
   const videoUrls = rawVideoUrl ? rawVideoUrl.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
+  const [playingMode, setPlayingMode] = useState<"video" | "trailer">("video");
 
   useEffect(() => {
     setSelectedVideoIndex(0);
+    setPlayingMode("video");
   }, [item, selectedEpisode]);
 
-  const currentVideoUrl = videoUrls[selectedVideoIndex] || null;
-  const currentSubtitleUrl = isSeries
+  const currentVideoUrl = useMemo(() => {
+    let url = playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || null);
+    if (url) {
+      if (url.includes("youtube.com/watch?v=")) {
+        url = url.replace("watch?v=", "embed/");
+        const ampersandIndex = url.indexOf("&");
+        if (ampersandIndex !== -1) {
+          url = url.substring(0, ampersandIndex);
+        }
+      } else if (url.includes("youtu.be/")) {
+        url = url.replace("youtu.be/", "youtube.com/embed/");
+        const questionIndex = url.indexOf("?");
+        if (questionIndex !== -1) {
+          url = url.substring(0, questionIndex);
+        }
+      }
+    }
+    return url;
+  }, [playingMode, item, videoUrls, selectedVideoIndex]);
+
+  const currentSubtitleUrl = playingMode === "trailer" ? null : (isSeries
     ? selectedEpisode?.subtitleUrl
-    : item?.subtitleUrl;
+    : item?.subtitleUrl);
 
   useEffect(() => {
     if (item && !selectedSeason && !selectedEpisode) {
@@ -351,7 +375,8 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
   };
 
   const handlePlay = () => {
-    if (currentVideoUrl) {
+    setPlayingMode("video");
+    if (videoUrls[selectedVideoIndex] || (isSeries && selectedEpisode?.videoUrl) || item?.videoUrl) {
       setIsPlaying(true);
     } else {
       alert("No video URL available for this item.");
@@ -457,29 +482,41 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
       />
 
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
-        {/* Top filter bar (Simulated from images) */}
+        {/* Top filter bar */}
         <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
-          <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
-            Genres <ChevronLeft className="w-3 h-3 -rotate-90" />
-          </button>
-          <button className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 flex items-center gap-2 text-sm text-gray-300 hover:bg-[#222]">
-            Years <ChevronLeft className="w-3 h-3 -rotate-90" />
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
+            <div className="relative">
+              <select
+                onChange={(e) => navigate('/discover', { state: { genre: e.target.value } })}
+                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222] appearance-none focus:outline-none cursor-pointer pr-8"
+              >
+                <option value="" disabled selected>Genres</option>
+                {["Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"].map(g => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
+            </div>
+            
+            <div className="relative">
+              <select
+                onChange={(e) => navigate('/discover', { state: { year: e.target.value } })}
+                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222] appearance-none focus:outline-none cursor-pointer pr-8"
+              >
+                <option value="" disabled selected>Years</option>
+                {["2026", "2025", "2024", "2019", "2005"].map(y => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
+            </div>
+          </div>
+          <div className="w-full md:w-auto flex-1 max-w-[400px]">
+             <PageSearchBar onSelectMedia={onSelectMedia || (() => {})} className="w-full relative z-50 focus-within:z-50" />
+          </div>
         </div>
-        <div className="relative flex items-center w-full md:w-auto">
-          <input
-            type="text"
-            placeholder="Movie, Series or IMDB ID"
-            className="bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-l-full pl-5 pr-4 py-2 w-full md:w-64 focus:border-gray-500 focus:outline-none"
-          />
-          <button className="bg-red-700 hover:bg-red-600 border border-red-700 text-white px-5 py-2 rounded-r-full text-sm font-semibold transition-colors shrink-0">
-            Search
-          </button>
-        </div>
-      </div>
 
-      <div className="w-full max-w-6xl flex flex-col gap-6">
+        <div className="w-full max-w-6xl flex flex-col gap-6">
         {/* Action bar above player */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Series Only */}
@@ -723,7 +760,18 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
             </div>
 
             <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
-              <button className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]">
+              <button 
+                onClick={() => {
+                  if (item.trailerUrl) {
+                    setPlayingMode("trailer");
+                    setIsPlaying(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  } else {
+                    alert("No trailer available for this item.");
+                  }
+                }}
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+              >
                 <Play className="w-4 h-4" /> Trailer
               </button>
               <button className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-pink-500/50 hover:shadow-[0_0_15px_rgba(236,72,153,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]">

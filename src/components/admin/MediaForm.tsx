@@ -54,6 +54,7 @@ export default function MediaForm({
     imageUrl: "",
     bannerUrl: "",
     videoUrl: "",
+    trailerUrl: "",
     subtitleUrl: "",
     rating: "",
     year: new Date().getFullYear().toString(),
@@ -96,6 +97,7 @@ export default function MediaForm({
         imageUrl: initialData.imageUrl || "",
         bannerUrl: initialData.bannerUrl || "",
         videoUrl: initialData.videoUrl || "",
+        trailerUrl: initialData.trailerUrl || "",
         subtitleUrl: initialData.subtitleUrl || "",
         rating: initialData.rating || "",
         year: initialData.year || new Date().getFullYear().toString(),
@@ -291,15 +293,32 @@ export default function MediaForm({
     const toastId = toast.loading('Generating SEO data with Gemini...');
     
     try {
-      const prompt = `You are an expert SEO specialist. Generate highly optimized, top-ranking SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.year ? ` released in ${formData.year}` : ''}${formData.genre ? `, genre: "${formData.genre}"` : ''}. 
-This data will be used on a free HD streaming website. Our goal is to rank #1 on Google.
+      const prompt = `Act as an Expert SEO Content Writer and Entertainment Blogger targeting a US audience. 
+I need an engaging, highly SEO-optimized article and metadata for my movie streaming/trailer website. 
 
-Instructions:
-1. SEO Title: Create a compelling, hyper-optimized title tag (50-60 chars) including high-converting keywords (e.g., "Watch", "Free", "Online", "HD 1080p").
-2. Meta Description: Create an engaging description (140-155 chars) to maximize CTR. Must include the exact title, streaming intent, and a strong call-to-action (e.g., "Click to watch now NO Ads!").
-3. Keywords: Provide 15 highly searched, long-tail keywords associated with free streaming, download, 1080p, subtitle in various combinations for this specific title.
-4. Article Body: Write a comprehensive, SEO-optimized 500-word synopsis and review. Format it with Markdown headings (##), paragraphs, and organically insert the generated long-tail keywords. Add sections like 'Plot Summary', 'Why Watch It', and 'Streaming Quality'.
-5. Schema Markup: Provide a fully valid, extremely detailed JSON-LD Schema.org markup. For movies use 'Movie', for shows use 'TVSeries'. Include 'aggregateRating', 'director', 'actor', 'description', 'image', 'url'. Return strictly as a proper JSON object.`;
+Topic Details:
+- Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
+- Primary Keyword: where to watch ${formData.title} free
+- Secondary Keywords: release date, cast, ending explained, ${formData.genre ? formData.genre : 'streaming'}, 1080p, online
+
+Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody:
+
+1. H1 Title: A click-worthy main title incorporating the Primary Keyword.
+2. Engaging Introduction: Hook the reader immediately. Build hype around the movie/show and naturally include the Primary Keyword in the first 100 words.
+3. H2: Plot Summary (No Spoilers): A brief, exciting overview of the storyline.
+4. H2: Cast & Crew: Highlight the main actors and the director, as US audiences frequently search for cast details.
+5. H2: Trailer & Streaming Info: Provide a section where I will embed the trailer. Include a clear, persuasive Call to Action (CTA) encouraging the reader to click the "Watch Now" or "Stream Here" link. 
+6. Formatting: Use bullet points for readability, keep paragraphs short (2-3 sentences), and format key phrases in bold.
+
+The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 400-500 words.
+
+For the SEO Meta Information fields:
+- seoTitle: Provide 1 catchy, high-CTR SEO Meta Title (max 60 characters) designed to attract US clicks.
+- metaDescription: Provide 1 Meta Description (max 150 characters) designed to attract US clicks.
+
+For keywords: Provide exactly 15 highly searched, long-tail keywords related to streaming this specific title.
+
+For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, etc. Return as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,
@@ -649,6 +668,20 @@ Instructions:
                     disabled={!!uploadingImage}
                   />
                 </label>
+              </div>
+            </div>
+
+            <div className="flex flex-col md:col-span-2">
+              <label className={labelClass}>Trailer Video URL (YouTube)</label>
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  name="trailerUrl"
+                  value={formData.trailerUrl}
+                  onChange={handleChange}
+                  className={inputClass}
+                  placeholder="https://youtube.com/watch?v=..."
+                />
               </div>
             </div>
 

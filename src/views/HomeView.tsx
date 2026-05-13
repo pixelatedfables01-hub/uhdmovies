@@ -97,8 +97,8 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
       <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
-        <span className="text-red-600 font-black text-4xl tracking-tighter">RIDO</span>
-        <span className="text-white font-black text-4xl tracking-tighter">MOVIES</span>
+        <span className="text-red-600 font-black text-4xl tracking-tighter">Movie</span>
+        <span className="text-white font-black text-4xl tracking-tighter">Zen</span>
       </div>
 
       <h1 className="text-3xl md:text-4xl font-bold text-white mt-4 mb-2 text-center drop-shadow-lg">

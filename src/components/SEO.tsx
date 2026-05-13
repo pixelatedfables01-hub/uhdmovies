@@ -102,9 +102,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
 
       {/* JSON-LD Schema */}
       {schemaData && (
-        <script type="application/ld+json">
-          {JSON.stringify(schemaData)}
-        </script>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
       )}
     </Helmet>
   );

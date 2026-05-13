@@ -211,10 +211,10 @@ export default function Navbar({
           onClick={() => setCurrentView("home")}
         >
           <span className="text-red-600 font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
-            RIDO
+            Movie
           </span>
           <span className="text-white font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
-            MOVIES
+            Zen
           </span>
         </div>
 
@@ -534,10 +534,10 @@ export default function Navbar({
                 }}
               >
                 <span className="text-red-600 font-black text-xl tracking-tighter">
-                  RIDO
+                  Movie
                 </span>
                 <span className="text-white font-black text-xl tracking-tighter">
-                  MOVIES
+                  Zen
                 </span>
               </div>
               <button
