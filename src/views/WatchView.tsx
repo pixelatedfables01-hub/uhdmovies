@@ -21,6 +21,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
+import Markdown from 'react-markdown';
 
 interface WatchViewProps {
   item: MediaItem | null;
@@ -531,7 +532,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                             {
                               kind: "captions",
                               label: "English",
-                              srclang: "en",
+                              srcLang: "en",
                               src: currentSubtitleUrl,
                               default: !localSubtitle,
                             },
@@ -542,7 +543,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                             {
                               kind: "captions",
                               label: "Uploaded",
-                              srclang: "local",
+                              srcLang: "local",
                               src: localSubtitle.url,
                               default: true,
                             }
@@ -552,7 +553,6 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                   }}
                   options={{
                     autoplay: false,
-                    playsinline: true,
                     controls: [
                       "play-large",
                       "play",
@@ -737,7 +737,9 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               className="text-sm leading-relaxed text-gray-300"
             >
               {item.articleBody ? (
-                <div dangerouslySetInnerHTML={{ __html: item.articleBody }} />
+                <div className="markdown-body">
+                  <Markdown>{item.articleBody}</Markdown>
+                </div>
               ) : (
                 item.description || "No description available."
               )}

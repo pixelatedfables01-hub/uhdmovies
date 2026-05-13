@@ -87,6 +87,7 @@ export default function MediaForm({
         episodeNumber: number;
         releaseDate: string;
         videoUrl: string;
+        subtitleUrl?: string;
       }[];
     }[]
   >([]);
