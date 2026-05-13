@@ -513,8 +513,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
           />
           {isPlaying && currentVideoUrl ? (
             <>
-              {currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ||
-              currentSubtitleUrl || localSubtitle ? (
+              {currentVideoUrl.match(/\.(mp4|mkv|webm|ogg)(?:[?#].*)?$/i) ? (
                 <Plyr
                   ref={plyrRef}
                   crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
@@ -552,7 +551,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                     ],
                   }}
                   options={{
-                    autoplay: false,
+                    autoplay: true,
                     controls: [
                       "play-large",
                       "play",
