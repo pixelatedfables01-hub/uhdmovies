@@ -21,12 +21,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 async function callGeminiApi(prompt: string, schema: any) {
   let apiKey = localStorage.getItem("GEMINI_API_KEY");
   if (!apiKey) {
-    apiKey = window.prompt("To use AI features, please enter your Gemini API Key. It will be saved locally.");
-    if (apiKey) {
-      localStorage.setItem("GEMINI_API_KEY", apiKey);
-    } else {
-      throw new Error("Gemini API Key is required.");
-    }
+    throw new Error("Gemini API Key is missing. Please add it in the Settings panel.");
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -296,15 +291,15 @@ export default function MediaForm({
     const toastId = toast.loading('Generating SEO data with Gemini...');
     
     try {
-      const prompt = `Generate highly optimized, top-ranking SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.year ? ` released in ${formData.year}` : ''}${formData.genre ? `, genre: "${formData.genre}"` : ''}. 
-This data will be used on a free movie streaming website.
+      const prompt = `You are an expert SEO specialist. Generate highly optimized, top-ranking SEO data for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.year ? ` released in ${formData.year}` : ''}${formData.genre ? `, genre: "${formData.genre}"` : ''}. 
+This data will be used on a free HD streaming website. Our goal is to rank #1 on Google.
 
 Instructions:
-1. SEO Title: Create a compelling, click-worthy title tag (approx 60 chars) including streaming keywords (e.g., "Watch", "Free", "Online", "HD").
-2. Meta Description: Create an engaging description (approx 150 chars) to maximize CTR, including the title, year, and streaming intent.
-3. Keywords: Provide 15 highly searched, long-tail keywords related to streaming this specific movie/show free online (e.g., "watch [Title] online free", "[Title] full movie hd 1080p").
-4. Article Body: Write a very comprehensive, SEO-optimized 400-500 word synopsis and review. Format it with Markdown headings (##, ###), paragraphs, and naturally insert the generated long-tail keywords. Provide deep insights about the plot.
-5. Schema Markup: Provide a fully valid, detailed JSON-LD Schema.org markup (type "Movie" or "TVSeries"). Include image, aggregateRating, director/actor if known. Return as a proper JSON object.`;
+1. SEO Title: Create a compelling, hyper-optimized title tag (50-60 chars) including high-converting keywords (e.g., "Watch", "Free", "Online", "HD 1080p").
+2. Meta Description: Create an engaging description (140-155 chars) to maximize CTR. Must include the exact title, streaming intent, and a strong call-to-action (e.g., "Click to watch now NO Ads!").
+3. Keywords: Provide 15 highly searched, long-tail keywords associated with free streaming, download, 1080p, subtitle in various combinations for this specific title.
+4. Article Body: Write a comprehensive, SEO-optimized 500-word synopsis and review. Format it with Markdown headings (##), paragraphs, and organically insert the generated long-tail keywords. Add sections like 'Plot Summary', 'Why Watch It', and 'Streaming Quality'.
+5. Schema Markup: Provide a fully valid, extremely detailed JSON-LD Schema.org markup. For movies use 'Movie', for shows use 'TVSeries'. Include 'aggregateRating', 'director', 'actor', 'description', 'image', 'url'. Return strictly as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,

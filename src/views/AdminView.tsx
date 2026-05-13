@@ -2,15 +2,16 @@ import React, { useState, useEffect } from 'react';
 import SectionHeader from '../components/SectionHeader';
 import { useMediaData, auth } from '../firebase';
 import { MediaItem } from '../types';
-import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert, Settings } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
 import MediaList from '../components/admin/MediaList';
 import MediaForm from '../components/admin/MediaForm';
 import ReportList from '../components/admin/ReportList';
+import AdminSettings from '../components/admin/AdminSettings';
 
-type AdminTab = 'dashboard' | 'movies' | 'tv' | 'reports';
+type AdminTab = 'dashboard' | 'movies' | 'tv' | 'reports' | 'settings';
 
 export default function AdminView() {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
@@ -58,6 +59,8 @@ export default function AdminView() {
                />;
       case 'reports':
         return <ReportList />;
+      case 'settings':
+        return <AdminSettings />;
       default:
         return <DashboardOverview media={media} />;
     }
@@ -67,7 +70,8 @@ export default function AdminView() {
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'movies' as AdminTab, label: 'Movies', icon: <Film className="w-5 h-5" /> },
     { id: 'tv' as AdminTab, label: 'TV Shows', icon: <Tv className="w-5 h-5" /> },
-    { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> }
+    { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> },
+    { id: 'settings' as AdminTab, label: 'Settings', icon: <Settings className="w-5 h-5" /> }
   ];
 
   return (

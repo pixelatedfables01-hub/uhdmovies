@@ -1,0 +1,84 @@
+import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
+import { Key, Save, Sparkles, AlertCircle } from 'lucide-react';
+
+export default function AdminSettings() {
+  const [geminiApiKey, setGeminiApiKey] = useState('');
+
+  useEffect(() => {
+    const key = localStorage.getItem('GEMINI_API_KEY');
+    if (key) {
+      setGeminiApiKey(key);
+    }
+  }, []);
+
+  const handleSaveToken = () => {
+    if (!geminiApiKey.trim()) {
+      localStorage.removeItem('GEMINI_API_KEY');
+      toast.success('Gemini API Key removed.');
+      return;
+    }
+    localStorage.setItem('GEMINI_API_KEY', geminiApiKey.trim());
+    toast.success('Gemini API Key saved successfully!');
+  };
+
+  return (
+    <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-black text-white uppercase tracking-tight">System Settings</h2>
+      </div>
+
+      <div className="bg-[#111111] border border-[#222222] rounded-2xl p-6 md:p-8">
+        <div className="flex flex-col gap-6 max-w-2xl">
+          <div className="flex flex-col space-y-2">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-purple-500" />
+              Gemini AI Integration
+            </h3>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Set your Gemini API Key to enable AI-powered data generation. This allows the system to automatically generate highly optimized SEO titles, descriptions, accurate JSON-LD Schema markup, and high-quality article bodies to help your site rank #1 on Google.
+            </p>
+          </div>
+
+          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex gap-3 text-red-400">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <strong className="font-bold block mb-1">Important Note:</strong>
+              Your API key is stored securely in your browser's local storage. It is never sent to our servers except directly to the Google Gemini API endpoint.
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">
+              Gemini API Key
+            </label>
+            <div className="flex gap-4">
+              <div className="relative flex-grow">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Key className="h-5 w-5 text-gray-500" />
+                </div>
+                <input
+                  type="password"
+                  value={geminiApiKey}
+                  onChange={(e) => setGeminiApiKey(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
+                  placeholder="AIzaSy..."
+                />
+              </div>
+              <button
+                onClick={handleSaveToken}
+                className="bg-purple-600 hover:bg-purple-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-purple-900/20 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                Save Key
+              </button>
+            </div>
+            <p className="text-xs text-gray-500">
+              Get an API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Google AI Studio</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
