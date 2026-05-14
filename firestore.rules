@@ -42,7 +42,7 @@ service cloud.firestore {
       return data.keys().hasAll(['title', 'type', 'imageUrl']) &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
              data.type is string && (data.type == 'MOVIE' || data.type == 'TV') &&
-             data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+             data.imageUrl is string && data.imageUrl.size() <= 5000 &&
              // Optional fields validation
              (!('createdAt' in data) || data.createdAt is timestamp) &&
              (!('rating' in data) || (data.rating is string && data.rating.size() <= 10)) &&
@@ -51,11 +51,11 @@ service cloud.firestore {
              (!('genre' in data) || (data.genre is string && data.genre.size() <= 50)) &&
              (!('country' in data) || (data.country is string && data.country.size() <= 50)) &&
              (!('network' in data) || (data.network is string && data.network.size() <= 50)) &&
-             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
              (!('cast' in data) || (data.cast is list && data.cast.size() <= 100)) &&
              (!('seasons' in data) || (data.seasons is list && data.seasons.size() <= 50)) &&
-             (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000)) &&
-             (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 1000)) &&
+             (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 5000)) &&
+             (!('bannerUrl' in data) || (data.bannerUrl is string && data.bannerUrl.size() <= 5000)) &&
              (!('duration' in data) || (data.duration is number || data.duration is string)) &&
              (!('featured' in data) || data.featured is bool) &&
              (!('trending' in data) || data.trending is bool) &&
