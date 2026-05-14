@@ -22,6 +22,8 @@ import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
 
+import { ErrorBoundary } from './ErrorBoundary';
+
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
@@ -79,18 +81,20 @@ export default function App() {
       />
       
       <main className="flex-grow flex flex-col w-full">
-        <Routes>
-          <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-          <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-          <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-          <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-          <Route path="/channels" element={<ChannelsView />} />
-          <Route path="/admin" element={<AdminView />} />
-          <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
-          <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
-          <Route path="/dmca" element={<DmcaView />} />
-          <Route path="/disclaimer" element={<DisclaimerView />} />
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+            <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+            <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+            <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+            <Route path="/channels" element={<ChannelsView />} />
+            <Route path="/admin" element={<AdminView />} />
+            <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+            <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+            <Route path="/dmca" element={<DmcaView />} />
+            <Route path="/disclaimer" element={<DisclaimerView />} />
+          </Routes>
+        </ErrorBoundary>
       </main>
 
       <Footer />

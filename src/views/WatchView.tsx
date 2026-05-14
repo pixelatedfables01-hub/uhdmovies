@@ -256,9 +256,12 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
 
   useEffect(() => {
     if (plyrRef.current?.plyr) {
-      plyrRef.current.plyr.config.muted = false;
-      plyrRef.current.plyr.muted = false;
-      plyrRef.current.plyr.volume = 1;
+      if (typeof plyrRef.current.plyr.muted !== 'undefined') {
+        plyrRef.current.plyr.muted = false;
+      }
+      if (typeof plyrRef.current.plyr.volume !== 'undefined') {
+        plyrRef.current.plyr.volume = 1;
+      }
 
       const handlePlay = () => {
         if (plyrRef.current?.plyr) {
@@ -270,8 +273,8 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         if (isSeries && item?.seasons && selectedSeason && selectedEpisode) {
           const currentSeasonIndex = item.seasons.findIndex(s => s.seasonNumber === selectedSeason.seasonNumber);
           if (currentSeasonIndex !== -1) {
-            const currentEpisodeIndex = selectedSeason.episodes.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber);
-            if (currentEpisodeIndex !== -1) {
+            const currentEpisodeIndex = selectedSeason.episodes?.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber) ?? -1;
+            if (currentEpisodeIndex !== -1 && selectedSeason.episodes) {
               if (currentEpisodeIndex < selectedSeason.episodes.length - 1) {
                 // Next episode in the same season
                 const nextEp = selectedSeason.episodes[currentEpisodeIndex + 1];
@@ -292,10 +295,12 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         }
       };
 
-      plyrRef.current.plyr.on('play', handlePlay);
-      plyrRef.current.plyr.on('ended', handleEnded);
+      if (typeof plyrRef.current.plyr.on === 'function') {
+        plyrRef.current.plyr.on('play', handlePlay);
+        plyrRef.current.plyr.on('ended', handleEnded);
+      }
       return () => {
-        if (plyrRef.current?.plyr) {
+        if (plyrRef.current?.plyr && typeof plyrRef.current.plyr.off === 'function') {
           plyrRef.current.plyr.off('play', handlePlay);
           plyrRef.current.plyr.off('ended', handleEnded);
         }
@@ -362,7 +367,9 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
            // Waiting slightly before setting the language usually works.
            setTimeout(() => {
              // Language code for our local is 'local' or we can just try to find the track and enable it.
-             plyrRef.current.plyr.language = 'local';
+             if (plyrRef.current?.plyr) {
+               plyrRef.current.plyr.language = 'local';
+             }
            }, 500);
 
            clearInterval(restoreInterval);
@@ -425,12 +432,13 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
   };
 
   const handleNextEpisode = () => {
-    if (!isSeries || !item.seasons || !selectedSeason || !selectedEpisode) return;
+    if (!isSeries || !item?.seasons || !selectedSeason || !selectedEpisode) return;
     
     const seasonIndex = item.seasons.findIndex(s => s.seasonNumber === selectedSeason.seasonNumber);
     if (seasonIndex === -1) return;
     
     const season = item.seasons[seasonIndex];
+    if (!season.episodes) return;
     const epIndex = season.episodes.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber);
     
     if (epIndex >= 0 && epIndex < season.episodes.length - 1) {
