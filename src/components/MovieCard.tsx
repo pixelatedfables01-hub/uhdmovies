@@ -45,6 +45,13 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
         {/* Subtle gradient overlay to make things pop on hover */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
+        {/* Upcoming overlay */}
+        {item.isUpcoming && (
+          <div className="absolute top-2 left-2 bg-yellow-500 text-black text-[12px] font-black px-2 py-1 rounded-md shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20">
+            UPCOMING
+          </div>
+        )}
+
         {/* Rating overlay */}
         {item.rating && (
           <div className="absolute top-2 right-2 bg-[#f5c518] text-black text-[12px] px-2 py-1 rounded-md flex items-center shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20 transition-transform hover:scale-105">

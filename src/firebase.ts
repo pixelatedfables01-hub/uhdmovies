@@ -339,6 +339,7 @@ export function useMediaData() {
             description: itemData.description || "",
             cast: itemData.cast || [],
             seasons: itemData.seasons || [],
+            ...itemData,
           } as MediaItem);
         });
         setData(items);

@@ -31,6 +31,7 @@ export interface MediaItem {
   subtitleUrl?: string;
   featured?: boolean;
   trending?: boolean;
+  isUpcoming?: boolean;
   status?: "Published" | "Draft";
   slug?: string;
   createdAt?: any;

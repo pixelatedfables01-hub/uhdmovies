@@ -67,6 +67,7 @@ export default function MediaForm({
     castString: "",
     featured: false,
     trending: false,
+    isUpcoming: false,
     status: "Published",
     seoTitle: "",
     metaDescription: "",
@@ -110,6 +111,7 @@ export default function MediaForm({
         castString: initialData.cast ? initialData.cast.join(", ") : "",
         featured: initialData.featured || false,
         trending: initialData.trending || false,
+        isUpcoming: initialData.isUpcoming || false,
         status: initialData.status || "Published",
         seoTitle: initialData.seoTitle || "",
         metaDescription: initialData.metaDescription || "",
@@ -157,13 +159,21 @@ export default function MediaForm({
 
   const handleAddEpisode = (seasonIndex: number) => {
     setSeasons((prev) => {
-      const newSeasons = [...prev];
-      newSeasons[seasonIndex].episodes.push({
-        title: `Episode ${newSeasons[seasonIndex].episodes.length + 1}`,
-        episodeNumber: newSeasons[seasonIndex].episodes.length + 1,
-        releaseDate: "",
-        videoUrl: "",
-        subtitleUrl: "",
+      const newSeasons = prev.map((s, idx) => {
+        if (idx !== seasonIndex) return s;
+        return {
+          ...s,
+          episodes: [
+            ...s.episodes,
+            {
+              title: `Episode ${s.episodes.length + 1}`,
+              episodeNumber: s.episodes.length + 1,
+              releaseDate: "",
+              videoUrl: "",
+              subtitleUrl: "",
+            }
+          ]
+        };
       });
       return newSeasons;
     });
@@ -175,16 +185,13 @@ export default function MediaForm({
 
   const handleRemoveEpisode = (seasonIndex: number, episodeIndex: number) => {
     setSeasons((prev) => {
-      const newSeasons = [...prev];
-      newSeasons[seasonIndex].episodes = newSeasons[seasonIndex].episodes.filter(
-        (_, i) => i !== episodeIndex
-      );
-      // Update remaining episode numbers to stay sequential
-      newSeasons[seasonIndex].episodes = newSeasons[seasonIndex].episodes.map((ep, idx) => ({
-        ...ep,
-        episodeNumber: idx + 1
-      }));
-      return newSeasons;
+      return prev.map((s, sIdx) => {
+        if (sIdx !== seasonIndex) return s;
+        const newEpisodes = s.episodes
+          .filter((_, i) => i !== episodeIndex)
+          .map((ep, idx) => ({ ...ep, episodeNumber: idx + 1 }));
+        return { ...s, episodes: newEpisodes };
+      });
     });
   };
 
@@ -254,19 +261,26 @@ export default function MediaForm({
     const toastId = toast.loading('Generating Schema Markup with Gemini...');
     
     try {
-      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return ONLY the JSON object. Do not include markdown formatting or backticks.`;
+      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return a JSON object with a single property 'schemaString' containing the JSON-LD string.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,
-        description: "JSON-LD schema markup for Movie or TVSeries"
+        properties: {
+          schemaString: { type: Type.STRING, description: "The full JSON-LD schema object as a JSON string." }
+        }
       });
       
-      let schemaDataStr = textResult || "{}";
-      // ensure it's pretty formatted
+      let schemaDataStr = "{}";
       try {
+        const parsedWrapper = JSON.parse(textResult || "{}");
+        if (parsedWrapper.schemaString) {
+          schemaDataStr = parsedWrapper.schemaString;
+        }
+        // ensure it's pretty formatted
         schemaDataStr = JSON.stringify(JSON.parse(schemaDataStr), null, 2);
       } catch (e) {
         // ignore parse error, keep string
+        if (schemaDataStr === "{}") schemaDataStr = textResult || "{}";
       }
       
       setFormData(prev => ({
@@ -328,8 +342,8 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
           keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 highly searched long-tail streaming keywords." },
           articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 400-500 word article body in Markdown format." },
           schemaMarkup: { 
-            type: Type.OBJECT, 
-            description: "Valid JSON-LD schema (Movie or TVSeries) object including description, actors, director, rating, etc." 
+            type: Type.STRING, 
+            description: "Valid JSON-LD schema (Movie or TVSeries) represented as a JSON string." 
           }
         }
       });
@@ -337,14 +351,29 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
       let seoDataStr = textResult || "{}";
       const seoData = JSON.parse(seoDataStr);
       
-      setFormData(prev => ({
-        ...prev,
-        seoTitle: seoData.seoTitle || prev.seoTitle,
-        metaDescription: seoData.metaDescription || prev.metaDescription,
-        keywordsString: seoData.keywords ? seoData.keywords.join(", ") : prev.keywordsString,
-        articleBody: seoData.articleBody || prev.articleBody,
-        schemaMarkup: typeof seoData.schemaMarkup === 'string' ? seoData.schemaMarkup : JSON.stringify(seoData.schemaMarkup, null, 2) || prev.schemaMarkup
-      }));
+      setFormData(prev => {
+        let schemaStr = prev.schemaMarkup;
+        if (seoData.schemaMarkup) {
+          if (typeof seoData.schemaMarkup === 'string') {
+            try {
+              schemaStr = JSON.stringify(JSON.parse(seoData.schemaMarkup), null, 2);
+            } catch (e) {
+              schemaStr = seoData.schemaMarkup;
+            }
+          } else {
+            schemaStr = JSON.stringify(seoData.schemaMarkup, null, 2);
+          }
+        }
+
+        return {
+          ...prev,
+          seoTitle: seoData.seoTitle || prev.seoTitle,
+          metaDescription: seoData.metaDescription || prev.metaDescription,
+          keywordsString: seoData.keywords ? seoData.keywords.join(", ") : prev.keywordsString,
+          articleBody: seoData.articleBody || prev.articleBody,
+          schemaMarkup: schemaStr
+        };
+      });
       
       toast.success('SEO data generated successfully!', { id: toastId });
     } catch (err: any) {
@@ -433,12 +462,16 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     value: string,
   ) => {
     setSeasons((prev) => {
-      const newSeasons = [...prev];
-      newSeasons[seasonIndex].episodes[episodeIndex] = {
-        ...newSeasons[seasonIndex].episodes[episodeIndex],
-        [field]: value,
-      };
-      return newSeasons;
+      return prev.map((s, sIdx) => {
+        if (sIdx !== seasonIndex) return s;
+        return {
+          ...s,
+          episodes: s.episodes.map((ep, eIdx) => {
+            if (eIdx !== episodeIndex) return ep;
+            return { ...ep, [field]: value };
+          })
+        };
+      });
     });
   };
 
@@ -551,6 +584,16 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                 className="w-5 h-5 accent-red-600 rounded bg-white/10 border-white/20"
               />
               <span className="text-sm font-bold text-white">Trending</span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="isUpcoming"
+                checked={formData.isUpcoming}
+                onChange={handleChange}
+                className="w-5 h-5 accent-yellow-500 rounded bg-white/10 border-white/20"
+              />
+              <span className="text-sm font-bold text-white">Upcoming</span>
             </label>
             <div className="h-6 w-px bg-white/10"></div>
             <label className="flex items-center gap-3">

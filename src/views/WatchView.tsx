@@ -17,6 +17,7 @@ import { Plyr } from "plyr-react";
 import { GoogleGenAI, Type } from "@google/genai";
 import Hls from "hls.js";
 import "plyr/dist/plyr.css";
+import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -31,6 +32,8 @@ interface WatchViewProps {
   onBack: () => void;
   onSelectMedia?: (item: MediaItem) => void;
 }
+
+import CastMember from "../components/CastMember";
 
 export default function WatchView({ item: propItem, onBack, onSelectMedia }: WatchViewProps) {
   const { id } = useParams<{ id: string }>();
@@ -92,6 +95,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const defaultEpisode = defaultSeason?.episodes?.[0];
   const [selectedSeason, setSelectedSeason] = useState(defaultSeason);
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
+  const [browsingSeasonNumber, setBrowsingSeasonNumber] = useState(defaultSeason?.seasonNumber || null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [relatedItems, setRelatedItems] = useState<MediaItem[]>([]);
 
@@ -192,6 +196,107 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
 
+  const [aspectRatio, setAspectRatio] = useState<"auto" | "16:9" | "21:9" | "4:3" | "stretch">("auto");
+  const [subtitleSize, setSubtitleSize] = useState<"small" | "normal" | "large">("normal");
+  const [subtitleColor, setSubtitleColor] = useState<"white" | "yellow" | "cyan">("white");
+
+  const settingsStateRef = useRef({ aspectRatio, subtitleSize, subtitleColor });
+  
+  useEffect(() => {
+    settingsStateRef.current = { aspectRatio, subtitleSize, subtitleColor };
+  }, [aspectRatio, subtitleSize, subtitleColor]);
+  
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      // Find the main settings menu container (by finding the speed button)
+      const speedBtn = document.querySelector('button[data-plyr="speed"]') as HTMLElement;
+      if (speedBtn && speedBtn.parentNode && !document.querySelector('.plyr-custom-settings-added')) {
+        speedBtn.classList.add('plyr-custom-settings-added'); // Mark as added
+        
+        const settingsMenu = speedBtn.parentNode;
+
+        // Aspect Ratio
+        const arBtn = document.createElement('button');
+        arBtn.className = 'plyr__control';
+        arBtn.type = 'button';
+        arBtn.role = 'menuitem';
+        arBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Aspect Ratio <span class="plyr__menu__value" id="custom-ar-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
+        
+        arBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const current = settingsStateRef.current.aspectRatio;
+          const next = current === "auto" ? "16:9" : current === "16:9" ? "21:9" : current === "21:9" ? "4:3" : current === "4:3" ? "stretch" : "auto";
+          setAspectRatio(next);
+        };
+        settingsMenu.appendChild(arBtn);
+
+        // Subtitle Size
+        const szBtn = document.createElement('button');
+        szBtn.className = 'plyr__control';
+        szBtn.type = 'button';
+        szBtn.role = 'menuitem';
+        szBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Subtitle Size <span class="plyr__menu__value" id="custom-sz-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
+        
+        szBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const current = settingsStateRef.current.subtitleSize;
+          const next = current === "small" ? "normal" : current === "normal" ? "large" : "small";
+          setSubtitleSize(next);
+        };
+        settingsMenu.appendChild(szBtn);
+
+        // Subtitle Color
+        const colBtn = document.createElement('button');
+        colBtn.className = 'plyr__control';
+        colBtn.type = 'button';
+        colBtn.role = 'menuitem';
+        colBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Subtitle Color <span class="plyr__menu__value" id="custom-col-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
+        
+        colBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const current = settingsStateRef.current.subtitleColor;
+          const next = current === "white" ? "yellow" : current === "yellow" ? "cyan" : "white";
+          setSubtitleColor(next);
+        };
+        settingsMenu.appendChild(colBtn);
+      }
+
+      // Update innerHTML based on current state (so it stays in sync)
+      const arVal = document.getElementById('custom-ar-val');
+      if (arVal) {
+        let displayAr: string = settingsStateRef.current.aspectRatio;
+        if (displayAr === 'auto') displayAr = 'Auto';
+        else if (displayAr === 'stretch') displayAr = 'Stretch';
+        arVal.innerText = displayAr;
+      }
+
+      const szVal = document.getElementById('custom-sz-val');
+      if (szVal) {
+        let displaySz: string = settingsStateRef.current.subtitleSize;
+        if (displaySz === 'small') displaySz = 'Small';
+        else if (displaySz === 'normal') displaySz = 'Normal';
+        else if (displaySz === 'large') displaySz = 'Large';
+        szVal.innerText = displaySz;
+      }
+
+      const colVal = document.getElementById('custom-col-val');
+      if (colVal) {
+        let displayCol: string = settingsStateRef.current.subtitleColor;
+        if (displayCol === 'white') displayCol = 'White';
+        else if (displayCol === 'yellow') displayCol = 'Yellow';
+        else if (displayCol === 'cyan') displayCol = 'Cyan';
+        colVal.innerText = displayCol;
+      }
+
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [isPlaying]);
+
   const rawVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
   const videoUrls = rawVideoUrl ? rawVideoUrl.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
@@ -230,9 +335,16 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
     if (item) {
         setSelectedSeason(item.seasons?.[0]);
         setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
+        setBrowsingSeasonNumber(item.seasons?.[0]?.seasonNumber || null);
         setIsPlaying(false);
     }
   }, [item]);
+
+  useEffect(() => {
+    if (selectedSeason) {
+      setBrowsingSeasonNumber(selectedSeason.seasonNumber);
+    }
+  }, [selectedSeason]);
 
   useEffect(() => {
     if (isPlaying && currentVideoUrl && currentVideoUrl.includes('.m3u8')) {
@@ -319,7 +431,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         btn.type = 'button';
         btn.role = 'menuitem';
         // Plyr standard badge format if needed, but we'll just style it to match
-        btn.innerHTML = `<span class="plyr__menu__value" style="width:100%;text-align:left;padding-left:14px;display:inline-block;">Upload Subtitle</span>`;
+        btn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Upload Subtitle<span class="plyr__menu__value" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;">+</span></span>`;
         
         btn.onclick = (e) => {
           e.preventDefault();
@@ -477,6 +589,8 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
       "airplay",
       "fullscreen",
     ],
+    settings: ["captions", "quality", "speed", "loop"],
+    speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] },
   }), []);
 
   const plyrSource = useMemo(() => {
@@ -598,54 +712,74 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
         </div>
 
         {/* Video Player Area */}
-        <div className="w-full aspect-video bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0">
-          {/* Hidden File Input for Subtitles */}
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            onChange={handleSubtitleUpload} 
-            accept=".srt,.vtt" 
-            className="hidden" 
-          />
-          {isPlaying && currentVideoUrl ? (
-            <>
-              {currentVideoUrl.match(/\.(mp4|m3u8|mkv|webm)(\?.*)?$/i) || currentVideoUrl.includes('firebasestorage.googleapis.com') ? (
-                <Plyr
-                  ref={plyrRef}
-                  crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
-                  source={plyrSource as any}
-                  options={plyrOptions}
-                />
-              ) : (
-                <iframe
-                  src={currentVideoUrl}
-                  className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
-                  allowFullScreen
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  title="Video Player"
-                />
-              )}
-
-              <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
-                <button 
-                  onClick={handleSkipIntro}
-                  className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
-                >
-                  Skip Intro
-                </button>
-                {isSeries && (
-                  <button 
-                    onClick={handleNextEpisode}
-                    className="bg-white/90 hover:bg-white text-black px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
-                  >
-                    Next Episode
-                  </button>
+        <div 
+          className="w-full bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0"
+          style={{
+            aspectRatio: aspectRatio === "auto" || aspectRatio === "stretch" ? "16/9" : aspectRatio.replace(":", "/"),
+          }}
+        >
+          <style>{`
+            ${aspectRatio === 'stretch' ? '.plyr video { object-fit: fill !important; }' : ''}
+            .plyr__captions .plyr__caption {
+              font-size: ${subtitleSize === 'small' ? '14px' : subtitleSize === 'large' ? '28px' : '18px'} !important;
+              color: ${subtitleColor === 'yellow' ? '#ffff00' : subtitleColor === 'cyan' ? '#00ffff' : '#ffffff'} !important;
+              ${subtitleColor !== 'white' ? 'text-shadow: 1px 1px 2px #000, 0 0 1em #000 !important;' : ''}
+            }
+          `}</style>
+          <VideoPlayerErrorBoundary fallbackUrl={currentVideoUrl || undefined}>
+            {/* Hidden File Input for Subtitles */}
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              onChange={handleSubtitleUpload} 
+              accept=".srt,.vtt" 
+              className="hidden" 
+            />
+            {isPlaying && currentVideoUrl ? (
+              <>
+                {(
+                  currentVideoUrl.toLowerCase().includes('.mp4') || 
+                  currentVideoUrl.toLowerCase().includes('.m3u8') || 
+                  currentVideoUrl.toLowerCase().includes('.mkv') || 
+                  currentVideoUrl.toLowerCase().includes('.webm') || 
+                  currentVideoUrl.includes('firebasestorage.googleapis.com')
+                ) ? (
+                  <Plyr
+                    ref={plyrRef}
+                    crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
+                    source={plyrSource as any}
+                    options={plyrOptions}
+                  />
+                ) : (
+                  <iframe
+                    src={currentVideoUrl}
+                    className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
+                    allowFullScreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    title="Video Player"
+                  />
                 )}
-              </div>
-            </>
-          ) : (
-            <>
-              <img
+
+                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
+                  <button 
+                    onClick={handleSkipIntro}
+                    className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
+                  >
+                    Skip Intro
+                  </button>
+                  {isSeries && (
+                    <button 
+                      onClick={handleNextEpisode}
+                      className="bg-white/90 hover:bg-white text-black px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
+                    >
+                      Next Episode
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <img
                 src={item.imageUrl}
                 alt={item.title}
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
@@ -654,40 +788,53 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               <div className="absolute inset-0 bg-black/30"></div>
 
               <div className="relative z-10 flex flex-col items-center gap-6">
-                <button
-                  onClick={handlePlay}
-                  className="w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-[0_0_30px_rgba(255,255,255,0.3)]"
-                >
-                  <Play className="fill-black w-8 h-8 ml-1" />
-                </button>
-                
-                {videoUrls.length > 1 && (
-                  <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm">
-                    <span className="text-gray-300 font-medium text-sm">Quality:</span>
-                    <select
-                      value={selectedVideoIndex}
-                      onChange={(e) => setSelectedVideoIndex(Number(e.target.value))}
-                      className="bg-[#1a1a1a] border border-[#333] text-white rounded px-3 py-1.5 focus:outline-none focus:border-gray-500 cursor-pointer font-bold text-sm"
-                    >
-                      {videoUrls.map((url: string, idx: number) => {
-                        let label = `Source ${idx + 1}`;
-                        if (url.toLowerCase().includes('1080')) label = '1080p';
-                        else if (url.toLowerCase().includes('720')) label = '720p';
-                        else if (url.toLowerCase().includes('480')) label = '480p';
-                        else if (url.toLowerCase().includes('4k')) label = '4K';
-                        
-                        return (
-                          <option key={idx} value={idx}>
-                            {label}
-                          </option>
-                        );
-                      })}
-                    </select>
+                {item.isUpcoming && !currentVideoUrl ? (
+                  <div className="flex flex-col items-center gap-4 bg-black/60 px-8 py-6 rounded-2xl border border-yellow-500/30 backdrop-blur-md shadow-[0_0_50px_rgba(234,179,8,0.15)] max-w-sm text-center">
+                    <span className="text-yellow-500 font-bold uppercase tracking-widest text-sm">Coming Soon</span>
+                    <h3 className="text-white font-black text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</h3>
+                    <p className="text-gray-400 text-sm">
+                      Check back later when it's officially released!
+                    </p>
                   </div>
+                ) : (
+                  <>
+                    <button
+                      onClick={handlePlay}
+                      className="w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                    >
+                      <Play className="fill-black w-8 h-8 ml-1" />
+                    </button>
+                    
+                    {videoUrls.length > 1 && (
+                      <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm">
+                        <span className="text-gray-300 font-medium text-sm">Quality:</span>
+                        <select
+                          value={selectedVideoIndex}
+                          onChange={(e) => setSelectedVideoIndex(Number(e.target.value))}
+                          className="bg-[#1a1a1a] border border-[#333] text-white rounded px-3 py-1.5 focus:outline-none focus:border-gray-500 cursor-pointer font-bold text-sm"
+                        >
+                          {videoUrls.map((url: string, idx: number) => {
+                            let label = `Source ${idx + 1}`;
+                            if (url.toLowerCase().includes('1080')) label = '1080p';
+                            else if (url.toLowerCase().includes('720')) label = '720p';
+                            else if (url.toLowerCase().includes('480')) label = '480p';
+                            else if (url.toLowerCase().includes('4k')) label = '4K';
+                            
+                            return (
+                              <option key={idx} value={idx}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </>
           )}
+          </VideoPlayerErrorBoundary>
         </div>
 
         {/* Below Player Actions */}
@@ -839,22 +986,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
             <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
             <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
               {item.cast.map((actor, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col items-center gap-3 shrink-0"
-                >
-                  <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
-                    <img
-                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(actor)}&background=random`}
-                      alt={actor}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-white text-center max-w-[80px]">
-                    {actor}
-                  </span>
-                </div>
+                <CastMember key={i} name={actor} />
               ))}
             </div>
           </div>
@@ -862,28 +994,43 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
 
         {/* Series Episodes block */}
         {isSeries && (
-          <div className="flex flex-col gap-6 w-full mb-8">
-            <div className="flex items-center gap-3">
-              <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white">
-                <path d="M2 11h20v2H2zm0-4h20v2H2zm0 8h20v2H2z" />
-              </svg>
-              <h2 className="text-2xl font-bold text-white">
-                {item.title} Seasons and Episodes
-              </h2>
+          <div className="flex flex-col gap-4 w-full mb-8">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-3">
+                <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white">
+                  <path d="M2 11h20v2H2zm0-4h20v2H2zm0 8h20v2H2z" />
+                </svg>
+                <h2 className="text-2xl font-bold text-white">
+                  Episodes
+                </h2>
+              </div>
+
+              {item.seasons && item.seasons.length > 0 && (
+                <select
+                  className="bg-[#1a1a1a] border border-[#2a2a2a] text-white px-4 py-2 rounded-lg cursor-pointer hover:border-gray-500 transition-colors focus:outline-none focus:border-red-500"
+                  value={browsingSeasonNumber || undefined}
+                  onChange={(e) => setBrowsingSeasonNumber(Number(e.target.value))}
+                >
+                  {item.seasons.map((s) => (
+                    <option key={s.seasonNumber} value={s.seasonNumber}>
+                      Season {s.seasonNumber}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {item.seasons && item.seasons.length > 0 ? (
-              <div className="flex flex-col gap-8">
-                {item.seasons.map((season) => (
+              <div className="flex flex-col gap-4">
+                {item.seasons
+                  .filter((season) => season.seasonNumber === browsingSeasonNumber)
+                  .map((season) => (
                   <div
                     key={season.seasonNumber}
                     className="flex flex-col gap-4"
                   >
-                    <h3 className="text-lg font-bold text-white border-b border-[#2a2a2a] pb-2">
-                      Season {season.seasonNumber}
-                    </h3>
                     {season.episodes.length > 0 ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="flex overflow-x-auto gap-4 pb-4 scrollbar-hide">
                         {season.episodes.map((ep) => (
                           <div
                             key={ep.episodeNumber}
@@ -891,69 +1038,40 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                               setSelectedSeason(season);
                               setSelectedEpisode(ep);
                               setIsPlaying(!!ep.videoUrl);
-                              window.scrollTo({ top: 0, behavior: "smooth" });
                             }}
-                            className={`p-4 rounded-lg flex flex-col gap-1 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-red-900/20 border-red-700" : "bg-[#111] border-[#2a2a2a] hover:border-[#444]"}`}
+                            className={`min-w-[200px] md:min-w-[240px] flex-shrink-0 p-4 rounded-lg flex flex-col gap-2 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-[#1f1616] border-red-700 shadow-[0_0_15px_rgba(220,38,38,0.15)]" : "bg-[#111] border-[#2a2a2a] hover:border-[#444]"}`}
                           >
-                            {ep.releaseDate && (
-                              <span className="text-[10px] text-gray-500 font-bold uppercase">
-                                {ep.releaseDate}
+                            <div className="flex justify-between items-start gap-2">
+                              <span className="text-[10px] text-gray-500 font-bold uppercase shrink-0">
+                                {ep.releaseDate || `EPISODE ${ep.episodeNumber}`}
                               </span>
-                            )}
-                            <h3 className="text-white font-bold text-sm">
-                              Season {season.seasonNumber} / Episode{" "}
-                              {ep.episodeNumber}
+                              {selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber && (
+                                <span className="flex h-2 w-2 relative">
+                                  {isPlaying && (
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                  )}
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="text-white font-bold text-sm leading-tight line-clamp-2">
+                              {ep.title || `Episode ${ep.episodeNumber}`}
                             </h3>
-                            <p className="text-xs text-gray-400">{ep.title}</p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-gray-500 text-sm">
-                        No episodes available.
+                      <div className="text-gray-500 text-sm py-4">
+                        No episodes available in this season.
                       </div>
                     )}
                   </div>
                 ))}
               </div>
             ) : (
-              // Mock fallback
-              <>
-                <div className="flex gap-3 mb-4">
-                  <button className="bg-[#1a1a1a] hover:bg-[#222] text-gray-400 px-5 py-2 rounded md font-medium text-sm border border-[#2a2a2a]">
-                    Season 1
-                  </button>
-                  <button className="bg-red-700 text-white px-5 py-2 rounded md font-medium text-sm">
-                    Season 2
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[1, 2, 3, 4].map((ep) => (
-                    <div
-                      key={ep}
-                      className="bg-[#111] p-4 rounded-lg flex flex-col gap-1 border border-[#2a2a2a] hover:border-[#444] cursor-pointer transition-colors"
-                    >
-                      <span className="text-[10px] text-gray-500 font-bold uppercase">
-                        06 MAY 2026
-                      </span>
-                      <h3 className="text-white font-bold text-sm">
-                        Season 2 / Episode {ep}
-                      </h3>
-                      <p className="text-xs text-gray-400">
-                        {
-                          [
-                            "Dating the Deadpool Killer",
-                            "Primetime Predator",
-                            "A Fatal Attraction",
-                            "Ride or Die",
-                          ][ep - 1]
-                        }
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </>
+              <div className="text-gray-500 text-sm py-4">
+                No seasons and episodes available.
+              </div>
             )}
           </div>
         )}
