@@ -227,9 +227,10 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
     : item?.subtitleUrl);
 
   useEffect(() => {
-    if (item && !selectedSeason && !selectedEpisode) {
+    if (item) {
         setSelectedSeason(item.seasons?.[0]);
         setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
+        setIsPlaying(false);
     }
   }, [item]);
 
@@ -547,7 +548,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
           />
           {isPlaying && currentVideoUrl ? (
             <>
-              {!currentVideoUrl.includes('/embed') && !currentVideoUrl.includes('youtube.com/embed') && !currentVideoUrl.includes('vimeo.com') && !currentVideoUrl.includes('.html') && !currentVideoUrl.includes('.php') ? (
+              {currentVideoUrl.match(/\.(mp4|m3u8|mkv|webm)(\?.*)?$/i) || currentVideoUrl.includes('firebasestorage.googleapis.com') ? (
                 <Plyr
                   ref={plyrRef}
                   crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
@@ -604,7 +605,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               ) : (
                 <iframe
                   src={currentVideoUrl}
-                  className="absolute inset-0 w-full h-full border-0"
+                  className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
                   allowFullScreen
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   title="Video Player"
@@ -952,7 +953,15 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                 <div key={relatedItem.id} className="min-w-[150px] md:min-w-[180px] flex-shrink-0">
                   <MovieCard
                     item={relatedItem}
-                    onClick={() => navigate(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`)}
+                    onClick={() => {
+                      if (onSelectMedia) {
+                        onSelectMedia(relatedItem);
+                      } else {
+                        navigate(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
+                      }
+                      // Smooth scroll to top when changing videos
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                   />
                 </div>
               ))}

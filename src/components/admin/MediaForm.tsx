@@ -459,7 +459,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
       const itemToSave = Object.fromEntries(
         Object.entries(formData).filter(
-          ([key, value]) => value !== "" && key !== "castString" && key !== "keywordsString",
+          ([key, value]) => key !== "castString" && key !== "keywordsString",
         ),
       ) as any;
       
