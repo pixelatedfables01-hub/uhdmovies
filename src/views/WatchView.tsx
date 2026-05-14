@@ -454,6 +454,59 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
     }
   };
 
+  const plyrOptions = useMemo(() => ({
+    autoplay: true,
+    controls: [
+      "play-large",
+      "play",
+      "progress",
+      "current-time",
+      "mute",
+      "volume",
+      "captions",
+      "settings",
+      "pip",
+      "airplay",
+      "fullscreen",
+    ],
+  }), []);
+
+  const plyrSource = useMemo(() => {
+    return {
+      type: "video" as const,
+      sources: [
+        {
+          src: currentVideoUrl || "",
+          type: currentVideoUrl?.match(/\.mkv/i) ? "video/webm" : currentVideoUrl?.match(/\.m3u8/i) ? "application/x-mpegURL" : "video/mp4",
+        },
+      ],
+      tracks: [
+        ...(currentSubtitleUrl
+          ? [
+              {
+                kind: "captions" as const,
+                label: "English",
+                srcLang: "en",
+                src: currentSubtitleUrl,
+                default: !localSubtitle,
+              },
+            ]
+          : []),
+        ...(localSubtitle 
+          ? [
+              {
+                kind: "captions" as const,
+                label: "Uploaded",
+                srcLang: "local",
+                src: localSubtitle.url,
+                default: true,
+              }
+            ]
+          : [])
+      ],
+    };
+  }, [currentVideoUrl, currentSubtitleUrl, localSubtitle]);
+
   if (loading) {
     return (
       <div className="flex-grow flex items-center justify-center min-h-[50vh]">
@@ -552,55 +605,8 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
                 <Plyr
                   ref={plyrRef}
                   crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
-                  source={{
-                    type: "video",
-                    sources: [
-                      {
-                        src: currentVideoUrl,
-                        type: currentVideoUrl.match(/\.mkv/i) ? "video/webm" : currentVideoUrl.match(/\.m3u8/i) ? "application/x-mpegURL" : "video/mp4",
-                      },
-                    ],
-                    tracks: [
-                      ...(currentSubtitleUrl
-                        ? [
-                            {
-                              kind: "captions" as const,
-                              label: "English",
-                              srcLang: "en",
-                              src: currentSubtitleUrl,
-                              default: !localSubtitle,
-                            },
-                          ]
-                        : []),
-                      ...(localSubtitle 
-                        ? [
-                            {
-                              kind: "captions" as const,
-                              label: "Uploaded",
-                              srcLang: "local",
-                              src: localSubtitle.url,
-                              default: true,
-                            }
-                          ]
-                        : [])
-                    ],
-                  }}
-                  options={{
-                    autoplay: true,
-                    controls: [
-                      "play-large",
-                      "play",
-                      "progress",
-                      "current-time",
-                      "mute",
-                      "volume",
-                      "captions",
-                      "settings",
-                      "pip",
-                      "airplay",
-                      "fullscreen",
-                    ],
-                  }}
+                  source={plyrSource as any}
+                  options={plyrOptions}
                 />
               ) : (
                 <iframe
