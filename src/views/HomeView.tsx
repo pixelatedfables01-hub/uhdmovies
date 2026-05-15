@@ -289,7 +289,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
             <div className="flex w-max animate-marquee gap-3 md:gap-4 px-2 pb-4">
               {[...trendingMedia, ...trendingMedia].map((media, index) => (
                 <div key={`${media.id}-${index}`} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
-                  <MovieCard item={media} onClick={() => onSelectMedia(media)} />
+                  <MovieCard item={media} onClick={() => onSelectMedia(media)} priority={index < 5} />
                 </div>
               ))}
             </div>

@@ -8,9 +8,10 @@ interface MovieCardProps {
   item: MediaItem;
   key?: React.Key;
   onClick?: () => void;
+  priority?: boolean;
 }
 
-export default function MovieCard({ item, onClick }: MovieCardProps) {
+export default function MovieCard({ item, onClick, priority = false }: MovieCardProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
 
@@ -46,7 +47,8 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
           src={item.imageUrl}
           alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} ${item.type === 'MOVIE' ? 'Full Movie' : 'TV Show'} Online Free HD`}
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
         />
         
