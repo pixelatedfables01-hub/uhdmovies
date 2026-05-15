@@ -3,26 +3,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CookieConsent from './components/CookieConsent';
-import HomeView from './views/HomeView';
-import DiscoverView from './views/DiscoverView';
-import MoviesView from './views/MoviesView';
-import TvSeriesView from './views/TvSeriesView';
-import ChannelsView from './views/ChannelsView';
-import WatchView from './views/WatchView';
-import AdminView from './views/AdminView';
-import DmcaView from './views/DmcaView';
-import DisclaimerView from './views/DisclaimerView';
-import LoginModal from './components/LoginModal';
 import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
-
 import { ErrorBoundary } from './ErrorBoundary';
+
+const HomeView = lazy(() => import('./views/HomeView'));
+const DiscoverView = lazy(() => import('./views/DiscoverView'));
+const MoviesView = lazy(() => import('./views/MoviesView'));
+const TvSeriesView = lazy(() => import('./views/TvSeriesView'));
+const ChannelsView = lazy(() => import('./views/ChannelsView'));
+const WatchView = lazy(() => import('./views/WatchView'));
+const AdminView = lazy(() => import('./views/AdminView'));
+const DmcaView = lazy(() => import('./views/DmcaView'));
+const DisclaimerView = lazy(() => import('./views/DisclaimerView'));
+const LoginModal = lazy(() => import('./components/LoginModal'));
 
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
@@ -82,18 +82,20 @@ export default function App() {
       
       <main className="flex-grow flex flex-col w-full">
         <ErrorBoundary>
-          <Routes>
-            <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-            <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-            <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-            <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-            <Route path="/channels" element={<ChannelsView />} />
-            <Route path="/admin" element={<AdminView />} />
-            <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
-            <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
-            <Route path="/dmca" element={<DmcaView />} />
-            <Route path="/disclaimer" element={<DisclaimerView />} />
-          </Routes>
+          <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div></div>}>
+            <Routes>
+              <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/channels" element={<ChannelsView />} />
+              <Route path="/admin" element={<AdminView />} />
+              <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+              <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+              <Route path="/dmca" element={<DmcaView />} />
+              <Route path="/disclaimer" element={<DisclaimerView />} />
+            </Routes>
+          </Suspense>
         </ErrorBoundary>
       </main>
 
@@ -101,7 +103,9 @@ export default function App() {
       
       <CookieConsent />
 
-      {isLoginModalOpen && <LoginModal onClose={() => setLoginModalOpen(false)} />}
+      <Suspense fallback={null}>
+        {isLoginModalOpen && <LoginModal onClose={() => setLoginModalOpen(false)} />}
+      </Suspense>
     </div>
   );
 }

@@ -168,6 +168,7 @@ async function startServer() {
     const protocol = req.headers["x-forwarded-proto"] || "http";
     const domain = `${protocol}://${req.get("host")}`;
     res.type("text/plain");
+    res.setHeader("Cache-Control", "public, max-age=86400");
     res.send(`User-agent: *\nAllow: /\n\nSitemap: ${domain}/sitemap.xml`);
   });
 
@@ -202,6 +203,7 @@ async function startServer() {
 
       xml += `\n</urlset>`;
       res.header("Content-Type", "application/xml");
+      res.setHeader("Cache-Control", "public, max-age=3600");
       res.send(xml);
     } catch (error) {
       console.error("Error generating sitemap:", error);

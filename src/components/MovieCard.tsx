@@ -47,6 +47,7 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
           alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} ${item.type === 'MOVIE' ? 'Full Movie' : 'TV Show'} Online Free HD`}
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
           loading="lazy"
+          decoding="async"
         />
         
         {/* Subtle gradient overlay to make things pop on hover */}
