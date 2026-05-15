@@ -82,7 +82,7 @@ async function callGeminiApi(prompt: string, schema: any) {
     const currentKey = keys[currentKeyIndex];
     
     try {
-      const response = await fetch("/api/ai/proxy", {
+      const response = await fetch("/api/generate-ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

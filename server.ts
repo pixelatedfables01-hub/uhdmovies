@@ -142,7 +142,10 @@ async function startServer() {
     });
   });
 
-  app.post("/api/ai/proxy", async (req, res) => {
+  app.all("/api/generate-ai", async (req, res) => {
+    if (req.method === "OPTIONS") return res.status(204).end();
+    if (req.method !== "POST") return res.status(400).json({ error: "Only POST allowed, got " + req.method });
+    
     try {
       const { key, model, prompt, schema } = req.body;
       if (!key) {
