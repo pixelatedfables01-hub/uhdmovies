@@ -467,7 +467,7 @@ Please provide the content matching the requested JSON schema. Follow this stric
 4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`).
 5. **## Why You Should Watch It**: Add an engaging section describing why this title is a must-watch. Use bold text for emphasis on key elements (e.g., **breathtaking visuals**, **stellar performances**).
 6. **## Trailer & Streaming Info**: Provide a final section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**").
-7. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles, bullet points for readability. **CRITICAL:** You must separate EVERY heading and paragraph with exactly TWO blank lines to ensure clear spacing.
+7. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles, bullet points for readability. **CRITICAL INSTRUCTION:** You MUST NOT use standard newlines (\\n) in the article body to separate paragraphs. Instead, use the EXACT literal string \`[NEWLINE]\` to separate EVERY heading and paragraph.
 
 The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 400-600 words.
 
@@ -511,7 +511,9 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
         
         let parsedArticleBody = seoData.articleBody || prev.articleBody;
         if (typeof parsedArticleBody === 'string') {
-          // Sometimes AI escapes newlines in JSON strings as \\n instead of actual \n
+          // Replace our custom [NEWLINE] separator with actual markdown double newlines
+          parsedArticleBody = parsedArticleBody.replace(/\[NEWLINE\]/g, '\n\n');
+          // Also handle escaped newlines just in case
           parsedArticleBody = parsedArticleBody.replace(/\\n/g, '\n');
         }
 
