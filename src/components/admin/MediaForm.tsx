@@ -17,6 +17,14 @@ import {
   Loader2,
   Sparkles,
   Database,
+  Loader,
+  Bot,
+  Globe,
+  FileText,
+  Tag,
+  AlignLeft,
+  Code,
+  Search,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -86,8 +94,15 @@ async function callGeminiApi(prompt: string, schema: any) {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+        const errorText = await response.text();
+        let errorMessage = `HTTP error! status: ${response.status}`;
+        try {
+          const parsed = JSON.parse(errorText);
+          if (parsed.error) errorMessage = typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error);
+        } catch (e) {
+          errorMessage += ` - Response: ${errorText.substring(0, 100)}`;
+        }
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
@@ -508,7 +523,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
           seoTitle: { type: Type.STRING, description: "Highly optimized, click-bait style SEO title tag (under 60 characters) starting with the primary keyword." },
           metaDescription: { type: Type.STRING, description: "Highly persuasive meta description for high CTR (under 150 chars), including 'Watch Free/1080p'." },
           keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 high-volume, low-competition long-tail streaming search queries." },
-          articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 400-500 word article body in Markdown format." },
+          articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 800-1000 word article body in Markdown format." },
           schemaMarkup: { 
             type: Type.STRING, 
             description: "Valid JSON-LD schema (Movie or TVSeries) represented as a JSON string." 
@@ -1157,78 +1172,109 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
               />
             </div>
 
-            <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
-              <div className="flex justify-between items-center mb-2">
-                <h3 className="text-lg font-bold text-white">SEO Configuration</h3>
+            <div className="flex flex-col md:col-span-2 p-6 bg-gradient-to-br from-blue-900/40 to-purple-900/40 border border-blue-500/20 rounded-xl space-y-6 shadow-xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                <Sparkles className="w-32 h-32 text-blue-400" />
+              </div>
+              
+              <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4 relative z-10">
+                <div>
+                  <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                    <Search className="w-5 h-5 text-blue-400" />
+                    Advanced SEO Configuration
+                  </h3>
+                  <p className="text-slate-400 text-sm mt-1">Optimize metadata to rank #1 on Google.</p>
+                </div>
                 <button
                   type="button"
                   onClick={handleSEOGenerate}
                   disabled={isGeneratingSEO || !formData.title}
-                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 py-2 rounded-lg font-bold text-sm transition-colors flex items-center gap-2"
+                  className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-bold text-sm transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] flex items-center gap-2 transform hover:scale-[1.02] active:scale-[0.98]"
                 >
-                  {isGeneratingSEO ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  {isGeneratingSEO ? "Generating..." : "Generate SEO with Gemini"}
+                  {isGeneratingSEO ? <Loader className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  {isGeneratingSEO ? "Generating AI SEO..." : "Auto-Generate SEO with Gemini"}
                 </button>
               </div>
               
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className={labelClass}>SEO Title</label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
+                <div className="md:col-span-2">
+                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> SEO Title</label>
                   <input
                     type="text"
                     name="seoTitle"
                     value={formData.seoTitle}
                     onChange={handleChange}
-                    className={inputClass}
+                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
                     placeholder="e.g. Watch Inception (2010) Full Movie Online Free"
                   />
+                  <div className="mt-1 flex justify-end">
+                    <span className={`text-xs ${formData.seoTitle?.length > 60 ? 'text-red-400' : 'text-slate-500'}`}>
+                      {formData.seoTitle?.length || 0} / 60 chars optimal
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <label className={labelClass}>Meta Description (160 chars)</label>
+                
+                <div className="md:col-span-2">
+                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> Meta Description</label>
                   <textarea
                     name="metaDescription"
                     value={formData.metaDescription}
                     onChange={handleChange}
-                    className={`${inputClass} min-h-[80px]`}
+                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors min-h-[80px]"
+                    placeholder="Persuasive description including secondary keywords..."
                   />
+                  <div className="mt-1 flex justify-end">
+                    <span className={`text-xs ${formData.metaDescription?.length > 160 ? 'text-red-400' : 'text-slate-500'}`}>
+                      {formData.metaDescription?.length || 0} / 160 chars optimal
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <label className={labelClass}>Keywords (Comma Separated)</label>
+                
+                <div className="md:col-span-2">
+                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" /> Keywords (Comma Separated)</label>
                   <input
                     type="text"
                     name="keywordsString"
                     value={formData.keywordsString}
                     onChange={handleChange}
-                    className={inputClass}
+                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
+                    placeholder="watch free, 1080p hd, streaming..."
                   />
                 </div>
-                <div>
-                  <label className={labelClass}>Article Body / Synopsis (SEO)</label>
+                
+                <div className="md:col-span-2">
+                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><AlignLeft className="w-3.5 h-3.5" /> Article Body / Synopsis (SEO Markdown)</label>
                   <textarea
                     name="articleBody"
                     value={formData.articleBody}
                     onChange={handleChange}
-                    className={`${inputClass} min-h-[150px]`}
+                    className="w-full bg-[#0a0a0a] border border-purple-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#111] transition-colors min-h-[250px] font-mono"
+                    placeholder="Detailed Markdown content designed to rank highly..."
                   />
                 </div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-sm font-bold text-gray-300">Schema Markup (JSON-LD)</label>
-                  <button
-                    type="button"
-                    onClick={handleSchemaGenerate}
-                    disabled={isGeneratingSchema || !formData.title}
-                    className="text-blue-400 hover:text-blue-300 text-xs font-bold transition-colors flex items-center gap-1"
-                  >
-                    {isGeneratingSchema ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                    {isGeneratingSchema ? "Generating..." : "Auto-Generate Schema"}
-                  </button>
+
+                <div className="md:col-span-2">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-xs font-bold text-purple-300 uppercase tracking-widest flex items-center gap-1.5"><Code className="w-3.5 h-3.5" /> Schema Markup (JSON-LD)</label>
+                    <button
+                      type="button"
+                      onClick={handleSchemaGenerate}
+                      disabled={isGeneratingSchema || !formData.title}
+                      className="text-purple-400 hover:text-purple-300 text-xs font-bold transition-colors flex items-center gap-1.5 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 rounded"
+                    >
+                      {isGeneratingSchema ? <Loader className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />}
+                      {isGeneratingSchema ? "Generating..." : "Auto-Generate Schema Only"}
+                    </button>
+                  </div>
+                  <textarea
+                    name="schemaMarkup"
+                    value={formData.schemaMarkup}
+                    onChange={handleChange}
+                    className="w-full bg-[#0a0a0a] border border-purple-500/30 rounded-lg text-green-400 px-4 py-3 text-xs focus:outline-none focus:border-purple-500 focus:bg-[#111] transition-colors min-h-[200px] font-mono leading-relaxed"
+                    spellCheck={false}
+                    placeholder={`{ "@context": "https://schema.org", ... }`}
+                  />
                 </div>
-                <textarea
-                  name="schemaMarkup"
-                  value={formData.schemaMarkup}
-                  onChange={handleChange}
-                  className={`${inputClass} min-h-[150px] font-mono text-xs`}
-                />
               </div>
             </div>
 
