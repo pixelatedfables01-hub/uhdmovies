@@ -878,9 +878,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 </span>
                 <span>{item.rating || "N/A"}</span>
               </div>
-              {item.genre && (
+              {((item.genres && item.genres.length > 0) || item.genre) && (
                 <span>
-                  <span className="text-gray-500">Genre:</span> {item.genre}
+                  <span className="text-gray-500">Genre:</span>{" "}
+                  {item.genres && item.genres.length > 0 
+                    ? item.genres.join(", ") 
+                    : item.genre}
                 </span>
               )}
               {item.duration && (

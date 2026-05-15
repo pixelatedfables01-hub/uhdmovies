@@ -27,7 +27,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
 
   const defaultKeywords = ["watch movies online", "free movies", "HD movies", "stream tv shows", "watch online free"];
   const formattedKeywords = item 
-    ? (item.keywords && item.keywords.length > 0 ? item.keywords : ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", item.genre || ""].filter(Boolean))
+    ? (item.keywords && item.keywords.length > 0 ? item.keywords : ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", (item.genres && item.genres.length > 0 ? item.genres[0] : item.genre) || ""].filter(Boolean))
     : (keywords || defaultKeywords);
 
   // Helper to convert duration string (e.g. "2h 30m" or "120m") to ISO 8601 duration
@@ -67,6 +67,8 @@ export default function SEO({ title, description, type = 'website', item, url, k
       const isMovie = item.type === 'MOVIE';
       const schemaType = isMovie ? 'Movie' : 'TVSeries';
       const parsedDuration = formatDuration(item.duration) || (isMovie ? "PT1H30M" : undefined);
+      const primaryGenre = item.genres && item.genres.length > 0 ? item.genres[0] : item.genre;
+      const allGenres = item.genres && item.genres.length > 0 ? item.genres : (item.genre ? [item.genre] : undefined);
       
       schemaData = {
         "@context": "https://schema.org",
@@ -75,6 +77,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
         "image": item.imageUrl || item.bannerUrl,
         "description": formattedDescription,
         ...(item.year && { "datePublished": `${item.year}-01-01` }),
+        ...(allGenres && { "genre": allGenres }),
         "aggregateRating": item.rating ? {
           "@type": "AggregateRating",
           "ratingValue": item.rating,
@@ -102,24 +105,26 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta name="title" content={formattedTitle} />
       <meta name="description" content={formattedDescription} />
       <meta name="keywords" content={formattedKeywords.join(', ')} />
+      <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
       {currentUrl && <link rel="canonical" href={currentUrl} />}
 
       {/* Open Graph / Facebook */}
       <meta property="og:type" content={type} />
       <meta property="og:title" content={formattedTitle} />
       <meta property="og:description" content={formattedDescription} />
+      <meta property="og:site_name" content={siteName} />
       {currentUrl && <meta property="og:url" content={currentUrl} />}
       {item && (item.imageUrl || item.bannerUrl) && (
-        <meta property="og:image" content={item.imageUrl || item.bannerUrl} />
+        <meta property="og:image" content={item.bannerUrl || item.imageUrl} />
       )}
 
       {/* Twitter */}
-      <meta property="twitter:card" content="summary_large_image" />
-      <meta property="twitter:title" content={formattedTitle} />
-      <meta property="twitter:description" content={formattedDescription} />
-      {currentUrl && <meta property="twitter:url" content={currentUrl} />}
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={formattedTitle} />
+      <meta name="twitter:description" content={formattedDescription} />
+      {currentUrl && <meta name="twitter:url" content={currentUrl} />}
       {item && (item.bannerUrl || item.imageUrl) && (
-        <meta property="twitter:image" content={item.bannerUrl || item.imageUrl} />
+        <meta name="twitter:image" content={item.bannerUrl || item.imageUrl} />
       )}
 
       {/* JSON-LD Schema */}

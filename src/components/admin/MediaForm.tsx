@@ -5,7 +5,9 @@ import {
   updateMediaItem,
   uploadSubtitleFile,
   uploadImageFile,
+  db,
 } from "../../firebase";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import {
   ArrowLeft,
   Save,
@@ -60,7 +62,7 @@ export default function MediaForm({
     rating: "",
     year: new Date().getFullYear().toString(),
     quality: "HD",
-    genre: "",
+    genres: ["", "", ""],
     country: "",
     network: "",
     description: "",
@@ -104,7 +106,9 @@ export default function MediaForm({
         rating: initialData.rating || "",
         year: initialData.year || new Date().getFullYear().toString(),
         quality: initialData.quality || "HD",
-        genre: initialData.genre || "",
+        genres: initialData.genres && initialData.genres.length > 0 
+          ? [initialData.genres[0] || "", initialData.genres[1] || "", initialData.genres[2] || ""] 
+          : [initialData.genre || "", "", ""],
         country: initialData.country || "",
         network: initialData.network || "",
         description: initialData.description || "",
@@ -149,6 +153,14 @@ export default function MediaForm({
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
+  };
+
+  const handleGenreChange = (index: number, value: string) => {
+    setFormData((prev) => {
+      const newGenres = [...prev.genres];
+      newGenres[index] = value;
+      return { ...prev, genres: newGenres };
+    });
   };
 
   const handleAddSeason = () => {
@@ -239,7 +251,12 @@ export default function MediaForm({
         }
         if (detailsData.vote_average) newData.rating = detailsData.vote_average.toFixed(1);
         if (detailsData.genres && detailsData.genres.length > 0) {
-          newData.genre = detailsData.genres.map((g: any) => g.name).join(", ");
+          const fetchedGenres = detailsData.genres.map((g: any) => g.name);
+          newData.genres = [
+            fetchedGenres[0] || "",
+            fetchedGenres[1] || "",
+            fetchedGenres[2] || ""
+          ];
         }
         if (detailsData.production_countries && detailsData.production_countries.length > 0) {
           newData.country = detailsData.production_countries.map((c: any) => c.iso_3166_1).join(", ");
@@ -285,7 +302,7 @@ export default function MediaForm({
         properties: {
           year: { type: Type.STRING, description: "Release year as a string" },
           rating: { type: Type.STRING, description: "IMDb rating as a string. (e.g. '8.5')" },
-          genre: { type: Type.STRING, description: "Primary genre. (e.g. 'Action', 'Sci-Fi')" },
+          genres: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Up to 3 genres as array of strings." },
           country: { type: Type.STRING, description: "Country of origin. (e.g. 'USA', 'UK')" },
           network: { type: Type.STRING, description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
           duration: { type: Type.STRING, description: "Duration (e.g. '2h 15m' or '45m/ep')" },
@@ -301,7 +318,13 @@ export default function MediaForm({
         const newData = { ...prev };
         if (aiData.year && aiData.year !== "") newData.year = aiData.year;
         if (aiData.rating && aiData.rating !== "") newData.rating = aiData.rating;
-        if (aiData.genre && aiData.genre !== "") newData.genre = aiData.genre;
+        if (aiData.genres && Array.isArray(aiData.genres)) {
+          newData.genres = [
+            aiData.genres[0] || "",
+            aiData.genres[1] || "",
+            aiData.genres[2] || ""
+          ];
+        }
         if (aiData.country && aiData.country !== "") newData.country = aiData.country;
         if (aiData.network && aiData.network !== "") newData.network = aiData.network;
         if (aiData.duration && aiData.duration !== "") newData.duration = aiData.duration;
@@ -332,7 +355,8 @@ export default function MediaForm({
     const toastId = toast.loading('Generating Schema Markup with Gemini...');
     
     try {
-      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${formData.genre ? ` with genre "${formData.genre}"` : ''}. Return a JSON object with a single property 'schemaString' containing the JSON-LD string.`;
+      const primaryGenre = formData.genres[0] || "";
+      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${primaryGenre ? ` with genre "${primaryGenre}"` : ''}. Return a JSON object with a single property 'schemaString' containing the JSON-LD string.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,
@@ -384,33 +408,33 @@ I need an engaging, highly SEO-optimized article and metadata for my movie strea
 Topic Details:
 - Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
 - Primary Keyword: where to watch ${formData.title} free
-- Secondary Keywords: release date, cast, ending explained, ${formData.genre ? formData.genre : 'streaming'}, 1080p, online
+- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online
 
-Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody:
+Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody to ensure a beautiful and structured Markdown output:
 
-1. H1 Title: A click-worthy main title incorporating the Primary Keyword.
-2. Engaging Introduction: Hook the reader immediately. Build hype around the movie/show and naturally include the Primary Keyword in the first 100 words.
-3. H2: Plot Summary (No Spoilers): A brief, exciting overview of the storyline.
-4. H2: Cast & Crew: Highlight the main actors and the director, as US audiences frequently search for cast details.
-5. H2: Trailer & Streaming Info: Provide a section where I will embed the trailer. Include a clear, persuasive Call to Action (CTA) encouraging the reader to click the "Watch Now" or "Stream Here" link. 
-6. Formatting: Use bullet points for readability, keep paragraphs short (2-3 sentences), and format key phrases in bold.
+1. **# Main Title**: An H1 click-worthy title incorporating the Primary Keyword (e.g., "# Where to Watch...").
+2. **Engaging Introduction**: Hook the reader immediately. Build hype around the movie/show and naturally include the Primary Keyword in the first 100 words. Use a blockquote (\`> \`) to highlight a captivating tagline or synopsis excerpt.
+3. **## Plot Summary**: A brief, exciting overview of the storyline. Keep paragraphs short and impactful.
+4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`).
+5. **## Why You Should Watch It**: Add an engaging section describing why this title is a must-watch. Use bold text for emphasis on key elements (e.g., **breathtaking visuals**, **stellar performances**).
+6. **## Trailer & Streaming Info**: Provide a final section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**").
+7. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles, bullet points for readability, and short paragraphs (2-3 sentences).
 
-The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 400-500 words.
+The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 400-600 words.
 
-For the SEO Meta Information fields:
-- seoTitle: Provide 1 catchy, high-CTR SEO Meta Title (max 60 characters) designed to attract US clicks.
-- metaDescription: Provide 1 Meta Description (max 150 characters) designed to attract US clicks.
-
-For keywords: Provide exactly 15 highly searched, long-tail keywords related to streaming this specific title.
+For the SEO Meta Information fields to rank highly on Google:
+- seoTitle: Provide 1 irresistible, click-magnet SEO Title (max 60 chars). Include power words like "Watch", "Free", "1080p", or "Full Movie/Episode". Put the primary keyword closer to the beginning.
+- metaDescription: Provide 1 highly persuasive Meta Description (max 150 chars). Include secondary keywords, emotional triggers, and a strong CTA like "Watch now in HD" or "Stream for free".
+- keywords: Provide exactly 15 high-volume, low-competition, long-tail LSI keywords (e.g., "watch ${formData.title} online free", "${formData.title} full movie 1080p hd", "where to stream ${formData.title}").
 
 For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, etc. Return as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,
         properties: {
-          seoTitle: { type: Type.STRING, description: "Highly optimized SEO title tag (under 65 characters) with streaming keywords." },
-          metaDescription: { type: Type.STRING, description: "Highly engaging meta description for CTR (under 160 characters)." },
-          keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 highly searched long-tail streaming keywords." },
+          seoTitle: { type: Type.STRING, description: "Highly optimized, click-bait style SEO title tag (under 60 characters) starting with the primary keyword." },
+          metaDescription: { type: Type.STRING, description: "Highly persuasive meta description for high CTR (under 150 chars), including 'Watch Free/1080p'." },
+          keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 high-volume, low-competition long-tail streaming search queries." },
           articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 400-500 word article body in Markdown format." },
           schemaMarkup: { 
             type: Type.STRING, 
@@ -556,6 +580,22 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     setIsSubmitting(true);
 
     try {
+      if (!initialData?.id) {
+        // Check for duplicate before adding
+        const duplicateQuery = query(
+          collection(db, "media"),
+          where("type", "==", formData.type),
+          where("title", "==", formData.title),
+          where("year", "==", formData.year)
+        );
+        const duplicateSnap = await getDocs(duplicateQuery);
+        if (!duplicateSnap.empty) {
+          toast.error(`A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title and year already exists.`);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       const slug = `${formData.title} ${formData.year || ''} ${formData.quality || ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
@@ -563,11 +603,15 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
       const itemToSave = Object.fromEntries(
         Object.entries(formData).filter(
-          ([key, value]) => key !== "castString" && key !== "keywordsString",
+          ([key, value]) => key !== "castString" && key !== "keywordsString" && key !== "genres",
         ),
       ) as any;
       
       itemToSave.slug = slug;
+      
+      const filteredGenres = formData.genres.map(g => g.trim()).filter(Boolean);
+      itemToSave.genre = filteredGenres[0] || ""; // For backward combatibility queries
+      itemToSave.genres = filteredGenres;
 
       if (formData.castString.trim()) {
         itemToSave.cast = formData.castString
@@ -865,42 +909,45 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
               </div>
             </div>
 
-            <div className="flex flex-col">
-              <label className={labelClass}>Genre</label>
-              <div className="relative">
-                <select
-                  name="genre"
-                  value={formData.genre}
-                  onChange={handleChange}
-                  className={`${inputClass} appearance-none pr-10`}
-                >
-                  <option value="">Select Genre...</option>
-                  {[
-                    "Action",
-                    "Adventure",
-                    "Animation",
-                    "Comedy",
-                    "Crime",
-                    "Documentary",
-                    "Drama",
-                    "Family",
-                    "Fantasy",
-                    "History",
-                    "Horror",
-                    "Music",
-                    "Mystery",
-                    "Romance",
-                    "Sci-Fi",
-                    "Thriller",
-                    "War",
-                    "Western",
-                  ].map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="flex flex-col md:col-span-2">
+              <label className={labelClass}>Genres (Up to 3)</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className="relative">
+                    <select
+                      value={formData.genres[idx] || ""}
+                      onChange={(e) => handleGenreChange(idx, e.target.value)}
+                      className={`${inputClass} appearance-none pr-10`}
+                    >
+                      <option value="">{idx === 0 ? "Select Primary Genre..." : "Select Genre..."}</option>
+                      {[
+                        "Action",
+                        "Adventure",
+                        "Animation",
+                        "Comedy",
+                        "Crime",
+                        "Documentary",
+                        "Drama",
+                        "Family",
+                        "Fantasy",
+                        "History",
+                        "Horror",
+                        "Music",
+                        "Mystery",
+                        "Romance",
+                        "Sci-Fi",
+                        "Thriller",
+                        "War",
+                        "Western",
+                      ].map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                ))}
               </div>
             </div>
 

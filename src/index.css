@@ -60,18 +60,37 @@ img {
   animation-play-state: paused;
 }
 
-.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
-  font-weight: bold;
-  margin-top: 1em;
-  margin-bottom: 0.5em;
-  color: #fff;
+.markdown-body {
+  color: #d1d5db;
+  font-size: 0.95rem;
+  line-height: 1.7;
 }
-.markdown-body h1 { font-size: 1.5em; }
-.markdown-body h2 { font-size: 1.25em; }
-.markdown-body h3 { font-size: 1.1em; }
-.markdown-body p { margin-bottom: 1em; }
-.markdown-body ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 1em; }
-.markdown-body ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 1em; }
-.markdown-body a { color: #3b82f6; text-decoration: underline; }
-.markdown-body strong { font-weight: bold; color: #fff; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+  font-weight: 700;
+  margin-top: 1.5em;
+  margin-bottom: 0.75em;
+  color: #fff;
+  letter-spacing: -0.025em;
+}
+.markdown-body h1 { font-size: 1.875rem; border-bottom: 1px solid #333; padding-bottom: 0.25em; }
+.markdown-body h2 { font-size: 1.5rem; }
+.markdown-body h3 { font-size: 1.25rem; }
+.markdown-body p { margin-bottom: 1.25em; }
+.markdown-body ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 1.25em; color: #d1d5db; }
+.markdown-body ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 1.25em; color: #d1d5db; }
+.markdown-body li { margin-bottom: 0.5em; }
+.markdown-body a { color: #ef4444; text-decoration: none; font-weight: 500; transition: color 0.2s; }
+.markdown-body a:hover { color: #f87171; text-decoration: underline; }
+.markdown-body strong { font-weight: 600; color: #fff; }
+.markdown-body blockquote {
+  border-left: 4px solid #ef4444;
+  padding-left: 1rem;
+  margin-left: 0;
+  margin-right: 0;
+  font-style: italic;
+  color: #9ca3af;
+  background: rgba(239, 68, 68, 0.05);
+  padding: 1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
 

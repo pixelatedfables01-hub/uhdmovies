@@ -63,7 +63,12 @@ export default function TvSeriesView({
     return combined.filter((tv) => {
       if (searchTerm && !tv.title.toLowerCase().includes(searchTerm.toLowerCase())) return false;
       if (quality !== "All" && tv.quality !== quality) return false;
-      if (genre !== "All" && tv.genre !== genre) return false;
+      if (genre !== "All") {
+        const itemGenres = tv.genres && tv.genres.length > 0 
+          ? tv.genres 
+          : (tv.genre ? tv.genre.split(',').map(g => g.trim()) : []);
+        if (!itemGenres.includes(genre)) return false;
+      }
       if (year !== "All" && tv.year !== year) return false;
       if (country !== "All" && tv.country !== country) return false;
       if (parseFloat(tv.rating as string) < rating) return false;

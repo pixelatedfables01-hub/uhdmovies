@@ -60,7 +60,12 @@ export default function DiscoverView({
     const combined = [...customMedia.filter((m) => m.type === "MOVIE")];
     return combined.filter((movie) => {
       if (quality !== "All" && movie.quality !== quality) return false;
-      if (genre !== "All" && movie.genre !== genre) return false;
+      if (genre !== "All") {
+        const itemGenres = movie.genres && movie.genres.length > 0 
+          ? movie.genres 
+          : (movie.genre ? movie.genre.split(',').map(g => g.trim()) : []);
+        if (!itemGenres.includes(genre)) return false;
+      }
       if (year !== "All" && movie.year !== year) return false;
       if (country !== "All" && movie.country !== country) return false;
       if (network !== "All" && movie.network !== network) return false;

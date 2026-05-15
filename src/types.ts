@@ -22,6 +22,7 @@ export interface MediaItem {
   imageUrl: string;
   bannerUrl?: string;
   genre?: string;
+  genres?: string[];
   country?: string;
   network?: string;
   description?: string;

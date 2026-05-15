@@ -37,7 +37,12 @@ export default function MoviesView({
     );
 
     if (genre !== "All") {
-      result = result.filter(m => m.genre === genre);
+      result = result.filter(m => {
+        const itemGenres = m.genres && m.genres.length > 0 
+          ? m.genres 
+          : (m.genre ? m.genre.split(',').map(g => g.trim()) : []);
+        return itemGenres.includes(genre);
+      });
     }
     if (quality !== "All") {
       result = result.filter(m => m.quality === quality);
