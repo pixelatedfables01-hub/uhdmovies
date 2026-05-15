@@ -18,12 +18,19 @@ export default function AdminSettings() {
   }, []);
 
   const handleSaveToken = () => {
-    if (!openRouterApiKey.trim()) {
+    const keyToSave = openRouterApiKey.trim();
+    if (!keyToSave) {
       localStorage.removeItem('OPENROUTER_API_KEY');
       toast.success('OpenRouter API Key removed.');
       return;
     }
-    localStorage.setItem('OPENROUTER_API_KEY', openRouterApiKey.trim());
+    
+    if (!keyToSave.startsWith('sk-or-')) {
+      toast.error('Invalid OpenRouter API Key. It should start with "sk-or-".');
+      return;
+    }
+    
+    localStorage.setItem('OPENROUTER_API_KEY', keyToSave);
     toast.success('OpenRouter API Key saved successfully!');
   };
 

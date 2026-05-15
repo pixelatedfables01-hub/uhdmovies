@@ -47,6 +47,10 @@ async function callGeminiApi(prompt: string, schema: any) {
   if (!apiKey) {
     throw new Error("OpenRouter API Key is missing. Please add it in the Settings panel.");
   }
+  
+  if (!apiKey.startsWith("sk-or-")) {
+    throw new Error("Invalid OpenRouter API Key. Make sure it starts with 'sk-or-'.");
+  }
 
   const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
 
@@ -59,14 +63,21 @@ async function callGeminiApi(prompt: string, schema: any) {
       "X-Title": "MovieApp"
     },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
+      model: "google/gemini-2.0-flash-001",
       messages: [{ role: "user", content: fullPrompt }]
     })
   });
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`OpenRouter API Error: ${response.status} ${text}`);
+    let errorMessage = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed.error && parsed.error.message) {
+        errorMessage = parsed.error.message;
+      }
+    } catch(e) {}
+    throw new Error(`OpenRouter API Error: ${errorMessage}`);
   }
 
   const data = await response.json();
