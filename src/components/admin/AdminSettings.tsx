@@ -3,13 +3,13 @@ import toast from 'react-hot-toast';
 import { Key, Save, Sparkles, AlertCircle, Film } from 'lucide-react';
 
 export default function AdminSettings() {
-  const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [openRouterApiKey, setOpenRouterApiKey] = useState('');
   const [tmdbApiKey, setTmdbApiKey] = useState('');
 
   useEffect(() => {
-    const key = localStorage.getItem('GEMINI_API_KEY');
+    const key = localStorage.getItem('OPENROUTER_API_KEY');
     if (key) {
-      setGeminiApiKey(key);
+      setOpenRouterApiKey(key);
     }
     const tmdbKey = localStorage.getItem('tmdbApiKey');
     if (tmdbKey) {
@@ -18,13 +18,13 @@ export default function AdminSettings() {
   }, []);
 
   const handleSaveToken = () => {
-    if (!geminiApiKey.trim()) {
-      localStorage.removeItem('GEMINI_API_KEY');
-      toast.success('Gemini API Key removed.');
+    if (!openRouterApiKey.trim()) {
+      localStorage.removeItem('OPENROUTER_API_KEY');
+      toast.success('OpenRouter API Key removed.');
       return;
     }
-    localStorage.setItem('GEMINI_API_KEY', geminiApiKey.trim());
-    toast.success('Gemini API Key saved successfully!');
+    localStorage.setItem('OPENROUTER_API_KEY', openRouterApiKey.trim());
+    toast.success('OpenRouter API Key saved successfully!');
   };
 
   const handleSaveTmdbToken = () => {
@@ -48,10 +48,10 @@ export default function AdminSettings() {
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-purple-500" />
-              Gemini AI Integration
+              OpenRouter AI Integration
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Set your Gemini API Key to enable AI-powered data generation. This allows the system to automatically generate highly optimized SEO titles, descriptions, accurate JSON-LD Schema markup, and high-quality article bodies to help your site rank #1 on Google.
+              Set your OpenRouter API Key to enable AI-powered data generation. This allows the system to automatically generate highly optimized SEO titles, descriptions, accurate JSON-LD Schema markup, and high-quality article bodies to help your site rank #1 on Google.
             </p>
           </div>
 
@@ -59,13 +59,13 @@ export default function AdminSettings() {
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="text-sm">
               <strong className="font-bold block mb-1">Important Note:</strong>
-              Your API key is stored securely in your browser's local storage. It is never sent to our servers except directly to the Google Gemini API endpoint.
+              Your API key is stored securely in your browser's local storage. It is directly sent to the OpenRouter API endpoint.
             </div>
           </div>
 
           <div className="space-y-4">
             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">
-              Gemini API Key
+              OpenRouter API Key
             </label>
             <div className="flex gap-4">
               <div className="relative flex-grow">
@@ -74,10 +74,10 @@ export default function AdminSettings() {
                 </div>
                 <input
                   type="password"
-                  value={geminiApiKey}
-                  onChange={(e) => setGeminiApiKey(e.target.value)}
+                  value={openRouterApiKey}
+                  onChange={(e) => setOpenRouterApiKey(e.target.value)}
                   className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
-                  placeholder="AIzaSy..."
+                  placeholder="sk-or-v1-..."
                 />
               </div>
               <button
@@ -89,7 +89,7 @@ export default function AdminSettings() {
               </button>
             </div>
             <p className="text-xs text-gray-500">
-              Get an API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Google AI Studio</a>.
+              Get an API key from <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter Settings</a>.
             </p>
           </div>
         </div>

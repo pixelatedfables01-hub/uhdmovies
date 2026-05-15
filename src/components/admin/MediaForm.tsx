@@ -21,23 +21,61 @@ import {
 import toast from "react-hot-toast";
 import { GoogleGenAI, Type } from "@google/genai";
 
+function translateSchemaForOpenRouter(schema: any): any {
+  if (!schema) return schema;
+  const newSchema = { ...schema };
+  
+  if (typeof newSchema.type === "string") {
+    newSchema.type = newSchema.type.toLowerCase();
+  }
+  
+  if (newSchema.properties) {
+    for (const key in newSchema.properties) {
+      newSchema.properties[key] = translateSchemaForOpenRouter(newSchema.properties[key]);
+    }
+  }
+  
+  if (newSchema.items) {
+    newSchema.items = translateSchemaForOpenRouter(newSchema.items);
+  }
+  
+  return newSchema;
+}
+
 async function callGeminiApi(prompt: string, schema: any) {
-  let apiKey = localStorage.getItem("GEMINI_API_KEY");
+  let apiKey = localStorage.getItem("OPENROUTER_API_KEY");
   if (!apiKey) {
-    throw new Error("Gemini API Key is missing. Please add it in the Settings panel.");
+    throw new Error("OpenRouter API Key is missing. Please add it in the Settings panel.");
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: schema
-    }
+  const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
+
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`,
+      "HTTP-Referer": window.location.origin,
+      "X-Title": "MovieApp"
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash",
+      messages: [{ role: "user", content: fullPrompt }]
+    })
   });
 
-  return response.text;
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`OpenRouter API Error: ${response.status} ${text}`);
+  }
+
+  const data = await response.json();
+  if (data.choices && data.choices.length > 0) {
+    let content = data.choices[0].message.content;
+    content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
+    return content;
+  }
+  throw new Error("No response returned from OpenRouter");
 }
 
 interface MediaFormProps {
