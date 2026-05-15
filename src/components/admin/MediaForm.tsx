@@ -207,12 +207,8 @@ export default function MediaForm({
 
     let tmdbApiKey = localStorage.getItem("tmdbApiKey");
     if (!tmdbApiKey) {
-      tmdbApiKey = prompt("Please enter a free TMDB API Key to fetch high-quality images and metadata:");
-      if (tmdbApiKey) {
-        localStorage.setItem("tmdbApiKey", tmdbApiKey);
-      } else {
-        return;
-      }
+      toast.error("TMDB API Key is missing. Please add it in the Settings panel.");
+      return;
     }
 
     setIsTMDBFetching(true);

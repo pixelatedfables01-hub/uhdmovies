@@ -7,6 +7,28 @@
   }
 }
 
+body::-webkit-scrollbar {
+  width: 10px;
+}
+body::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+body::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 5px;
+}
+body::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+
+img {
+  -webkit-user-drag: none;
+  -khtml-user-drag: none;
+  -moz-user-drag: none;
+  -o-user-drag: none;
+  user-select: none;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 8px;
 }
