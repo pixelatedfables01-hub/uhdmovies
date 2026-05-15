@@ -11,14 +11,14 @@ interface SEOProps {
 }
 
 export default function SEO({ title, description, type = 'website', item, url, keywords }: SEOProps) {
-  const siteName = "CineStreamHD";
+  const siteName = "MovieZen";
   const defaultDescription = "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
   
   const currentUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
 
   // Base details based on item
   const formattedTitle = item 
-    ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} Online Free HD`) 
+    ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - ${siteName}`) 
     : (title ? `${title} | ${siteName}` : `${siteName} - Watch Free Movies & TV Shows Online`);
 
   const formattedDescription = item
@@ -29,6 +29,27 @@ export default function SEO({ title, description, type = 'website', item, url, k
   const formattedKeywords = item 
     ? (item.keywords && item.keywords.length > 0 ? item.keywords : ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", item.genre || ""].filter(Boolean))
     : (keywords || defaultKeywords);
+
+  // Helper to convert duration string (e.g. "2h 30m" or "120m") to ISO 8601 duration
+  const formatDuration = (durationStr?: string) => {
+    if (!durationStr) return undefined;
+    let hours = 0;
+    let minutes = 0;
+    
+    const hMatch = durationStr.match(/(\d+)\s*h/i);
+    const mMatch = durationStr.match(/(\d+)\s*m/i);
+    
+    if (hMatch) hours = parseInt(hMatch[1], 10);
+    if (mMatch) minutes = parseInt(mMatch[1], 10);
+    
+    if (!hMatch && !mMatch) {
+        const justNumbers = durationStr.replace(/\D/g, '');
+        if (justNumbers.length > 0) {
+            minutes = parseInt(justNumbers, 10);
+        }
+    }
+    return `PT${hours}H${minutes}M`;
+  };
 
   // Generate JSON-LD schema
   let schemaData = null;
@@ -45,6 +66,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
     if (!schemaData) {
       const isMovie = item.type === 'MOVIE';
       const schemaType = isMovie ? 'Movie' : 'TVSeries';
+      const parsedDuration = formatDuration(item.duration) || (isMovie ? "PT1H30M" : undefined);
       
       schemaData = {
         "@context": "https://schema.org",
@@ -52,7 +74,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
         "name": item.title,
         "image": item.imageUrl || item.bannerUrl,
         "description": formattedDescription,
-        ...(item.year && { "datePublished": `${item.year}` }),
+        ...(item.year && { "datePublished": `${item.year}-01-01` }),
         "aggregateRating": item.rating ? {
           "@type": "AggregateRating",
           "ratingValue": item.rating,
@@ -60,14 +82,14 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "ratingCount": "100" 
         } : undefined,
         "contentRating": isMovie ? "PG-13" : "TV-14", // Fallback ratings
-        // Mock some standard video objects structure for rich snippets
+        // Video objects structure for rich snippets
         "video": {
           "@type": "VideoObject",
           "name": item.title,
           "description": formattedDescription,
           "thumbnailUrl": item.imageUrl || item.bannerUrl,
           "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
-          "duration": isMovie ? "PT1H52M" : undefined, // Sample fallback duration for movies
+          "duration": parsedDuration
         }
       };
     }

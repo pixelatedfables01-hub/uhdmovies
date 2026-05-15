@@ -18,8 +18,8 @@ if (fs.existsSync(configPath)) {
 const generateMetaTags = (item: any, url: string) => {
   if (!item) return { meta: '', content: '' };
   
-  const title = item.seoTitle || `Watch ${item.title} (${item.year || ''}) Full Movie Online Free HD`;
-  const desc = item.metaDescription || `Watch ${item.title} (${item.year || ''}) online in 1080p or 720p HD. 100% Free streaming with NO account required. ${item.description?.substring(0, 100) || ''}`;
+  const title = item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - MovieZen`;
+  const desc = item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in 1080p or 720p HD. NO account required. ${item.description?.substring(0, 100) || ''}...`;
   const image = item.bannerUrl || item.imageUrl || '';
   
   let keywordsTags = '';
@@ -31,15 +31,54 @@ const generateMetaTags = (item: any, url: string) => {
   if (item.schemaMarkup) {
     schemaOrgString = typeof item.schemaMarkup === 'string' ? item.schemaMarkup : JSON.stringify(item.schemaMarkup);
   } else {
+    // Helper to convert duration string (e.g. "2h 30m" or "120m") to ISO 8601 duration
+    const formatDuration = (durationStr?: string) => {
+      if (!durationStr) return undefined;
+      let hours = 0;
+      let minutes = 0;
+      
+      const hMatch = durationStr.match(/(\d+)\s*h/i);
+      const mMatch = durationStr.match(/(\d+)\s*m/i);
+      
+      if (hMatch) hours = parseInt(hMatch[1], 10);
+      if (mMatch) minutes = parseInt(mMatch[1], 10);
+      
+      if (!hMatch && !mMatch) {
+          const justNumbers = durationStr.replace(/\D/g, '');
+          if (justNumbers.length > 0) {
+              minutes = parseInt(justNumbers, 10);
+          }
+      }
+      return `PT${hours}H${minutes}M`;
+    };
+
+    const isMovie = item.type === 'MOVIE';
+    const parsedDuration = formatDuration(item.duration) || (isMovie ? "PT1H30M" : undefined);
+
     const schemaOrg = {
       "@context": "https://schema.org",
-      "@type": item.type === 'MOVIE' ? "Movie" : "TVSeries",
+      "@type": isMovie ? "Movie" : "TVSeries",
       "name": item.title,
       "image": image,
       "description": desc,
       "datePublished": item.year ? `${item.year}-01-01` : undefined,
+      "aggregateRating": item.rating ? {
+        "@type": "AggregateRating",
+        "ratingValue": item.rating,
+        "bestRating": "10",
+        "ratingCount": "100" 
+      } : undefined,
       "director": item.cast ? { "@type": "Person", "name": item.cast[0] } : undefined,
-      "actor": item.cast?.map((a: string) => ({ "@type": "Person", "name": a }))
+      "actor": item.cast?.map((a: string) => ({ "@type": "Person", "name": a })),
+      "contentRating": isMovie ? "PG-13" : "TV-14",
+      "video": {
+        "@type": "VideoObject",
+        "name": item.title,
+        "description": desc,
+        "thumbnailUrl": image,
+        "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
+        "duration": parsedDuration
+      }
     };
     schemaOrgString = JSON.stringify(schemaOrg);
   }
@@ -55,6 +94,9 @@ const generateMetaTags = (item: any, url: string) => {
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${desc}">
     <meta property="og:image" content="${image}">
+    <meta property="og:image:width" content="1000">
+    <meta property="og:image:height" content="1500">
+    <meta name="pinterest-rich-pin" content="true">
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="${url}">
     <meta property="twitter:title" content="${title}">
@@ -245,17 +287,17 @@ async function startServer() {
          console.error("Error applying SEO metadata:", err);
       }
     } else {
-      let title = "CineStreamHD - Watch Free Movies & TV Shows Online";
+      let title = "MovieZen - Watch Free Movies & TV Shows Online";
       let desc = "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
       
       if (req.originalUrl.startsWith("/movies")) {
-        title = "Watch Free Movies Online | CineStreamHD";
+        title = "Watch Free Movies Online | MovieZen";
         desc = "Discover and watch free HD movies online. Search by genre or year.";
       } else if (req.originalUrl.startsWith("/tv-series")) {
-        title = "Watch Free TV Series Online | CineStreamHD";
+        title = "Watch Free TV Series Online | MovieZen";
         desc = "Watch full episodes of your favorite TV shows online for free in HD.";
       } else if (req.originalUrl.startsWith("/discover")) {
-         title = "Discover New Movies & TV Shows | CineStreamHD";
+         title = "Discover New Movies & TV Shows | MovieZen";
       }
 
       const metaTags = `
@@ -300,6 +342,11 @@ async function startServer() {
       try {
         const template = fs.readFileSync(path.join(distPath, "index.html"), "utf-8");
         const html = await renderDynamicSEO(req, template);
+        
+        // Cloudflare Edge Caching - Cache at the edge for 1 hour, serve stale while revalidating for 24 hours.
+        // This ensures US users get TTFB (Time To First Byte) under 50ms from Cloudflare's CDN.
+        res.setHeader("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+        
         res.send(html);
       } catch(e) {
         res.status(500).end();

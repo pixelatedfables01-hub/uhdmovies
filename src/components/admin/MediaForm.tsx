@@ -14,6 +14,7 @@ import {
   ChevronDown,
   Loader2,
   Sparkles,
+  Database,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -196,6 +197,80 @@ export default function MediaForm({
   };
 
   const [isEnhancing, setIsEnhancing] = useState(false);
+  const [isTMDBFetching, setIsTMDBFetching] = useState(false);
+
+  const handleTMDBFetch = async () => {
+    if (!formData.title) {
+      toast.error('Please enter a title first to fetch from TMDB');
+      return;
+    }
+
+    let tmdbApiKey = localStorage.getItem("tmdbApiKey");
+    if (!tmdbApiKey) {
+      tmdbApiKey = prompt("Please enter a free TMDB API Key to fetch high-quality images and metadata:");
+      if (tmdbApiKey) {
+        localStorage.setItem("tmdbApiKey", tmdbApiKey);
+      } else {
+        return;
+      }
+    }
+
+    setIsTMDBFetching(true);
+    const toastId = toast.loading('Fetching details from TMDB...');
+
+    try {
+      const type = formData.type === "MOVIE" ? "movie" : "tv";
+      const searchRes = await fetch(`https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(formData.title)}&api_key=${tmdbApiKey}`);
+      const searchData = await searchRes.json();
+
+      if (searchData.status_message) {
+        throw new Error(searchData.status_message);
+      }
+
+      if (!searchData.results || searchData.results.length === 0) {
+        throw new Error("No results found for this title");
+      }
+
+      const itemInfo = searchData.results[0];
+      const detailsRes = await fetch(`https://api.themoviedb.org/3/${type}/${itemInfo.id}?append_to_response=credits&api_key=${tmdbApiKey}`);
+      const detailsData = await detailsRes.json();
+
+      setFormData(prev => {
+        const newData = { ...prev };
+        if (detailsData.title || detailsData.name) newData.title = detailsData.title || detailsData.name;
+        if (detailsData.release_date || detailsData.first_air_date) {
+          newData.year = (detailsData.release_date || detailsData.first_air_date).substring(0,4);
+        }
+        if (detailsData.vote_average) newData.rating = detailsData.vote_average.toFixed(1);
+        if (detailsData.genres && detailsData.genres.length > 0) {
+          newData.genre = detailsData.genres.map((g: any) => g.name).join(", ");
+        }
+        if (detailsData.production_countries && detailsData.production_countries.length > 0) {
+          newData.country = detailsData.production_countries.map((c: any) => c.iso_3166_1).join(", ");
+        }
+        if (detailsData.runtime || (detailsData.episode_run_time && detailsData.episode_run_time.length > 0)) {
+          const runTimeMins = detailsData.runtime || detailsData.episode_run_time[0];
+          const hours = Math.floor(runTimeMins / 60);
+          const mins = runTimeMins % 60;
+          newData.duration = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+        }
+        if (detailsData.overview) newData.description = detailsData.overview;
+        if (detailsData.poster_path) newData.imageUrl = `https://image.tmdb.org/t/p/w500${detailsData.poster_path}`;
+        if (detailsData.backdrop_path) newData.bannerUrl = `https://image.tmdb.org/t/p/w1280${detailsData.backdrop_path}`;
+        if (detailsData.credits && detailsData.credits.cast && detailsData.credits.cast.length > 0) {
+          newData.castString = detailsData.credits.cast.slice(0, 7).map((c: any) => c.name).join(", ");
+        }
+        return newData;
+      });
+
+      toast.success('TMDB details and images fetched successfully!', { id: toastId });
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to fetch from TMDB: ' + err.message, { id: toastId });
+    } finally {
+      setIsTMDBFetching(false);
+    }
+  };
 
   const handleAIEnhance = async () => {
     if (!formData.title) {
@@ -514,6 +589,13 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
       if (formData.type === "TV") {
         itemToSave.seasons = seasons;
+        if (seasons.some(s => s.episodes.some(e => e.videoUrl?.trim()))) {
+          itemToSave.isUpcoming = false;
+        }
+      } else {
+        if (formData.videoUrl?.trim()) {
+          itemToSave.isUpcoming = false;
+        }
       }
 
       if (initialData?.id) {
@@ -639,6 +721,20 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     <Sparkles className="w-5 h-5" />
                   )}
                   {isEnhancing ? "Loading..." : "AI Auto-fill"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTMDBFetch}
+                  disabled={isTMDBFetching || !formData.title}
+                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 rounded-lg font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 border border-blue-500/50"
+                  title="Fetch details and high-quality images from TMDB"
+                >
+                  {isTMDBFetching ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Database className="w-5 h-5" />
+                  )}
+                  {isTMDBFetching ? "Loading..." : "TMDB Auto-fetch"}
                 </button>
               </div>
             </div>

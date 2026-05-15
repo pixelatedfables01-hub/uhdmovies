@@ -302,6 +302,34 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
   const [playingMode, setPlayingMode] = useState<"video" | "trailer">("video");
 
+  // Anti-Download & Security Protection
+  useEffect(() => {
+    // Disable right click inside the app
+    const handleContextMenu = (e: MouseEvent) => {
+        e.preventDefault();
+    };
+
+    // Disable common DevTools shortcuts (F12, Ctrl+Shift+I, Ctrl+U)
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (
+          e.key === 'F12' || 
+          (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) || 
+          (e.ctrlKey && e.key === 'U')
+        ) {
+             e.preventDefault();
+             return false;
+        }
+    };
+
+    window.addEventListener('contextmenu', handleContextMenu);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+        window.removeEventListener('contextmenu', handleContextMenu);
+        window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   useEffect(() => {
     setSelectedVideoIndex(0);
     setPlayingMode("video");
@@ -781,7 +809,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               <>
                 <img
                 src={item.imageUrl}
-                alt={item.title}
+                alt={`Background for ${item.title} ${item.year ? `(${item.year})` : ''} - Watch Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Online`}
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
                 loading="lazy"
               />
@@ -790,7 +818,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               <div className="relative z-10 flex flex-col items-center gap-6">
                 {item.isUpcoming && !currentVideoUrl ? (
                   <div className="flex flex-col items-center gap-4 bg-black/60 px-8 py-6 rounded-2xl border border-yellow-500/30 backdrop-blur-md shadow-[0_0_50px_rgba(234,179,8,0.15)] max-w-sm text-center">
-                    <span className="text-yellow-500 font-bold uppercase tracking-widest text-sm">Coming Soon</span>
+                    <span className="text-yellow-500 font-bold uppercase tracking-widest text-sm">UPCOMING</span>
                     <h3 className="text-white font-black text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</h3>
                     <p className="text-gray-400 text-sm">
                       Check back later when it's officially released!
@@ -864,7 +892,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
           <div className="w-40 sm:w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0">
             <img
               src={item.imageUrl}
-              alt={item.title}
+              alt={`${item.title} ${item.year ? `(${item.year})` : ''} - Official Poster for ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Stream`}
               className="w-full h-full object-cover"
               loading="lazy"
             />

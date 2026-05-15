@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Star, Plus, Check } from "lucide-react";
 import { MediaItem } from "../types";
 import { saveToWatchlist } from "../firebase";
+import { prefetchNextRoute } from "../utils/prefetch";
 
 interface MovieCardProps {
   item: MediaItem;
@@ -29,15 +30,21 @@ export default function MovieCard({ item, onClick }: MovieCardProps) {
     }
   };
 
+  const handleMouseEnter = () => {
+    // Pre-fetch the watch page route
+    prefetchNextRoute(`/watch/${item.id}`);
+  };
+
   return (
     <div
       className="group cursor-pointer flex flex-col gap-3 relative transition-all duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:shadow-[0_20px_40px_-15px_rgba(220,38,38,0.2)] hover:z-10 focus-within:z-10"
       onClick={onClick}
+      onMouseEnter={handleMouseEnter}
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-[#222] shadow-[0_4px_10px_rgba(0,0,0,0.5)] transition-all duration-300 group-hover:shadow-[0_8px_30px_rgb(0,0,0,0.8)] border-2 border-transparent group-hover:border-red-600/60">
         <img
           src={item.imageUrl}
-          alt={item.title}
+          alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} ${item.type === 'MOVIE' ? 'Full Movie' : 'TV Show'} Online Free HD`}
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
           loading="lazy"
         />
