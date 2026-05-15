@@ -43,55 +43,107 @@ function translateSchemaForOpenRouter(schema: any): any {
 }
 
 async function callGeminiApi(prompt: string, schema: any) {
-  let apiKey = localStorage.getItem("OPENROUTER_API_KEY");
-  let targetModel = localStorage.getItem("OPENROUTER_MODEL") || "google/gemini-2.5-flash";
+  let keysStr = localStorage.getItem("AI_API_KEYS");
+  if (!keysStr) {
+    // Fallback migration check
+    const oldOpenRouter = localStorage.getItem("OPENROUTER_API_KEY");
+    const oldGemini = localStorage.getItem("GEMINI_API_KEY");
+    if (oldGemini) keysStr = oldGemini;
+    else if (oldOpenRouter) keysStr = oldOpenRouter;
+    
+    if (!keysStr) {
+      throw new Error("AI API Key is missing. Please add it in the Settings panel.");
+    }
+  }
 
-  if (!apiKey) {
-    throw new Error("OpenRouter API Key is missing. Please add it in the Settings panel.");
+  const keys = keysStr.split(',').map(k => k.trim()).filter(k => k);
+  if (keys.length === 0) {
+    throw new Error("AI API Key is missing. Please add it in the Settings panel.");
+  }
+
+  let targetModel = localStorage.getItem("AI_MODEL") || "gemini-2.5-flash";
+  let lastKeyIndexStr = localStorage.getItem("AI_KEY_INDEX") || "0";
+  let lastKeyIndex = parseInt(lastKeyIndexStr, 10);
+  if (isNaN(lastKeyIndex)) lastKeyIndex = 0;
+
+  let currentAttempt = 0;
+  let lastError = null;
+
+  while (currentAttempt < keys.length) {
+    const currentKeyIndex = (lastKeyIndex + currentAttempt) % keys.length;
+    const currentKey = keys[currentKeyIndex];
+    
+    try {
+      if (currentKey.startsWith("sk-or-")) {
+        const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
+        
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${currentKey}`,
+            "HTTP-Referer": window.location.origin,
+            "X-Title": "MovieApp"
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages: [{ role: "user", content: fullPrompt }],
+            response_format: { type: "json_object" }
+          })
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          let errorMessage = text;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
+              errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
+            } else if (parsed.error && parsed.error.message) {
+              errorMessage = parsed.error.message;
+            }
+          } catch(e) {}
+          throw new Error(`OpenRouter API Error: ${errorMessage}`);
+        }
+
+        const data = await response.json();
+        if (data.choices && data.choices.length > 0) {
+          let content = data.choices[0].message.content;
+          content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
+          return content;
+        }
+        throw new Error("No response returned from OpenRouter");
+      } else {
+        // Native Google Gen AI SDK
+        const ai = new GoogleGenAI({ apiKey: currentKey });
+        const response = await ai.models.generateContent({
+          model: targetModel,
+          contents: prompt,
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: schema
+          }
+        });
+        return response.text;
+      }
+    } catch (error: any) {
+      lastError = error;
+      const errorStr = error.message || String(error);
+      const isQuotaError = errorStr.includes("429") || errorStr.includes("quota") || errorStr.toLowerCase().includes("exhausted") || errorStr.includes("credit");
+      
+      currentAttempt++;
+      if (isQuotaError && currentAttempt < keys.length) {
+        console.warn(`Key at index ${currentKeyIndex} failed due to quota/limits. Trying next key...`);
+        localStorage.setItem("AI_KEY_INDEX", ((lastKeyIndex + currentAttempt) % keys.length).toString());
+        continue;
+      }
+      
+      // If it's not a quota error or we ran out of keys, throw immediately
+      throw error;
+    }
   }
   
-  if (!apiKey.startsWith("sk-or-")) {
-    throw new Error("Invalid OpenRouter API Key. Make sure it starts with 'sk-or-'.");
-  }
-
-  const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
-
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-      "HTTP-Referer": window.location.origin,
-      "X-Title": "MovieApp"
-    },
-    body: JSON.stringify({
-      model: targetModel,
-      messages: [{ role: "user", content: fullPrompt }],
-      response_format: { type: "json_object" }
-    })
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    let errorMessage = text;
-    try {
-      const parsed = JSON.parse(text);
-      if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
-        errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
-      } else if (parsed.error && parsed.error.message) {
-        errorMessage = parsed.error.message;
-      }
-    } catch(e) {}
-    throw new Error(`OpenRouter API Error: ${errorMessage}`);
-  }
-
-  const data = await response.json();
-  if (data.choices && data.choices.length > 0) {
-    let content = data.choices[0].message.content;
-    content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
-    return content;
-  }
-  throw new Error("No response returned from OpenRouter");
+  throw lastError;
 }
 
 interface MediaFormProps {
@@ -456,32 +508,33 @@ export default function MediaForm({
     const toastId = toast.loading('Generating SEO data with Gemini...');
     
     try {
-      const prompt = `Act as an Expert SEO Content Writer and Entertainment Blogger targeting a US audience. 
-I need an engaging, highly SEO-optimized article and metadata for my movie streaming/trailer website. 
+      const prompt = `Act as an Elite Tier-1 SEO Content Writer and Google Search Ranking Expert.
+I need an engaging, fiercely SEO-optimized article and metadata for a movie/TV streaming website designed to dominate the #1 spot on Google.
 
 Topic Details:
 - Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
 - Primary Keyword: where to watch ${formData.title} free
-- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online, streaming
+- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online, streaming, full movie HD, subtitles
 
 Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody to ensure a beautiful and structured Markdown output:
 
 1. **# Main Title**: An H1 click-worthy title incorporating the Primary Keyword (e.g., "# Where to Watch...").
-2. **Engaging Introduction**: Hook the reader immediately. Build hype around the movie/show and naturally include the Primary Keyword in the first 100 words. Use a blockquote (\`> \`) to highlight a captivating tagline or synopsis excerpt.
+2. **Engaging Introduction**: Hook the reader immediately. Build hype and naturally include the Primary Keyword in the first 100 words. Use a blockquote (\`> \`) to highlight a captivating tagline or synopsis excerpt.
 3. **## Plot Summary**: A brief, exciting overview of the storyline. Keep paragraphs short and impactful. Integrate secondary keywords naturally.
 4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`). 
 5. **## Why You Should Watch It**: Add an engaging section describing why this title is a must-watch. Use bold text for emphasis on key elements (e.g., **breathtaking visuals**, **stellar performances**).
-6. **## Trailer & Streaming Info**: Provide a final section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**"). Mentions of streaming quality like **1080p HD** should be bold.
-7. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles, bullet points for readability. **CRITICAL INSTRUCTION:** You MUST NOT use standard newlines (\\n) in the article body to separate paragraphs. Instead, use the EXACT literal string \`[NEWLINE]\` to separate EVERY heading and paragraph.
+6. **## Trailer & Streaming Info**: Provide a section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**"). Mentions of streaming quality like **1080p HD** must be bold.
+7. **## Frequently Asked Questions (FAQ)**: Add 3-4 FAQ items about the movie/show using standard markdown bold text for the question (e.g., **Is ${formData.title} on Netflix?**, **Does ${formData.title} have a post-credits scene?**). Answer them concisely. This is critical for capturing Google "People Also Ask" featured snippets.
+8. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles. **CRITICAL INSTRUCTION:** You MUST NOT use standard newlines (\\n) in the article body to separate paragraphs. Instead, use the EXACT literal string \`[NEWLINE]\` to separate EVERY heading and paragraph.
 
-The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 800-1000 words. Optimize it well for Google search intent: "watch ${formData.title} online free".
+The tone should be enthusiastic, conversational, and authoritative (like Screen Rant, IGN, or Collider). Length should be 800-1000 words. Optimize it aggressively but naturally for the search intent: "watch ${formData.title} online free".
 
 For the SEO Meta Information fields to rank highly on Google:
 - seoTitle: Provide 1 irresistible, click-magnet SEO Title (max 60 chars). Include power words like "Watch", "Free", "1080p", or "Full Movie/Episode". Put the primary keyword closer to the beginning.
 - metaDescription: Provide 1 highly persuasive Meta Description (max 150 chars). Include secondary keywords, emotional triggers, and a strong CTA like "Watch now in HD" or "Stream for free".
 - keywords: Provide exactly 15 high-volume, low-competition, long-tail LSI keywords (e.g., "watch ${formData.title} online free", "${formData.title} full movie 1080p hd", "where to stream ${formData.title}").
 
-For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, etc. Return as a proper JSON object.`;
+For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, and an FAQPage nested schema if possible. Return as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
         type: Type.OBJECT,

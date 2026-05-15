@@ -3,19 +3,30 @@ import toast from 'react-hot-toast';
 import { Key, Save, Sparkles, AlertCircle, Film } from 'lucide-react';
 
 export default function AdminSettings() {
-  const [openRouterApiKey, setOpenRouterApiKey] = useState('');
-  const [openRouterModel, setOpenRouterModel] = useState('google/gemini-2.5-flash');
+  const [aiApiKeys, setAiApiKeys] = useState('');
+  const [aiModel, setAiModel] = useState('gemini-2.5-flash');
   const [tmdbApiKey, setTmdbApiKey] = useState('');
 
   useEffect(() => {
-    const key = localStorage.getItem('OPENROUTER_API_KEY');
-    if (key) {
-      setOpenRouterApiKey(key);
+    const keys = localStorage.getItem('AI_API_KEYS');
+    if (keys) {
+      setAiApiKeys(keys);
+    } else {
+      // Migrate old keys
+      const oldOpenRouter = localStorage.getItem('OPENROUTER_API_KEY');
+      const oldGemini = localStorage.getItem('GEMINI_API_KEY');
+      if (oldGemini) setAiApiKeys(oldGemini);
+      else if (oldOpenRouter) setAiApiKeys(oldOpenRouter);
     }
-    const model = localStorage.getItem('OPENROUTER_MODEL');
+
+    const model = localStorage.getItem('AI_MODEL');
     if (model) {
-      setOpenRouterModel(model);
+      setAiModel(model);
+    } else {
+      const oldModel = localStorage.getItem('OPENROUTER_MODEL');
+      if (oldModel) setAiModel(oldModel);
     }
+
     const tmdbKey = localStorage.getItem('tmdbApiKey');
     if (tmdbKey) {
       setTmdbApiKey(tmdbKey);
@@ -23,22 +34,17 @@ export default function AdminSettings() {
   }, []);
 
   const handleSaveToken = () => {
-    const keyToSave = openRouterApiKey.trim();
-    if (!keyToSave) {
-      localStorage.removeItem('OPENROUTER_API_KEY');
-      localStorage.removeItem('OPENROUTER_MODEL');
-      toast.success('OpenRouter API Key removed.');
+    const keysToSave = aiApiKeys.split(',').map(k => k.trim()).filter(k => k);
+    if (keysToSave.length === 0) {
+      localStorage.removeItem('AI_API_KEYS');
+      localStorage.removeItem('AI_MODEL');
+      toast.success('AI API Keys removed.');
       return;
     }
     
-    if (!keyToSave.startsWith('sk-or-')) {
-      toast.error('Invalid OpenRouter API Key. It should start with "sk-or-".');
-      return;
-    }
-    
-    localStorage.setItem('OPENROUTER_API_KEY', keyToSave);
-    localStorage.setItem('OPENROUTER_MODEL', openRouterModel.trim() || 'google/gemini-2.5-flash');
-    toast.success('OpenRouter API Key & Model saved successfully!');
+    localStorage.setItem('AI_API_KEYS', keysToSave.join(','));
+    localStorage.setItem('AI_MODEL', aiModel.trim() || 'gemini-2.5-flash');
+    toast.success('AI API Keys & Model saved successfully!');
   };
 
   const handleSaveTmdbToken = () => {
@@ -62,10 +68,10 @@ export default function AdminSettings() {
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-purple-500" />
-              OpenRouter AI Integration
+              AI Integration
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Set your OpenRouter API Key to enable AI-powered data generation. This allows the system to automatically generate highly optimized SEO titles, descriptions, accurate JSON-LD Schema markup, and high-quality article bodies to help your site rank #1 on Google.
+              Provide AI API keys (Google Gemini or OpenRouter) to enable automatic SEO content generation. For Gemini free tier, you can provide multiple keys separated by commas, and the system will automatically rotate them if one runs out of credits/quota.
             </p>
           </div>
 
@@ -73,13 +79,13 @@ export default function AdminSettings() {
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="text-sm">
               <strong className="font-bold block mb-1">Important Note:</strong>
-              Your API key is stored securely in your browser's local storage. It is directly sent to the OpenRouter API endpoint.
+              Your API keys are stored securely in your browser's local storage and sent directly to Google or OpenRouter endpoints.
             </div>
           </div>
 
           <div className="space-y-4">
             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">
-              OpenRouter API Key
+              AI API Keys (Comma separated)
             </label>
             <div className="flex gap-4">
               <div className="relative flex-grow">
@@ -88,16 +94,16 @@ export default function AdminSettings() {
                 </div>
                 <input
                   type="password"
-                  value={openRouterApiKey}
-                  onChange={(e) => setOpenRouterApiKey(e.target.value)}
+                  value={aiApiKeys}
+                  onChange={(e) => setAiApiKeys(e.target.value)}
                   className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
-                  placeholder="sk-or-v1-..."
+                  placeholder="AIzaSy... or sk-or-..., AIzaSy..."
                 />
               </div>
             </div>
             
             <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mt-4">
-              OpenRouter Model
+              AI Model
             </label>
             <div className="flex gap-4">
               <div className="relative flex-grow">
@@ -106,10 +112,10 @@ export default function AdminSettings() {
                 </div>
                 <input
                   type="text"
-                  value={openRouterModel}
-                  onChange={(e) => setOpenRouterModel(e.target.value)}
+                  value={aiModel}
+                  onChange={(e) => setAiModel(e.target.value)}
                   className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
-                  placeholder="e.g. google/gemini-2.5-flash"
+                  placeholder="e.g. gemini-2.5-flash or google/gemini-2.5-flash"
                 />
               </div>
               <button
@@ -121,7 +127,7 @@ export default function AdminSettings() {
               </button>
             </div>
             <p className="text-xs text-gray-500">
-              Get an API key from <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter Settings</a>. Find models on the <a href="https://openrouter.ai/docs#models" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Docs page</a>.
+              Get an API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Google AI Studio</a> or <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter</a>.
             </p>
           </div>
         </div>
