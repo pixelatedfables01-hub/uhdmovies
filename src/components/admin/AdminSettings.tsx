@@ -4,12 +4,17 @@ import { Key, Save, Sparkles, AlertCircle, Film } from 'lucide-react';
 
 export default function AdminSettings() {
   const [openRouterApiKey, setOpenRouterApiKey] = useState('');
+  const [openRouterModel, setOpenRouterModel] = useState('google/gemini-2.5-flash');
   const [tmdbApiKey, setTmdbApiKey] = useState('');
 
   useEffect(() => {
     const key = localStorage.getItem('OPENROUTER_API_KEY');
     if (key) {
       setOpenRouterApiKey(key);
+    }
+    const model = localStorage.getItem('OPENROUTER_MODEL');
+    if (model) {
+      setOpenRouterModel(model);
     }
     const tmdbKey = localStorage.getItem('tmdbApiKey');
     if (tmdbKey) {
@@ -21,6 +26,7 @@ export default function AdminSettings() {
     const keyToSave = openRouterApiKey.trim();
     if (!keyToSave) {
       localStorage.removeItem('OPENROUTER_API_KEY');
+      localStorage.removeItem('OPENROUTER_MODEL');
       toast.success('OpenRouter API Key removed.');
       return;
     }
@@ -31,7 +37,8 @@ export default function AdminSettings() {
     }
     
     localStorage.setItem('OPENROUTER_API_KEY', keyToSave);
-    toast.success('OpenRouter API Key saved successfully!');
+    localStorage.setItem('OPENROUTER_MODEL', openRouterModel.trim() || 'google/gemini-2.5-flash');
+    toast.success('OpenRouter API Key & Model saved successfully!');
   };
 
   const handleSaveTmdbToken = () => {
@@ -87,16 +94,34 @@ export default function AdminSettings() {
                   placeholder="sk-or-v1-..."
                 />
               </div>
+            </div>
+            
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mt-4">
+              OpenRouter Model
+            </label>
+            <div className="flex gap-4">
+              <div className="relative flex-grow">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Sparkles className="h-5 w-5 text-gray-500" />
+                </div>
+                <input
+                  type="text"
+                  value={openRouterModel}
+                  onChange={(e) => setOpenRouterModel(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
+                  placeholder="e.g. google/gemini-2.5-flash"
+                />
+              </div>
               <button
                 onClick={handleSaveToken}
                 className="bg-purple-600 hover:bg-purple-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-purple-900/20 whitespace-nowrap"
               >
                 <Save className="w-4 h-4" />
-                Save Key
+                Save AI Settings
               </button>
             </div>
             <p className="text-xs text-gray-500">
-              Get an API key from <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter Settings</a>.
+              Get an API key from <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter Settings</a>. Find models on the <a href="https://openrouter.ai/docs#models" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Docs page</a>.
             </p>
           </div>
         </div>

@@ -44,6 +44,8 @@ function translateSchemaForOpenRouter(schema: any): any {
 
 async function callGeminiApi(prompt: string, schema: any) {
   let apiKey = localStorage.getItem("OPENROUTER_API_KEY");
+  let targetModel = localStorage.getItem("OPENROUTER_MODEL") || "google/gemini-2.5-flash";
+
   if (!apiKey) {
     throw new Error("OpenRouter API Key is missing. Please add it in the Settings panel.");
   }
@@ -63,7 +65,7 @@ async function callGeminiApi(prompt: string, schema: any) {
       "X-Title": "MovieApp"
     },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
+      model: targetModel,
       messages: [{ role: "user", content: fullPrompt }],
       response_format: { type: "json_object" }
     })
@@ -460,19 +462,19 @@ I need an engaging, highly SEO-optimized article and metadata for my movie strea
 Topic Details:
 - Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
 - Primary Keyword: where to watch ${formData.title} free
-- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online
+- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online, streaming
 
 Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody to ensure a beautiful and structured Markdown output:
 
 1. **# Main Title**: An H1 click-worthy title incorporating the Primary Keyword (e.g., "# Where to Watch...").
 2. **Engaging Introduction**: Hook the reader immediately. Build hype around the movie/show and naturally include the Primary Keyword in the first 100 words. Use a blockquote (\`> \`) to highlight a captivating tagline or synopsis excerpt.
-3. **## Plot Summary**: A brief, exciting overview of the storyline. Keep paragraphs short and impactful.
-4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`).
+3. **## Plot Summary**: A brief, exciting overview of the storyline. Keep paragraphs short and impactful. Integrate secondary keywords naturally.
+4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`). 
 5. **## Why You Should Watch It**: Add an engaging section describing why this title is a must-watch. Use bold text for emphasis on key elements (e.g., **breathtaking visuals**, **stellar performances**).
-6. **## Trailer & Streaming Info**: Provide a final section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**").
+6. **## Trailer & Streaming Info**: Provide a final section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**"). Mentions of streaming quality like **1080p HD** should be bold.
 7. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles, bullet points for readability. **CRITICAL INSTRUCTION:** You MUST NOT use standard newlines (\\n) in the article body to separate paragraphs. Instead, use the EXACT literal string \`[NEWLINE]\` to separate EVERY heading and paragraph.
 
-The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 400-600 words.
+The tone of the articleBody should be enthusiastic, conversational, and similar to popular US entertainment blogs like Screen Rant or IGN. Do not use overly formal language. Length should be 800-1000 words. Optimize it well for Google search intent: "watch ${formData.title} online free".
 
 For the SEO Meta Information fields to rank highly on Google:
 - seoTitle: Provide 1 irresistible, click-magnet SEO Title (max 60 chars). Include power words like "Watch", "Free", "1080p", or "Full Movie/Episode". Put the primary keyword closer to the beginning.
