@@ -27,7 +27,6 @@ import {
   Search,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { GoogleGenAI, Type } from "@google/genai";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -437,16 +436,16 @@ export default function MediaForm({
       const prompt = `Provide the details for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}". Return only a JSON object matching the requested schema. Do not return markdown formatted code block. Just return pure JSON string`;
       
       const textResult = await callGeminiApi(prompt, {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
-          year: { type: Type.STRING, description: "Release year as a string" },
-          rating: { type: Type.STRING, description: "IMDb rating as a string. (e.g. '8.5')" },
-          genres: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Up to 3 genres as array of strings." },
-          country: { type: Type.STRING, description: "Country of origin. (e.g. 'USA', 'UK')" },
-          network: { type: Type.STRING, description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
-          duration: { type: Type.STRING, description: "Duration (e.g. '2h 15m' or '45m/ep')" },
-          castString: { type: Type.STRING, description: "Comma-separated list of 5 main cast members" },
-          description: { type: Type.STRING, description: "A compelling summary of the plot (up to 300 characters)" }
+          year: { type: "STRING", description: "Release year as a string" },
+          rating: { type: "STRING", description: "IMDb rating as a string. (e.g. '8.5')" },
+          genres: { type: "ARRAY", items: { type: "STRING" }, description: "Up to 3 genres as array of strings." },
+          country: { type: "STRING", description: "Country of origin. (e.g. 'USA', 'UK')" },
+          network: { type: "STRING", description: "Original Network (e.g. 'Netflix', 'HBO', 'AMC'). Optional." },
+          duration: { type: "STRING", description: "Duration (e.g. '2h 15m' or '45m/ep')" },
+          castString: { type: "STRING", description: "Comma-separated list of 5 main cast members" },
+          description: { type: "STRING", description: "A compelling summary of the plot (up to 300 characters)" }
         }
       });
       
@@ -498,9 +497,9 @@ export default function MediaForm({
       const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${primaryGenre ? ` with genre "${primaryGenre}"` : ''}. Return a JSON object with a single property 'schemaString' containing the JSON-LD string.`;
       
       const textResult = await callGeminiApi(prompt, {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
-          schemaString: { type: Type.STRING, description: "The full JSON-LD schema object as a JSON string." }
+          schemaString: { type: "STRING", description: "The full JSON-LD schema object as a JSON string." }
         }
       });
       
@@ -570,14 +569,14 @@ For the SEO Meta Information fields to rank highly on Google:
 For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, and an FAQPage nested schema if possible. Return as a proper JSON object.`;
       
       const textResult = await callGeminiApi(prompt, {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
-          seoTitle: { type: Type.STRING, description: "Highly optimized, click-bait style SEO title tag (under 60 characters) starting with the primary keyword." },
-          metaDescription: { type: Type.STRING, description: "Highly persuasive meta description for high CTR (under 150 chars), including 'Watch Free/1080p'." },
-          keywords: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Array of exactly 15 high-volume, low-competition long-tail streaming search queries." },
-          articleBody: { type: Type.STRING, description: "A detailed, SEO-optimized 800-1000 word article body in Markdown format." },
+          seoTitle: { type: "STRING", description: "Highly optimized, click-bait style SEO title tag (under 60 characters) starting with the primary keyword." },
+          metaDescription: { type: "STRING", description: "Highly persuasive meta description for high CTR (under 150 chars), including 'Watch Free/1080p'." },
+          keywords: { type: "ARRAY", items: { type: "STRING" }, description: "Array of exactly 15 high-volume, low-competition long-tail streaming search queries." },
+          articleBody: { type: "STRING", description: "A detailed, SEO-optimized 800-1000 word article body in Markdown format." },
           schemaMarkup: { 
-            type: Type.STRING, 
+            type: "STRING", 
             description: "Valid JSON-LD schema (Movie or TVSeries) represented as a JSON string." 
           }
         }
