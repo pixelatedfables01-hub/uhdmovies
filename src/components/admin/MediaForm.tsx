@@ -63,8 +63,9 @@ async function callGeminiApi(prompt: string, schema: any) {
       "X-Title": "MovieApp"
     },
     body: JSON.stringify({
-      model: "google/gemini-2.0-flash-001",
-      messages: [{ role: "user", content: fullPrompt }]
+      model: "google/gemini-2.5-flash",
+      messages: [{ role: "user", content: fullPrompt }],
+      response_format: { type: "json_object" }
     })
   });
 
@@ -73,7 +74,9 @@ async function callGeminiApi(prompt: string, schema: any) {
     let errorMessage = text;
     try {
       const parsed = JSON.parse(text);
-      if (parsed.error && parsed.error.message) {
+      if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
+        errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
+      } else if (parsed.error && parsed.error.message) {
         errorMessage = parsed.error.message;
       }
     } catch(e) {}
