@@ -14,7 +14,6 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { saveToWatchlist, saveReport, db } from "../firebase";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { Plyr } from "plyr-react";
-import { GoogleGenAI, Type } from "@google/genai";
 import Hls from "hls.js";
 import "plyr/dist/plyr.css";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
@@ -24,7 +23,6 @@ import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
 import Markdown from 'react-markdown';
-import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown } from "lucide-react";
 
 interface WatchViewProps {
@@ -100,89 +98,45 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const [relatedItems, setRelatedItems] = useState<MediaItem[]>([]);
 
   useEffect(() => {
-    if (item && item.genre) {
+    if (item) {
       const fetchRelated = async () => {
         try {
-          // 1. Try fetching by genre
-          const q = query(
+          // 1. Try fetching by genre and type
+          const q1 = query(
             collection(db, "media"),
+            where("type", "==", item.type),
             where("genre", "==", item.genre),
             where("status", "==", "Published"),
-            limit(10)
+            limit(15)
           );
-          const querySnapshot = await getDocs(q);
-          const related = querySnapshot.docs
+          const snap1 = await getDocs(q1);
+          let related = snap1.docs
             .map((doc) => ({ id: doc.id, ...doc.data() } as MediaItem))
-            .filter((i) => i.id !== item.id)
-            .slice(0, 10);
+            .filter((i) => i.id !== item.id);
             
-          if (related.length >= 4) {
-            setRelatedItems(related);
-          } else {
-            // 2. Use Gemini API fallback to find related items based on plot/description etc
-            try {
-              const allQ = query(
-                collection(db, "media"),
-                where("status", "==", "Published"),
-                limit(50) // limit to 50 for cost and token constraints
-              );
-              const allQuerySnapshot = await getDocs(allQ);
-              const allMedias = allQuerySnapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as MediaItem))
-                .filter(i => i.id !== item.id);
+          // 2. If not enough, fetch more by type
+          if (related.length < 5) {
+            const q2 = query(
+              collection(db, "media"),
+              where("type", "==", item.type),
+              where("status", "==", "Published"),
+              limit(15)
+            );
+            const snap2 = await getDocs(q2);
+            const more = snap2.docs
+              .map((doc) => ({ id: doc.id, ...doc.data() } as MediaItem))
+              .filter((i) => i.id !== item.id);
               
-              if (process.env.GEMINI_API_KEY && allMedias.length > 0) {
-                const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-                const prompt = `I am currently viewing the ${item.type} titled "${item.title}" (Genre: ${item.genre}, Description: ${item.description}). 
-I have a list of other available media items. Please recommend the IDs of the top 8 most similar or related items from the list below based on plot, theme, cast, series, or genre. 
-List of available items:
-${allMedias.map(m => `- ID: ${m.id}, Title: ${m.title}, Genre: ${m.genre}, Description: ${m.description || ''}`).join('\n')}
-
-Respond with a JSON array of string IDs ONLY. No markdown formatting or extra text.`;
-
-                const response = await ai.models.generateContent({
-                  model: "gemini-3.1-flash-preview",
-                  contents: prompt,
-                  config: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: "Array of related media IDs"
-                    }
-                  }
-                });
-                
-                let recommendedIds: string[] = [];
-                try {
-                  recommendedIds = JSON.parse(response.text || "[]");
-                } catch (e) {
-                  // Ignore JSON parse error, fallback to related
-                }
-                
-                const baseIds = new Set(related.map(r => r.id));
-                const finalRelated = [...related];
-                
-                for (const rId of recommendedIds) {
-                  if (!baseIds.has(rId)) {
-                    const found = allMedias.find(m => m.id === rId);
-                    if (found) {
-                      finalRelated.push(found);
-                      baseIds.add(rId);
-                    }
-                  }
-                  if (finalRelated.length >= 10) break;
-                }
-                
-                setRelatedItems(finalRelated);
-              } else {
-                setRelatedItems(related);
+            const existingIds = new Set(related.map(r => r.id));
+            for (const m of more) {
+              if (!existingIds.has(m.id)) {
+                related.push(m);
+                existingIds.add(m.id);
               }
-            } catch (err) {
-              console.error("Gemini API fallback error:", err);
-              setRelatedItems(related);
             }
           }
+
+          setRelatedItems(related.slice(0, 10));
         } catch (error) {
           console.error("Error fetching related items:", error);
         }
@@ -715,9 +669,7 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
               <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
             </div>
           </div>
-          <div className="w-full md:w-auto flex-1 max-w-[400px]">
-             <PageSearchBar onSelectMedia={onSelectMedia || (() => {})} className="w-full relative z-50 focus-within:z-50" />
-          </div>
+
         </div>
 
         <div className="w-full max-w-6xl flex flex-col gap-6">
