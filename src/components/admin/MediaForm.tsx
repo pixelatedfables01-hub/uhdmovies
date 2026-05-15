@@ -82,31 +82,83 @@ async function callGeminiApi(prompt: string, schema: any) {
     const currentKey = keys[currentKeyIndex];
     
     try {
-      const response = await fetch("/api/generate-ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          key: currentKey,
-          model: targetModel,
-          prompt: prompt,
-          schema: schema
-        })
-      });
+      if (currentKey.startsWith("sk-or-")) {
+        const openRouterSchema = translateSchemaForOpenRouter(schema);
+        const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(openRouterSchema, null, 2)}`;
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${currentKey}`,
+            "HTTP-Referer": window.location.origin,
+            "X-Title": "MovieZen"
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages: [{ role: "user", content: fullPrompt }],
+            response_format: { type: "json_object" }
+          })
+        });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        let errorMessage = `HTTP error! status: ${response.status}`;
-        try {
-          const parsed = JSON.parse(errorText);
-          if (parsed.error) errorMessage = typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error);
-        } catch (e) {
-          errorMessage += ` - Response: ${errorText.substring(0, 100)}`;
+        if (!response.ok) {
+          const text = await response.text();
+          let errorMessage = text;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
+              errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
+            } else if (parsed.error && parsed.error.message) {
+              errorMessage = parsed.error.message;
+            }
+          } catch(e) {}
+          throw new Error(`OpenRouter API Error: ${errorMessage}`);
         }
-        throw new Error(errorMessage);
-      }
 
-      const data = await response.json();
-      return data.text;
+        const data = await response.json();
+        if (data.choices && data.choices.length > 0) {
+          let content = data.choices[0].message.content;
+          content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
+          return content;
+        }
+        throw new Error("No response returned from OpenRouter");
+      } else {
+        let nativeModelName = targetModel;
+        if (nativeModelName.startsWith("google/")) {
+          nativeModelName = nativeModelName.replace("google/", "");
+        }
+        
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${nativeModelName}:generateContent?key=${currentKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: schema
+            }
+          })
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          let errorMessage = text;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.error && parsed.error.message) {
+              errorMessage = parsed.error.message;
+            }
+          } catch(e) {}
+          throw new Error(`Gemini API Error: ${errorMessage}`);
+        }
+
+        const data = await response.json();
+        if (data.candidates && data.candidates.length > 0) {
+          let content = data.candidates[0].content.parts[0].text;
+          content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
+          return content;
+        }
+        throw new Error("No response returned from Gemini");
+      }
     } catch (error: any) {
       lastError = error;
       const errorStr = error.message || String(error);
