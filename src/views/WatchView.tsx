@@ -1065,7 +1065,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <h3 className="text-white font-bold text-xl mb-6">You May Also Like</h3>
             <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
               {relatedItems.map((relatedItem) => (
-                <div key={relatedItem.id} className="min-w-[150px] md:min-w-[180px] flex-shrink-0">
+                <div key={relatedItem.id} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
                   <MovieCard
                     item={relatedItem}
                     onClick={() => {
