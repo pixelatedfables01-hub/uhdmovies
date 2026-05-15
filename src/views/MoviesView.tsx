@@ -6,6 +6,7 @@ import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown } from "lucide-react";
+import SEO from "../components/SEO";
 
 interface MoviesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -80,6 +81,12 @@ export default function MoviesView({
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
+      <SEO 
+        title="Watch HD Movies Online Free - No Sign Up" 
+        description="Watch the latest movies online for free in 1080p/720p HD. Explore thousands of free movies by genre, year, or popularity with fast streaming links."
+        keywords={["watch free movies", "free movies streaming", "123movies", "fmovies", "watch movies online no sign up", "moviezen movies"]}
+      />
+      
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
         <PageSearchBar 
           onSelectMedia={onSelectMedia} 

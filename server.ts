@@ -289,15 +289,20 @@ async function startServer() {
     } else {
       let title = "MovieZen - Watch Free Movies & TV Shows Online";
       let desc = "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
+      let keywords = "watch movies online, free movies, 123movies, fmovies, yesmovies, putlocker, free tv shows, streaming, moviezen";
       
       if (req.originalUrl.startsWith("/movies")) {
-        title = "Watch Free Movies Online | MovieZen";
-        desc = "Discover and watch free HD movies online. Search by genre or year.";
+        title = "Watch HD Movies Online Free - No Sign Up | MovieZen";
+        desc = "Watch the latest movies online for free in 1080p/720p HD. Explore thousands of free movies by genre, year, or popularity with fast streaming links.";
+        keywords = "watch free movies, free movies streaming, 123movies, fmovies, watch movies online no sign up, moviezen movies";
       } else if (req.originalUrl.startsWith("/tv-series")) {
-        title = "Watch Free TV Series Online | MovieZen";
-        desc = "Watch full episodes of your favorite TV shows online for free in HD.";
+        title = "Watch Free TV Series Online - Full Episodes HD | MovieZen";
+        desc = "Watch full episodes of your favorite TV shows online for free in HD. Fast streaming, daily updates of the latest TV series. No account needed.";
+        keywords = "watch tv shows online, free tv series, stream tv shows free, streaming tv, fmovies tv, 123movies tv, putlocker tv series";
       } else if (req.originalUrl.startsWith("/discover")) {
-         title = "Discover New Movies & TV Shows | MovieZen";
+         title = "Discover Trending Movies & TV Shows | MovieZen";
+         desc = "Find the hottest trending movies and top-rated TV series. Explore personalized recommendations and discover what to watch next.";
+         keywords = "discover movies, find tv shows, trending movies, top rated tv series, movie recommendations, moviezen discover";
       }
 
       const metaTags = `
@@ -305,6 +310,7 @@ async function startServer() {
         <link rel="canonical" href="${fullUrl}" />
         <meta name="title" content="${title}">
         <meta name="description" content="${desc}">
+        <meta name="keywords" content="${keywords}">
         <meta property="og:type" content="website">
         <meta property="og:url" content="${fullUrl}">
         <meta property="og:title" content="${title}">

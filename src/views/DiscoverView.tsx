@@ -4,8 +4,8 @@ import MovieCard from "../components/MovieCard";
 import SectionHeader from "../components/SectionHeader";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
-
 import { useLocation } from "react-router-dom";
+import SEO from "../components/SEO";
 
 interface DiscoverViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -74,6 +74,11 @@ export default function DiscoverView({
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full">
+      <SEO 
+        title="Discover Trending Movies & TV Shows" 
+        description="Find the hottest trending movies and top-rated TV series. Explore personalized recommendations and discover what to watch next."
+        keywords={["discover movies", "find tv shows", "trending movies", "top rated tv series", "movie recommendations", "moviezen discover"]}
+      />
       <div className="flex flex-wrap gap-4 mb-8">
         <div className="relative w-full sm:w-auto flex-1 sm:flex-none">
           <select

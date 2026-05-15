@@ -3,6 +3,7 @@ import { Search, Star, TrendingUp } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
+import SEO from '../components/SEO';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
@@ -96,6 +97,11 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
 
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
+      <SEO 
+        title="MovieZen - Watch Free Movies & TV Shows Online" 
+        description="Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated."
+        keywords={["watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "free tv shows", "streaming", "moviezen", "watch movies online no sign up"]}
+      />
       <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
         <span className="text-red-600 font-black text-4xl tracking-tighter">Movie</span>
         <span className="text-white font-black text-4xl tracking-tighter">Zen</span>

@@ -6,6 +6,7 @@ import HeroCarousel from "../components/HeroCarousel";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
+import SEO from "../components/SEO";
 
 interface TvSeriesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -93,6 +94,11 @@ export default function TvSeriesView({
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
+      <SEO 
+        title="Watch Free TV Series Online - Full Episodes HD" 
+        description="Watch full episodes of your favorite TV shows online for free in HD. Fast streaming, daily updates of the latest TV series. No account needed."
+        keywords={["watch tv shows online", "free tv series", "stream tv shows free", "streaming tv", "fmovies tv", "123movies tv", "putlocker tv series"]}
+      />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
         <PageSearchBar 
           onSelectMedia={onSelectMedia} 
