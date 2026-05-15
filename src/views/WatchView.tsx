@@ -889,11 +889,11 @@ Respond with a JSON array of string IDs ONLY. No markdown formatting or extra te
 
         {/* Unified Details Hero Card */}
         <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
-          <div className="w-40 sm:w-48 shrink-0 relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0">
+          <div className="w-40 sm:w-56 shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-transparent flex items-start justify-center">
             <img
               src={item.imageUrl}
               alt={`${item.title} ${item.year ? `(${item.year})` : ''} - Official Poster for ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Stream`}
-              className="w-full h-full object-cover"
+              className="w-full max-h-[24rem] object-contain object-top rounded-lg"
               loading="lazy"
             />
           </div>
