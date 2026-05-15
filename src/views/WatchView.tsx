@@ -954,7 +954,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             >
               {item.articleBody ? (
                 <div className="markdown-body">
-                  <Markdown>{item.articleBody}</Markdown>
+                  <Markdown>{item.articleBody.replace(/\\n/g, '\n')}</Markdown>
                 </div>
               ) : (
                 item.description || "No description available."
