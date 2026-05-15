@@ -137,29 +137,79 @@ async function startServer() {
     });
   });
 
-  app.post("/api/gemini", async (req, res) => {
+  app.post("/api/ai/proxy", async (req, res) => {
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        return res.status(500).json({ error: 'Gemini API Key is missing on backend.' });
+      const { key, model, prompt, schema } = req.body;
+      if (!key) {
+        return res.status(400).json({ error: "Missing API key in proxy request" });
       }
-      console.log('Using API key:', process.env.GEMINI_API_KEY.substring(0, 5) + '...');
-      
-      const { GoogleGenAI } = await import("@google/genai");
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const { prompt, schema } = req.body;
-      
-      const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash", 
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: schema
+
+      if (key.startsWith("sk-or-")) {
+        // OpenRouter proxy
+        const translateSchemaForOpenRouter = (s: any): any => {
+          if (!s) return s;
+          const newSchema = { ...s };
+          // If we need any translation, we do it here exactly as on client
+          if (newSchema.type === "object" && !newSchema.properties) {
+             newSchema.properties = {};
+          }
+          return newSchema;
+        };
+
+        const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
+
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${key}`,
+            "HTTP-Referer": req.headers.origin || "https://moviezen.com",
+            "X-Title": "MovieApp"
+          },
+          body: JSON.stringify({
+            model: model,
+            messages: [{ role: "user", content: fullPrompt }],
+            response_format: { type: "json_object" }
+          })
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          let errorMessage = text;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
+              errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
+            } else if (parsed.error && parsed.error.message) {
+              errorMessage = parsed.error.message;
+            }
+          } catch(e) {}
+          return res.status(response.status).json({ error: `OpenRouter API Error: ${errorMessage}` });
         }
-      });
-      
-      res.json({ text: response.text });
+
+        const data = await response.json();
+        if (data.choices && data.choices.length > 0) {
+          let content = data.choices[0].message.content;
+          content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
+          return res.json({ text: content });
+        }
+        return res.status(500).json({ error: "No response returned from OpenRouter" });
+      } else {
+        // Native Google Gen AI SDK
+        const { GoogleGenAI } = await import("@google/genai");
+        const ai = new GoogleGenAI({ apiKey: key });
+        const response = await ai.models.generateContent({
+          model: model,
+          contents: prompt,
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: schema
+          }
+        });
+        return res.json({ text: response.text });
+      }
     } catch (error: any) {
-      console.error("Gemini Error:", error);
+      console.error("AI Proxy Error:", error);
       res.status(500).json({ error: error.message || "Failed to generate content" });
     }
   });

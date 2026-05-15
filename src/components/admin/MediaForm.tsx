@@ -74,58 +74,24 @@ async function callGeminiApi(prompt: string, schema: any) {
     const currentKey = keys[currentKeyIndex];
     
     try {
-      if (currentKey.startsWith("sk-or-")) {
-        const fullPrompt = `${prompt}\n\nYou MUST return ONLY valid JSON matching this schema structure. Do not wrap in markdown tags like \`\`\`json. Return a pure JSON object:\n${JSON.stringify(translateSchemaForOpenRouter(schema), null, 2)}`;
-        
-        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${currentKey}`,
-            "HTTP-Referer": window.location.origin,
-            "X-Title": "MovieApp"
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages: [{ role: "user", content: fullPrompt }],
-            response_format: { type: "json_object" }
-          })
-        });
-
-        if (!response.ok) {
-          const text = await response.text();
-          let errorMessage = text;
-          try {
-            const parsed = JSON.parse(text);
-            if (parsed.error && parsed.error.metadata && parsed.error.metadata.raw) {
-              errorMessage = typeof parsed.error.metadata.raw === 'string' ? parsed.error.metadata.raw : JSON.stringify(parsed.error.metadata.raw);
-            } else if (parsed.error && parsed.error.message) {
-              errorMessage = parsed.error.message;
-            }
-          } catch(e) {}
-          throw new Error(`OpenRouter API Error: ${errorMessage}`);
-        }
-
-        const data = await response.json();
-        if (data.choices && data.choices.length > 0) {
-          let content = data.choices[0].message.content;
-          content = content.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
-          return content;
-        }
-        throw new Error("No response returned from OpenRouter");
-      } else {
-        // Native Google Gen AI SDK
-        const ai = new GoogleGenAI({ apiKey: currentKey });
-        const response = await ai.models.generateContent({
+      const response = await fetch("/api/ai/proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: currentKey,
           model: targetModel,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: schema
-          }
-        });
-        return response.text;
+          prompt: prompt,
+          schema: schema
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
       }
+
+      const data = await response.json();
+      return data.text;
     } catch (error: any) {
       lastError = error;
       const errorStr = error.message || String(error);
