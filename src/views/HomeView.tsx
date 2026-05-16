@@ -62,15 +62,25 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
   useEffect(() => {
     if (debouncedQuery.trim().length >= 3) {
       setIsSearching(true);
-      fetch(`${import.meta.env.VITE_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
-        .then((res) => res.json())
-        .then((data) => setApiResults(data.results || []))
-        .catch(console.error)
-        .finally(() => setIsSearching(false));
+      try {
+        if (customMedia) {
+          const queryLower = debouncedQuery.toLowerCase();
+          const results = customMedia
+            .filter((item) => item.title && item.title.toLowerCase().includes(queryLower))
+            .slice(0, 10);
+          setApiResults(results);
+        } else {
+          setApiResults([]);
+        }
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsSearching(false);
+      }
     } else {
       setApiResults([]);
     }
-  }, [debouncedQuery]);
+  }, [debouncedQuery, customMedia]);
 
   useEffect(() => {
     setSelectedIndex(-1);
