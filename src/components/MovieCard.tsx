@@ -46,6 +46,8 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
         <img
           src={item.imageUrl}
           alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} ${item.type === 'MOVIE' ? 'Full Movie' : 'TV Show'} Online Free HD`}
+          width="300"
+          height="450"
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}

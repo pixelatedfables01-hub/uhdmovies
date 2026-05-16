@@ -699,6 +699,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="flex gap-4">
               <button
                 onClick={onBack}
+                aria-label="Go Back"
                 className="bg-red-700/80 hover:bg-red-700 w-10 h-10 rounded flex items-center justify-center transition-colors"
               >
                 <ChevronLeft className="text-white w-5 h-5" />
@@ -781,6 +782,8 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 <img
                 src={item.imageUrl}
                 alt={`Background for ${item.title} ${item.year ? `(${item.year})` : ''} - Watch Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Online`}
+                width="1920"
+                height="1080"
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
                 loading="lazy"
               />
@@ -799,6 +802,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   <>
                     <button
                       onClick={handlePlay}
+                      aria-label="Play Video"
                       className="w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-[0_0_30px_rgba(255,255,255,0.3)]"
                     >
                       <Play className="fill-black w-8 h-8 ml-1" />
@@ -846,13 +850,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           </button>
 
           <div className="flex gap-2">
-            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-black hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-300 text-gray-400 hover:text-white hover:scale-[1.1]">
+            <button aria-label="Share on X" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-black hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-300 text-gray-400 hover:text-white hover:scale-[1.1]">
               <CloseIcon className="w-4 h-4" /> {/* X icon */}
             </button>
-            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-red-500">
+            <button aria-label="Share on WhatsApp" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-red-500">
               <MessageCircle className="w-4 h-4" /> {/* WhatsApp fallback */}
             </button>
-            <button className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-blue-500">
+            <button aria-label="Share on Telegram" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-blue-500">
               <Send className="w-4 h-4" /> {/* Telegram fallback */}
             </button>
           </div>
@@ -864,6 +868,8 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <img
               src={item.imageUrl}
               alt={`${item.title} ${item.year ? `(${item.year})` : ''} - Official Poster for ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Stream`}
+              width="300"
+              height="450"
               className="w-full max-h-[24rem] object-contain object-top rounded-lg"
               loading="lazy"
             />

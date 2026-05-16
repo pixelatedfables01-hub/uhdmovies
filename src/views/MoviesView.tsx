@@ -13,6 +13,14 @@ interface MoviesViewProps {
   customMedia?: MediaItem[];
 }
 
+const genres = [
+  "All", "Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"
+];
+const qualities = ["All", "HD", "CAM"];
+const sortOptions = ["Default", "Title", "Rating", "Year"];
+
+const selectClassName = "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+
 export default function MoviesView({
   onSelectMedia,
   customMedia = [],
@@ -22,12 +30,6 @@ export default function MoviesView({
   const [genre, setGenre] = useState("All");
   const [quality, setQuality] = useState("All");
   const [sortBy, setSortBy] = useState("Default");
-  
-  const genres = [
-    "All", "Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"
-  ];
-  const qualities = ["All", "HD", "CAM"];
-  const sortOptions = ["Default", "Title", "Rating", "Year"];
 
   const combinedMovies = [...customMedia.filter((m) => m.type === "MOVIE")];
   
@@ -82,8 +84,6 @@ export default function MoviesView({
   const leftItems = carouselItems.filter((_, i) => i % 2 === 0);
   const rightItems = carouselItems.filter((_, i) => i % 2 === 1);
 
-  const selectClassName = "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
-
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
@@ -112,11 +112,13 @@ export default function MoviesView({
 
       <div className="flex flex-wrap gap-4 md:gap-6 mb-10 pb-6 border-b border-[#222]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="genre-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
             {t("discover.genre", "GENRE")}
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="genre-select"
+              aria-label={t("discover.genre", "GENRE")}
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               className={selectClassName}
@@ -125,16 +127,18 @@ export default function MoviesView({
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="quality-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
             {t("discover.quality", "QUALITY")}
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="quality-select"
+              aria-label={t("discover.quality", "QUALITY")}
               value={quality}
               onChange={(e) => setQuality(e.target.value)}
               className={selectClassName}
@@ -143,16 +147,18 @@ export default function MoviesView({
                 <option key={q} value={q}>{q}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="sort-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
             {t("discover.sort", "SORT BY")}
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="sort-select"
+              aria-label={t("discover.sort", "SORT BY")}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className={selectClassName}
@@ -161,24 +167,25 @@ export default function MoviesView({
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
       </div>
 
       <SectionHeader title={t("movies.latest", "Latest Movies")} />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10" role="list" aria-label="Movies list">
         {filteredMovies.length > 0 ? (
           filteredMovies.map((movie) => (
-            <MovieCard
-              key={movie.id}
-              item={movie}
-              onClick={() => onSelectMedia(movie)}
-            />
+            <div key={movie.id} role="listitem">
+              <MovieCard
+                item={movie}
+                onClick={() => onSelectMedia(movie)}
+              />
+            </div>
           ))
         ) : (
-          <div className="col-span-full flex justify-center py-20 text-gray-500">
+          <div className="col-span-full flex justify-center py-20 text-gray-500" role="status" aria-live="polite">
             {t("movies.no_match", "No movies match the selected filters.")}
           </div>
         )}
@@ -186,7 +193,10 @@ export default function MoviesView({
 
       {filteredMovies.length > 0 && (
         <div className="mt-12 flex justify-center">
-          <button className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#333] text-white px-10 py-3 rounded-md font-semibold transition-colors">
+          <button 
+            className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#333] text-white px-10 py-3 rounded-md font-semibold transition-colors focus:ring-2 focus:ring-white focus:outline-none"
+            aria-label={t("movies.load_more", "Load More")}
+          >
             {t("movies.load_more", "Load More")}
           </button>
         </div>

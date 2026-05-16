@@ -54,6 +54,8 @@ export default function HeroCarousel({
               <img
                 src={item.heroUrl || item.imageUrl}
                 alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} High Definition Stream Online Free`}
+                width="1920"
+                height="1080"
                 className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-500"
                 loading={index === 0 ? "eager" : "lazy"}
               />
