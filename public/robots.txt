@@ -1,8 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
 
-# Disallow admin routes to save crawl budget
-Disallow: /admin
-
-# Sitemaps
 Sitemap: https://moviezen.me/sitemap.xml

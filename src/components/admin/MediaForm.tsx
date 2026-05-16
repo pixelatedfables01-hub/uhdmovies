@@ -197,6 +197,7 @@ export default function MediaForm({
     videoUrl: "",
     trailerUrl: "",
     subtitleUrl: "",
+    subtitle_vtt: "",
     rating: "",
     year: new Date().getFullYear().toString(),
     quality: "HD",
@@ -226,6 +227,7 @@ export default function MediaForm({
         releaseDate: string;
         videoUrl: string;
         subtitleUrl?: string;
+        subtitle_vtt?: string;
       }[];
     }[]
   >([]);
@@ -241,6 +243,7 @@ export default function MediaForm({
         videoUrl: initialData.videoUrl || "",
         trailerUrl: initialData.trailerUrl || "",
         subtitleUrl: initialData.subtitleUrl || "",
+        subtitle_vtt: initialData.subtitle_vtt || "",
         rating: initialData.rating || "",
         year: initialData.year || new Date().getFullYear().toString(),
         quality: initialData.quality || "HD",
@@ -272,6 +275,7 @@ export default function MediaForm({
               releaseDate: ep.releaseDate || "",
               videoUrl: ep.videoUrl || "",
               subtitleUrl: ep.subtitleUrl || "",
+              subtitle_vtt: ep.subtitle_vtt || "",
             })),
           })),
         );
@@ -322,6 +326,7 @@ export default function MediaForm({
               releaseDate: "",
               videoUrl: "",
               subtitleUrl: "",
+              subtitle_vtt: "",
             }
           ]
         };
@@ -653,7 +658,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
   const handleSubtitleUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    callback: (url: string) => void,
+    callback: (text: string) => void,
     id: string = 'movie'
   ) => {
     const file = e.target.files?.[0];
@@ -665,32 +670,26 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     }
 
     setUploadingSubtitleFor(id);
-    let fileToUpload = file;
 
     try {
-      // If SRT, convert to VTT first
+      let vttText = "";
       if (file.name.endsWith(".srt")) {
         const text = await file.text();
-        // Basic SRT to VTT conversion
-        const vttText =
-          "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-        fileToUpload = new File([vttText], file.name.replace(".srt", ".vtt"), {
-          type: "text/vtt",
-        });
+        vttText = "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
       } else {
         const text = await file.text();
         if (!text.trim().startsWith("WEBVTT")) {
-          const vttText = "WEBVTT\n\n" + text;
-          fileToUpload = new File([vttText], file.name, { type: "text/vtt" });
+          vttText = "WEBVTT\n\n" + text;
+        } else {
+          vttText = text;
         }
       }
 
-      const url = await uploadSubtitleFile(fileToUpload);
-      callback(url);
-      toast.success("Subtitle uploaded successfully!");
+      callback(vttText);
+      toast.success("Subtitle processed and loaded successfully!");
     } catch (error) {
       console.error(error);
-      toast.error("Failed to upload subtitle.");
+      toast.error("Failed to process subtitle.");
     } finally {
       setUploadingSubtitleFor(null);
       e.target.value = "";
@@ -1367,10 +1366,11 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                         accept=".srt,.vtt"
                         className="hidden"
                         onChange={(e) =>
-                          handleSubtitleUpload(e, (url) =>
+                          handleSubtitleUpload(e, (text) =>
                             setFormData((prev) => ({
                               ...prev,
-                              subtitleUrl: url,
+                              subtitle_vtt: text,
+                              subtitleUrl: "LOCAL_SUBTITLE_UPLOADED",
                             })),
                             'movie'
                           )
@@ -1516,15 +1516,20 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                                       accept=".srt,.vtt"
                                       className="hidden"
                                       onChange={(e) =>
-                                        handleSubtitleUpload(e, (url) =>
+                                        handleSubtitleUpload(e, (text) => {
+                                          handleEpisodeChange(
+                                            sIdx,
+                                            eIdx,
+                                            "subtitle_vtt",
+                                            text,
+                                          );
                                           handleEpisodeChange(
                                             sIdx,
                                             eIdx,
                                             "subtitleUrl",
-                                            url,
-                                          ),
-                                          `${sIdx}-${eIdx}`
-                                        )
+                                            "LOCAL_SUBTITLE_UPLOADED",
+                                          );
+                                        }, `${sIdx}-${eIdx}`)
                                       }
                                       disabled={uploadingSubtitleFor === `${sIdx}-${eIdx}`}
                                     />

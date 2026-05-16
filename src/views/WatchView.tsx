@@ -309,9 +309,28 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     return url;
   }, [playingMode, item, videoUrls, selectedVideoIndex]);
 
-  const currentSubtitleUrl = playingMode === "trailer" ? null : (isSeries
-    ? selectedEpisode?.subtitleUrl
-    : item?.subtitleUrl);
+  const subtitleVttText = playingMode === "trailer" ? null : (isSeries
+    ? selectedEpisode?.subtitle_vtt
+    : item?.subtitle_vtt);
+
+  const [dynamicSubtitleUrl, setDynamicSubtitleUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (subtitleVttText) {
+      const blob = new Blob([subtitleVttText], { type: 'text/vtt' });
+      const url = URL.createObjectURL(blob);
+      setDynamicSubtitleUrl(url);
+      
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    } else {
+      setDynamicSubtitleUrl(null);
+    }
+  }, [subtitleVttText]);
+
+  const currentSubtitleUrl = playingMode === "trailer" ? null : 
+    (dynamicSubtitleUrl || (isSeries ? selectedEpisode?.subtitleUrl : item?.subtitleUrl));
 
   useEffect(() => {
     if (item) {

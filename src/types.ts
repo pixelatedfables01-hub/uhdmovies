@@ -4,6 +4,7 @@ export interface Episode {
   releaseDate?: string;
   videoUrl?: string;
   subtitleUrl?: string;
+  subtitle_vtt?: string;
 }
 
 export interface Season {
@@ -30,6 +31,7 @@ export interface MediaItem {
   seasons?: Season[];
   videoUrl?: string;
   subtitleUrl?: string;
+  subtitle_vtt?: string;
   featured?: boolean;
   trending?: boolean;
   isUpcoming?: boolean;
