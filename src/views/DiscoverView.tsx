@@ -18,6 +18,9 @@ export default function DiscoverView({
 }: DiscoverViewProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const queryParam = searchParams.get('q') || "";
+  
   const [quality, setQuality] = useState("All");
   const [genre, setGenre] = useState(location.state?.genre || "All");
   const [year, setYear] = useState(location.state?.year || "All");
@@ -35,7 +38,7 @@ export default function DiscoverView({
     "Horror",
     "Thriller",
   ];
-  const years = ["All", "2026", "2025", "2024", "2019", "2005"];
+  const years = ["All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2005"];
   const countries = [
     "All",
     "USA",
@@ -57,7 +60,9 @@ export default function DiscoverView({
   const qualities = ["All", "HD", "CAM"];
 
   const filteredMovies = useMemo(() => {
-    const combined = [...customMedia.filter((m) => m.type === "MOVIE")];
+    // Only search through all customMedia (both movie and tv-series) when there's a search term
+    const combined = queryParam ? [...customMedia] : [...customMedia.filter((m) => m.type === "MOVIE")];
+    
     return combined.filter((movie) => {
       if (quality !== "All" && movie.quality !== quality) return false;
       if (genre !== "All") {
@@ -70,9 +75,16 @@ export default function DiscoverView({
       if (country !== "All" && movie.country !== country) return false;
       if (network !== "All" && movie.network !== network) return false;
       if (parseFloat(movie.rating as string) < rating) return false;
+      
+      if (queryParam) {
+        const titleMatch = movie.title?.toLowerCase().includes(queryParam.toLowerCase());
+        const descMatch = movie.description?.toLowerCase().includes(queryParam.toLowerCase());
+        if (!titleMatch && !descMatch) return false;
+      }
+      
       return true;
     });
-  }, [quality, genre, year, rating, country, network, customMedia]);
+  }, [quality, genre, year, rating, country, network, customMedia, queryParam]);
 
   const selectClassName =
     "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
@@ -240,7 +252,7 @@ export default function DiscoverView({
         </div>
       </div>
 
-      <SectionHeader title={t("discover.title", "Discover Movies")} />
+      <SectionHeader title={queryParam ? `Search Results for "${queryParam}"` : t("discover.title", "Discover Movies")} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
         {filteredMovies.length > 0 ? (

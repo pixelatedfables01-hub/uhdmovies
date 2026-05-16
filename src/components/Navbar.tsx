@@ -14,6 +14,7 @@ import {
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { User } from "firebase/auth";
 import { auth } from "../firebase";
 import { useTranslation } from "react-i18next";
@@ -105,6 +106,8 @@ export default function Navbar({
     }
   }, []);
 
+  const navigate = useNavigate();
+
   const handleSearchCommit = (query: string) => {
     if (!query.trim()) return;
     const q = query.trim();
@@ -114,6 +117,9 @@ export default function Navbar({
     );
     setRecentSearches(updatedSearches);
     localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
+    setIsSearchOpen(false);
+    setIsMobileSearchOpen(false);
+    navigate(`/discover?q=${encodeURIComponent(q)}`);
   };
 
   useEffect(() => {

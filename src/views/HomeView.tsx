@@ -1,6 +1,7 @@
 import { ViewState, MediaItem } from '../types';
 import { Search, Star, TrendingUp } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
@@ -38,12 +39,15 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
     }
   }, []);
 
+  const navigate = useNavigate();
+
   const handleSearchCommit = (query: string) => {
     if (!query.trim()) return;
     const q = query.trim();
     const updatedSearches = [q, ...recentSearches.filter((s) => s !== q)].slice(0, 5);
     setRecentSearches(updatedSearches);
     localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
+    navigate(`/discover?q=${encodeURIComponent(q)}`);
   };
 
   useEffect(() => {
