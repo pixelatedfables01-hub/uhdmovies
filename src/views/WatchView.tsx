@@ -82,6 +82,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [isArticleExpanded, setIsArticleExpanded] = useState(false);
 
   const handleShare = () => {
     setIsShareModalOpen(true);
@@ -973,16 +974,29 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               </button>
             </div>
 
-            <div 
-              id="movie-description-container" 
-              className="text-sm leading-relaxed text-gray-300"
-            >
-              {item.articleBody ? (
-                <div className="markdown-body">
-                  <Markdown>{item.articleBody}</Markdown>
-                </div>
-              ) : (
-                item.description || "No description available."
+            <div>
+              <div 
+                id="movie-description-container" 
+                className={`text-sm leading-relaxed text-gray-300 relative ${!isArticleExpanded && item.articleBody ? 'max-h-[150px] overflow-hidden' : ''}`}
+              >
+                {item.articleBody ? (
+                  <div className="markdown-body">
+                    <Markdown>{item.articleBody}</Markdown>
+                  </div>
+                ) : (
+                  item.description || "No description available."
+                )}
+                {!isArticleExpanded && item.articleBody && (
+                  <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#161616] to-transparent pointer-events-none"></div>
+                )}
+              </div>
+              {item.articleBody && (
+                <button 
+                  onClick={() => setIsArticleExpanded(!isArticleExpanded)}
+                  className="mt-2 text-red-500 hover:text-red-400 text-sm font-semibold focus:outline-none transition-colors"
+                >
+                  {isArticleExpanded ? "Show Less" : "Read More..."}
+                </button>
               )}
             </div>
           </div>
