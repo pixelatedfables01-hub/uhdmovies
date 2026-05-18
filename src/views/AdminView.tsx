@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import SectionHeader from '../components/SectionHeader';
-import { useMediaData, auth } from '../firebase';
-import { MediaItem } from '../types';
-import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert, Settings } from 'lucide-react';
+import { useMediaData, useBlogData, auth } from '../firebase';
+import { MediaItem, BlogPost } from '../types';
+import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert, Settings, FileText } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
@@ -10,23 +10,41 @@ import MediaList from '../components/admin/MediaList';
 import MediaForm from '../components/admin/MediaForm';
 import ReportList from '../components/admin/ReportList';
 import AdminSettings from '../components/admin/AdminSettings';
+import BlogList from '../components/admin/BlogList';
+import BlogForm from '../components/admin/BlogForm';
 
-type AdminTab = 'dashboard' | 'movies' | 'tv' | 'reports' | 'settings';
+type AdminTab = 'dashboard' | 'movies' | 'tv' | 'reports' | 'settings' | 'blog';
 
 export default function AdminView() {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [addingType, setAddingType] = useState<'MOVIE' | 'TV'>('MOVIE');
+  const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null);
+  const [isAddingBlog, setIsAddingBlog] = useState(false);
   
   const { data: media, loading } = useMediaData();
+  const { data: blogs, loading: blogsLoading } = useBlogData();
 
-  if (loading) {
+  if (loading || blogsLoading) {
     return <div className="flex-grow flex items-center justify-center p-8 text-white font-bold text-xl">Loading Dashboard...</div>;
   }
 
   // Determine what main content to render based on state
   const renderContent = () => {
+    if (editingBlog || isAddingBlog) {
+      return (
+        <BlogForm
+          initialData={editingBlog}
+          onClose={() => {
+            setEditingBlog(null);
+            setIsAddingBlog(false);
+          }}
+          mediaItems={media}
+        />
+      );
+    }
+    
     if (editingItem || isAdding) {
       return (
         <MediaForm 
@@ -57,6 +75,12 @@ export default function AdminView() {
                  onEdit={(item) => setEditingItem(item)} 
                  onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
                />;
+      case 'blog':
+        return <BlogList
+                 blogs={blogs}
+                 onEdit={(item) => setEditingBlog(item)}
+                 onAddNew={() => setIsAddingBlog(true)}
+               />;
       case 'reports':
         return <ReportList />;
       case 'settings':
@@ -70,6 +94,7 @@ export default function AdminView() {
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'movies' as AdminTab, label: 'Movies', icon: <Film className="w-5 h-5" /> },
     { id: 'tv' as AdminTab, label: 'TV Shows', icon: <Tv className="w-5 h-5" /> },
+    { id: 'blog' as AdminTab, label: 'Blog', icon: <FileText className="w-5 h-5" /> },
     { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> },
     { id: 'settings' as AdminTab, label: 'Settings', icon: <Settings className="w-5 h-5" /> }
   ];
@@ -90,7 +115,7 @@ export default function AdminView() {
           {menuItems.map(item => (
             <button
               key={item.id}
-              onClick={() => { setActiveTab(item.id); setEditingItem(null); setIsAdding(false); }}
+              onClick={() => { setActiveTab(item.id); setEditingItem(null); setIsAdding(false); setEditingBlog(null); setIsAddingBlog(false); }}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding ? 'bg-red-600/10 text-red-500' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
             >
               {item.icon}

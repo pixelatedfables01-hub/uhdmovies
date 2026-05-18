@@ -22,6 +22,9 @@ const WatchView = lazy(() => import('./views/WatchView'));
 const AdminView = lazy(() => import('./views/AdminView'));
 const DmcaView = lazy(() => import('./views/DmcaView'));
 const DisclaimerView = lazy(() => import('./views/DisclaimerView'));
+const NotFoundView = lazy(() => import('./views/NotFoundView'));
+const BlogListView = lazy(() => import('./views/BlogListView'));
+const BlogPostView = lazy(() => import('./views/BlogPostView'));
 const LoginModal = lazy(() => import('./components/LoginModal'));
 
 export default function App() {
@@ -59,6 +62,7 @@ export default function App() {
                     : location.pathname.startsWith('/tv-series') ? 'tv-series'
                     : location.pathname.startsWith('/channels') ? 'channels'
                     : location.pathname.startsWith('/admin') ? 'admin'
+                    : location.pathname.startsWith('/blog') ? 'blog'
                     : location.pathname.startsWith('/movie') || location.pathname.startsWith('/tv') ? 'watch'
                     : 'home';
 
@@ -92,8 +96,11 @@ export default function App() {
               <Route path="/admin" element={<AdminView />} />
               <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
               <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+              <Route path="/blog" element={<BlogListView />} />
+              <Route path="/blog/:slug" element={<BlogPostView />} />
               <Route path="/dmca" element={<DmcaView />} />
               <Route path="/disclaimer" element={<DisclaimerView />} />
+              <Route path="*" element={<NotFoundView />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>

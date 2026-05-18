@@ -12,7 +12,7 @@ interface SEOProps {
 
 export default function SEO({ title, description, type = 'website', item, url, keywords }: SEOProps) {
   const siteName = "MovieZen";
-  const defaultDescription = "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
+  const defaultDescription = "MovieZen is one of the best free movie streaming websites. Discover free online movie streaming sites in HD without registration. Fast, secure, and updated daily.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -40,7 +40,16 @@ export default function SEO({ title, description, type = 'website', item, url, k
     ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)
     : (description || defaultDescription);
 
-  const defaultKeywords = ["watch movies online", "free movies", "HD movies", "stream tv shows", "watch online free"];
+  const defaultKeywords = [
+    "free movie streaming websites", 
+    "free online movie streaming sites", 
+    "free sites to watch movies",
+    "watch movies online", 
+    "free movies", 
+    "HD movies", 
+    "stream tv shows", 
+    "watch online free"
+  ];
   const formattedKeywords = item 
     ? (item.keywords && item.keywords.length > 0 ? item.keywords : ["watch " + item.title + " free online", item.title + " " + (item.year || "") + " full movie HD", "free streaming no signup", "no registration required", item.title + " 1080p free", "watch without geoblocking", (item.genres && item.genres.length > 0 ? item.genres[0] : item.genre) || ""].filter(Boolean))
     : (keywords || defaultKeywords);
@@ -113,6 +122,35 @@ export default function SEO({ title, description, type = 'website', item, url, k
     }
   }
 
+  // Prepare Breadcrumbs Schema
+  let breadcrumbSchema = null;
+  if (item && currentUrl) {
+    breadcrumbSchema = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": currentUrl.split('/').slice(0, 3).join('/') // Extracts origin like https://moviezen.me
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": item.type === 'MOVIE' ? 'Movies' : 'TV Shows',
+          "item": `${currentUrl.split('/').slice(0, 3).join('/')}/${item.type === 'MOVIE' ? 'movies' : 'tv-series'}`
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": item.title,
+          "item": currentUrl
+        }
+      ]
+    };
+  }
+
   return (
     <Helmet>
       {/* Primary Meta Tags */}
@@ -145,6 +183,9 @@ export default function SEO({ title, description, type = 'website', item, url, k
       {/* JSON-LD Schema */}
       {schemaData && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
+      )}
+      {breadcrumbSchema && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       )}
     </Helmet>
   );

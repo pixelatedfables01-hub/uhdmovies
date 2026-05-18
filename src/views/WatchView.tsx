@@ -2,11 +2,8 @@ import { MediaItem } from "../types";
 import {
   Play,
   Flag,
-  X as CloseIcon,
   ChevronLeft,
   Plus,
-  MessageCircle,
-  Send,
   Check,
   Share2,
 } from "lucide-react";
@@ -660,6 +657,27 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       />
 
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
+        {/* Breadcrumb Navigation */}
+        <div className="w-full max-w-6xl mb-4 text-sm text-gray-400 flex flex-wrap items-center gap-2">
+          <button onClick={() => navigate('/')} className="hover:text-white transition-colors">Home</button>
+          <span className="text-gray-600">/</span>
+          <button onClick={() => navigate(item.type === 'MOVIE' ? '/movies' : '/tv-series')} className="hover:text-white transition-colors">
+            {item.type === 'MOVIE' ? 'Movies' : 'TV Shows'}
+          </button>
+          <span className="text-gray-600">/</span>
+          {isSeries && selectedSeason ? (
+            <>
+              <button onClick={onBack} className="hover:text-white transition-colors text-left truncate max-w-[150px] sm:max-w-[200px]">{item.title}</button>
+              <span className="text-gray-600">/</span>
+              <span className="text-gray-300 whitespace-nowrap">Season {selectedSeason.seasonNumber}</span>
+              <span className="text-gray-600">/</span>
+              <span className="text-white font-medium whitespace-nowrap">Episode {selectedEpisode?.episodeNumber}</span>
+            </>
+          ) : (
+            <span className="text-white font-medium truncate max-w-[200px] sm:max-w-xs">{item.title}</span>
+          )}
+        </div>
+
         {/* Top filter bar */}
         <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
@@ -851,14 +869,11 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           </button>
 
           <div className="flex gap-2">
-            <button aria-label="Share on X" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-black hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] flex items-center justify-center transition-all duration-300 text-gray-400 hover:text-white hover:scale-[1.1]">
-              <CloseIcon className="w-4 h-4" /> {/* X icon */}
-            </button>
-            <button aria-label="Share on WhatsApp" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-red-500">
-              <MessageCircle className="w-4 h-4" /> {/* WhatsApp fallback */}
-            </button>
-            <button aria-label="Share on Telegram" className="w-10 h-10 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] hover:bg-[#222] flex items-center justify-center transition-colors text-gray-400 hover:text-blue-500">
-              <Send className="w-4 h-4" /> {/* Telegram fallback */}
+            <button 
+              onClick={handleShare}
+              className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+            >
+              <Share2 className="w-4 h-4" /> Share
             </button>
           </div>
         </div>

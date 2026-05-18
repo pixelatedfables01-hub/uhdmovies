@@ -205,12 +205,13 @@ export default function Navbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const navItems: { label: string; view: ViewState }[] = [
+  const navItems: { label: string; view: ViewState | "blog" }[] = [
     { label: t("nav.home", "Home"), view: "home" },
     { label: t("nav.discover", "Discover"), view: "discover" },
     { label: t("nav.movies", "Movies"), view: "movies" },
     { label: t("nav.tv_series", "TV Series"), view: "tv-series" },
     { label: t("nav.channels", "Channels"), view: "channels" },
+    { label: t("nav.blog", "Blog"), view: "blog" },
   ];
 
   if (isAdmin) {

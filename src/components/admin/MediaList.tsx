@@ -48,6 +48,10 @@ export default function MediaList({
     if (search && !m.title.toLowerCase().includes(search.toLowerCase()))
       return false;
     return true;
+  }).sort((a, b) => {
+    const timeA = a.createdAt ? (typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : (a.createdAt.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt).getTime())) : 0;
+    const timeB = b.createdAt ? (typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : (b.createdAt.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt).getTime())) : 0;
+    return timeB - timeA;
   });
 
   const handleDelete = async (id: string, title: string) => {
@@ -208,7 +212,7 @@ export default function MediaList({
               {filteredMedia.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="p-12 text-center text-gray-500 font-medium"
                   >
                     No items found matching your criteria.

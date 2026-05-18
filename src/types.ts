@@ -46,6 +46,22 @@ export interface MediaItem {
   trailerUrl?: string;
 }
 
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  content: string; // Markdown content
+  excerpt?: string;
+  imageUrl?: string;
+  author: string;
+  createdAt?: any;
+  seoTitle?: string;
+  metaDescription?: string;
+  keywords?: string[];
+  status: "Published" | "Draft";
+  relatedMediaIds?: string[];
+}
+
 export type ViewState =
   | "home"
   | "discover"
@@ -53,4 +69,5 @@ export type ViewState =
   | "tv-series"
   | "channels"
   | "watch"
-  | "admin";
+  | "admin"
+  | "blog";

@@ -49,7 +49,7 @@ function translateSchemaForOpenRouter(schema: any): any {
   return newSchema;
 }
 
-async function callGeminiApi(prompt: string, schema: any) {
+export async function callGeminiApi(prompt: string, schema: any) {
   let keysStr = localStorage.getItem("AI_API_KEYS");
   if (!keysStr) {
     // Fallback migration check
@@ -486,6 +486,7 @@ export default function MediaForm({
   };
 
   const [isGeneratingSEO, setIsGeneratingSEO] = useState(false);
+  const [targetKeyword, setTargetKeyword] = useState("");
   const [isGeneratingSchema, setIsGeneratingSchema] = useState(false);
 
   const handleSchemaGenerate = async () => {
@@ -550,7 +551,7 @@ I need an engaging, fiercely SEO-optimized article and metadata for a movie/TV s
 
 Topic Details:
 - Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
-- Primary Keyword: where to watch ${formData.title} free
+- Primary Keyword: ${targetKeyword.trim() || `where to watch ${formData.title} free`}
 - Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online, streaming, full movie HD, subtitles
 
 Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody to ensure a beautiful and structured Markdown output:
@@ -1227,23 +1228,32 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                 <Sparkles className="w-32 h-32 text-blue-400" />
               </div>
               
-              <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4 relative z-10">
-                <div>
+              <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4 relative z-10 w-full">
+                <div className="flex-1">
                   <h3 className="text-xl font-bold text-white flex items-center gap-2">
                     <Search className="w-5 h-5 text-blue-400" />
                     Advanced SEO Configuration
                   </h3>
                   <p className="text-slate-400 text-sm mt-1">Optimize metadata to rank #1 on Google.</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSEOGenerate}
-                  disabled={isGeneratingSEO || !formData.title}
-                  className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-bold text-sm transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] flex items-center gap-2 transform hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  {isGeneratingSEO ? <Loader className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  {isGeneratingSEO ? "Generating AI SEO..." : "Auto-Generate SEO with Gemini"}
-                </button>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+                  <input
+                    type="text"
+                    value={targetKeyword}
+                    onChange={(e) => setTargetKeyword(e.target.value)}
+                    placeholder={`e.g. where to watch ${formData.title || 'movie'} free`}
+                    className="bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSEOGenerate}
+                    disabled={isGeneratingSEO || !formData.title}
+                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-bold text-sm transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
+                  >
+                    {isGeneratingSEO ? <Loader className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    {isGeneratingSEO ? "Generating AI SEO..." : "Generate SEO"}
+                  </button>
+                </div>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">

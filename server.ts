@@ -106,6 +106,41 @@ const generateMetaTags = (item: any, url: string) => {
     schemaOrgString = JSON.stringify(schemaOrg);
   }
 
+  let breadcrumbSchemaString = "";
+  if (url) {
+    try {
+      const urlObj = new URL(url);
+      const origin = urlObj.origin;
+      const breadcrumbSchema = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": origin
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": item.type === "MOVIE" ? "Movies" : "TV Shows",
+            "item": `${origin}/${item.type === "MOVIE" ? "movies" : "tv-series"}`
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": item.title,
+            "item": url
+          }
+        ]
+      };
+      breadcrumbSchemaString = `\n    <script type="application/ld+json">\n      ${JSON.stringify(breadcrumbSchema)}\n    </script>`;
+    } catch (e) {
+      console.error("Invalid URL for breadcrumbs schema:", url);
+    }
+  }
+
   const meta = `
     <title>${title}</title>
     <link rel="canonical" href="${url}" />
@@ -127,7 +162,7 @@ const generateMetaTags = (item: any, url: string) => {
     <meta property="twitter:image" content="${image}">
     <script type="application/ld+json">
       ${schemaOrgString}
-    </script>
+    </script>${breadcrumbSchemaString}
   `;
 
   const content = `
@@ -187,6 +222,11 @@ async function startServer() {
     <loc>${domain}/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${domain}/blog</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
   </url>`;
 
       querySnapshot.forEach((docSnapshot) => {
@@ -197,6 +237,20 @@ async function startServer() {
   <url>
     <loc>${domain}/${typePath}/${urlPath}</loc>
     <lastmod>${item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString()}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>`;
+      });
+
+      const blogSnapshot = await getDocs(
+        query(collection(db, "blogs"), where("status", "==", "Published"))
+      );
+      blogSnapshot.forEach((docSnapshot) => {
+        const item = docSnapshot.data();
+        xml += `
+  <url>
+    <loc>${domain}/blog/${item.slug || docSnapshot.id}</loc>
+    <lastmod>${item.updatedAt?.toDate ? item.updatedAt.toDate().toISOString() : (item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString())}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`;
@@ -315,31 +369,80 @@ async function startServer() {
       } catch (err) {
         console.error("Error applying SEO metadata:", err);
       }
+    } else if (req.originalUrl.startsWith("/blog/") && db) {
+      try {
+        const id = req.originalUrl.split("/").pop();
+        if (id) {
+          const pathId = id.split("?")[0];
+          let blogItem = null;
+
+          const slugQuery = query(
+            collection(db, "blogs"),
+            where("slug", "==", pathId),
+            limit(1)
+          );
+          const slugSnap = await getDocs(slugQuery);
+          if (!slugSnap.empty) {
+            blogItem = slugSnap.docs[0].data();
+          }
+
+          if (blogItem) {
+            const bTitle = blogItem.seoTitle || blogItem.title;
+            const bDesc = blogItem.metaDescription || blogItem.excerpt || "";
+            const bKeywords = blogItem.keywords ? blogItem.keywords.join(", ") : "";
+            const bImg = blogItem.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
+            
+            const meta = `
+              <title>${bTitle}</title>
+              <link rel="canonical" href="${canonicalUrl}" />
+              <meta name="description" content="${bDesc}" />
+              <meta name="keywords" content="${bKeywords}" />
+              <meta property="og:title" content="${bTitle}" />
+              <meta property="og:description" content="${bDesc}" />
+              <meta property="og:image" content="${bImg}" />
+              <meta property="og:url" content="${canonicalUrl}" />
+              <meta property="og:type" content="article" />
+              <meta name="twitter:title" content="${bTitle}" />
+              <meta name="twitter:description" content="${bDesc}" />
+              <meta name="twitter:image" content="${bImg}" />
+            `;
+            
+            resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
+            resultHtml = resultHtml.replace(/<title>.*?<\/title>/, "");
+            resultHtml = resultHtml.replace(
+              "<body>",
+              `<body>\n<div id="ssr-content" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;"><h1>${blogItem.title}</h1><p>${blogItem.content}</p></div>`,
+            );
+          }
+        }
+      } catch (err) {
+        console.error("Error applying blog SEO metadata:", err);
+      }
     } else {
-      let title = "MovieZen - Watch Free Movies & TV Shows Online";
+      let title = "Top Free Movie Streaming Websites | MovieZen Free Sites to Watch Movies";
       let desc =
-        "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
+        "MovieZen is one of the best free movie streaming websites. Discover free online movie streaming sites to watch HD movies & TV shows online with no sign-up.";
       let keywords =
-        "watch movies online, free movies, 123movies, fmovies, yesmovies, putlocker, free tv shows, streaming, moviezen";
+        "free movie streaming websites, free online movie streaming sites, free sites to watch movies, watch movies online, free movies, streaming";
 
       if (req.originalUrl.startsWith("/movies")) {
-        title = "Watch HD Movies Online Free - No Sign Up | MovieZen";
+        title = "Best Free Movie Streaming Websites for HD Movies | MovieZen";
         desc =
-          "Watch the latest movies online for free in 1080p/720p HD. Explore thousands of free movies by genre, year, or popularity with fast streaming links.";
+          "Looking for free movie streaming websites? MovieZen is your go-to among free online movie streaming sites to watch HD movies online for free in 1080p/720p with no sign-up.";
         keywords =
-          "watch free movies, free movies streaming, 123movies, fmovies, watch movies online no sign up, moviezen movies";
+          "free movie streaming websites, free sites to watch movies, free movies streaming, watch movies online no sign up, top free movie sites";
       } else if (req.originalUrl.startsWith("/tv-series")) {
-        title = "Watch Free TV Series Online - Full Episodes HD | MovieZen";
+        title = "Top Free Online Movie Streaming Sites for TV Series | MovieZen";
         desc =
-          "Watch full episodes of your favorite TV shows online for free in HD. Fast streaming, daily updates of the latest TV series. No account needed.";
+          "Discover one of the top free online movie streaming sites. Watch full episodes of your favorite TV shows online for free in HD on free sites to watch movies.";
         keywords =
-          "watch tv shows online, free tv series, stream tv shows free, streaming tv, fmovies tv, 123movies tv, putlocker tv series";
+          "free movie streaming websites, free online movie streaming sites, watch tv series free, free tv streaming, watch full episodes online, watch tv shows online, free tv series, stream tv shows free";
       } else if (req.originalUrl.startsWith("/discover")) {
-        title = "Discover Trending Movies & TV Shows | MovieZen";
+        title = "Discover Trending on Free Movie Streaming Websites | MovieZen";
         desc =
-          "Find the hottest trending movies and top-rated TV series. Explore personalized recommendations and discover what to watch next.";
+          "Find the hottest trending movies and top-rated TV series on one of the top free movie streaming websites. Discover what to watch next on free sites to watch movies.";
         keywords =
-          "discover movies, find tv shows, trending movies, top rated tv series, movie recommendations, moviezen discover";
+          "free movie streaming websites, free sites to watch movies, discover movies, find tv shows, trending movies, movie recommendations";
       }
 
       const metaTags = `
@@ -359,6 +462,25 @@ async function startServer() {
     return resultHtml;
   };
 
+  const isValidRoute = (url: string) => {
+    const p = url.split("?")[0].split("#")[0];
+    const validPaths = [
+      /^\/$/,
+      /^\/discover\/?$/,
+      /^\/movies\/?$/,
+      /^\/tv-series\/?$/,
+      /^\/channels\/?$/,
+      /^\/admin\/?$/,
+      /^\/movie\/[^\/]+$/,
+      /^\/tv\/[^\/]+$/,
+      /^\/blog\/?$/,
+      /^\/blog\/[^\/]+$/,
+      /^\/dmca\/?$/,
+      /^\/disclaimer\/?$/
+    ];
+    return validPaths.some((regex) => regex.test(p));
+  };
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -375,7 +497,8 @@ async function startServer() {
         );
         let html = await vite.transformIndexHtml(req.originalUrl, template);
         html = await renderDynamicSEO(req, html);
-        res.status(200).set({ "Content-Type": "text/html" }).end(html);
+        const status = isValidRoute(req.originalUrl) ? 200 : 404;
+        res.status(status).set({ "Content-Type": "text/html" }).end(html);
       } catch (e: any) {
         vite.ssrFixStacktrace(e);
         next(e);
@@ -398,8 +521,8 @@ async function startServer() {
           "Cache-Control",
           "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
         );
-
-        res.send(html);
+        const status = isValidRoute(req.originalUrl) ? 200 : 404;
+        res.status(status).send(html);
       } catch (e) {
         res.status(500).end();
       }
