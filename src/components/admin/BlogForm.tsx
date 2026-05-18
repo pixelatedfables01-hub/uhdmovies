@@ -109,8 +109,9 @@ Please generate the content matching the requested JSON schema. Follow this stru
           excerpt: result.excerpt || prev.excerpt,
           seoTitle: result.seoTitle || prev.seoTitle,
           metaDescription: result.metaDescription || prev.metaDescription,
-          keywords: result.keywords || prev.keywords,
+          keywords: [targetKeyword, ...(result.keywords || prev.keywords || [])].filter((v, i, a) => a.indexOf(v) === i),
           content: cleanContent || prev.content,
+          imageUrl: `https://image.pollinations.ai/prompt/${encodeURIComponent(targetKeyword + ' movie cinematic')}?width=1200&height=630&nologo=true`
         }));
         
         if (result.title) {

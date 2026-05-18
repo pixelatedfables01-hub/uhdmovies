@@ -392,6 +392,19 @@ async function startServer() {
             const bKeywords = blogItem.keywords ? blogItem.keywords.join(", ") : "";
             const bImg = blogItem.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
             
+            const schemaOrg = {
+              "@context": "https://schema.org",
+              "@type": "BlogPosting",
+              "headline": bTitle,
+              "image": bImg,
+              "author": {
+                "@type": "Person",
+                "name": blogItem.author || "MovieZen Admin"
+              },
+              "description": bDesc,
+              "datePublished": blogItem.createdAt?.toDate ? blogItem.createdAt.toDate().toISOString() : new Date().toISOString()
+            };
+
             const meta = `
               <title>${bTitle}</title>
               <link rel="canonical" href="${canonicalUrl}" />
@@ -402,9 +415,13 @@ async function startServer() {
               <meta property="og:image" content="${bImg}" />
               <meta property="og:url" content="${canonicalUrl}" />
               <meta property="og:type" content="article" />
+              <meta name="twitter:card" content="summary_large_image" />
               <meta name="twitter:title" content="${bTitle}" />
               <meta name="twitter:description" content="${bDesc}" />
               <meta name="twitter:image" content="${bImg}" />
+              <script type="application/ld+json">
+                ${JSON.stringify(schemaOrg)}
+              </script>
             `;
             
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);

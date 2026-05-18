@@ -93,7 +93,7 @@ export default function BlogPostView() {
       <div className="w-full relative bg-[#111] border-b border-[#222]">
         {blog.imageUrl && (
           <div className="absolute inset-0">
-            <img src={blog.imageUrl} alt={blog.title} className="w-full h-full object-cover" />
+            <img src={blog.imageUrl} alt={blog.keywords?.[0] || blog.title} className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/80 to-transparent" />
           </div>
         )}

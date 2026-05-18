@@ -14,6 +14,7 @@ export interface Season {
 
 export interface MediaItem {
   id: string;
+  slug?: string;
   title: string;
   year: string;
   duration?: string;

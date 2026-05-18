@@ -30,6 +30,8 @@ export default function MoviesView({
   const [genre, setGenre] = useState("All");
   const [quality, setQuality] = useState("All");
   const [sortBy, setSortBy] = useState("Default");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 24;
 
   const combinedMovies = [...customMedia.filter((m) => m.type === "MOVIE")];
   
@@ -64,6 +66,19 @@ export default function MoviesView({
 
     return result;
   }, [combinedMovies, searchTerm, genre, quality, sortBy]);
+
+  // Reset page when filters change
+  useMemo(() => {
+    setCurrentPage(1);
+  }, [searchTerm, genre, quality, sortBy]);
+
+  const totalPages = Math.ceil(filteredMovies.length / itemsPerPage);
+  const currentMovies = filteredMovies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Use featured movies or trending for hero slider, fallback to top 10
   let heroItems = combinedMovies.filter((m) => m.featured || m.trending);
@@ -175,8 +190,8 @@ export default function MoviesView({
       <SectionHeader title={t("movies.latest", "Latest Movies")} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10" role="list" aria-label="Movies list">
-        {filteredMovies.length > 0 ? (
-          filteredMovies.map((movie) => (
+        {currentMovies.length > 0 ? (
+          currentMovies.map((movie) => (
             <div key={movie.id} role="listitem">
               <MovieCard
                 item={movie}
@@ -191,13 +206,52 @@ export default function MoviesView({
         )}
       </div>
 
-      {filteredMovies.length > 0 && (
-        <div className="mt-12 flex justify-center">
-          <button 
-            className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#333] text-white px-10 py-3 rounded-md font-semibold transition-colors focus:ring-2 focus:ring-white focus:outline-none"
-            aria-label={t("movies.load_more", "Load More")}
+      {totalPages > 1 && (
+        <div className="mt-12 flex justify-center items-center gap-2">
+          <button
+            onClick={() => paginate(currentPage - 1)}
+            disabled={currentPage === 1}
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
-            {t("movies.load_more", "Load More")}
+            Previous
+          </button>
+          
+          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none no-scrollbar">
+            {Array.from({ length: totalPages }).map((_, index) => {
+              // Simple pagination logic to show limited page numbers
+              if (
+                totalPages > 7 &&
+                index !== 0 &&
+                index !== totalPages - 1 &&
+                Math.abs(currentPage - 1 - index) > 1
+              ) {
+                if (Math.abs(currentPage - 1 - index) === 2) {
+                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-500">...</span>;
+                }
+                return null;
+              }
+              return (
+                <button
+                  key={index}
+                  onClick={() => paginate(index + 1)}
+                  className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
+                    currentPage === index + 1
+                      ? 'bg-red-600 border-red-600 text-white'
+                      : 'bg-[#1a1a1a] border-[#333] text-gray-400 hover:bg-[#222] hover:text-white'
+                  } transition-colors flex items-center justify-center`}
+                >
+                  {index + 1}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => paginate(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+          >
+            Next
           </button>
         </div>
       )}

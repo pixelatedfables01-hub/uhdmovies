@@ -48,6 +48,7 @@ interface FirestoreErrorInfo {
   };
 }
 
+// function handleFirestoreError
 function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -71,7 +72,7 @@ function handleFirestoreError(
     path,
   };
   console.error("Firestore Error: ", JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  return errInfo;
 }
 
 // Function to save submission

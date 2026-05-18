@@ -189,7 +189,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                             <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
                               <img
                                 src={item.imageUrl}
-                                alt={item.title}
+                                alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} Free Online`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                 loading="lazy"
                               />
