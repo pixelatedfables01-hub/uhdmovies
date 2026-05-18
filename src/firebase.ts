@@ -108,6 +108,7 @@ export async function saveReport(mediaItemId: string, reason: string, details?: 
     return true;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, pathForWrite);
+    throw error;
   }
 }
 
@@ -130,6 +131,7 @@ export async function saveToWatchlist(mediaItemId: string) {
     return true;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, pathForWrite);
+    throw error;
   }
 }
 

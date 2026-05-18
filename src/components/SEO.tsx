@@ -14,7 +14,22 @@ export default function SEO({ title, description, type = 'website', item, url, k
   const siteName = "MovieZen";
   const defaultDescription = "Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated.";
   
-  const currentUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
+  const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
+  let currentUrl = rawUrl;
+  if (rawUrl) {
+    try {
+      // Clean up URL to remove query parameters and hashes for canonical tag
+      const urlObj = new URL(rawUrl);
+      currentUrl = `${urlObj.origin}${urlObj.pathname}`;
+      // Force canonical domain if needed, but origins handles http->https often
+      // If we want to strictly enforce the production domain:
+      if (currentUrl.includes('moviezen.onrender.com') || currentUrl.includes('moviezen.netlify.app')) {
+        currentUrl = currentUrl.replace(/https?:\/\/[^\/]+/, 'https://moviezen.me');
+      }
+    } catch (e) {
+      currentUrl = rawUrl.split('?')[0].split('#')[0];
+    }
+  }
 
   // Base details based on item
   const formattedTitle = item 
