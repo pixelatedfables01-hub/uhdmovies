@@ -95,7 +95,15 @@ export default function SEO({ title, description, type = 'website', item, url, k
     "@type": "WebSite",
     "name": "MovieZen",
     "alternateName": ["Movie Zen", "MovieZen Stream"],
-    "url": "https://moviezen.me/"
+    "url": "https://moviezen.me/",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": "https://moviezen.me/discover?q={search_term_string}"
+      },
+      "query-input": "required name=search_term_string"
+    }
   };
 
   if (item) {
