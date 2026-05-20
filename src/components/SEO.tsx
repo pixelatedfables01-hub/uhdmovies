@@ -12,7 +12,7 @@ interface SEOProps {
 
 export default function SEO({ title, description, type = 'website', item, url, keywords }: SEOProps) {
   const siteName = "MovieZen";
-  const defaultDescription = "MovieZen is one of the best free movie streaming websites. Discover free online movie streaming sites in HD without registration. Fast, secure, and updated daily.";
+  const defaultDescription = "Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -21,6 +21,9 @@ export default function SEO({ title, description, type = 'website', item, url, k
       // Clean up URL to remove query parameters and hashes for canonical tag
       const urlObj = new URL(rawUrl);
       let pathname = urlObj.pathname;
+      if (pathname.length > 1 && pathname.endsWith('/')) {
+        pathname = pathname.slice(0, -1);
+      }
       
       // Enforce slug-based canonical for media items
       if (item && item.type) {
@@ -34,8 +37,8 @@ export default function SEO({ title, description, type = 'website', item, url, k
       currentUrl = `${urlObj.origin}${pathname}`;
       // Force canonical domain if needed, but origins handles http->https often
       // If we want to strictly enforce the production domain:
-      if (currentUrl.includes('moviezen.onrender.com') || currentUrl.includes('moviezen.netlify.app')) {
-        currentUrl = currentUrl.replace(/https?:\/\/[^\/]+/, 'https://moviezen.me');
+      if (currentUrl.includes('moviezen.onrender.com') || currentUrl.includes('moviezen.netlify.app') || currentUrl.includes('run.app') || currentUrl.includes('moviezen.me') || currentUrl.startsWith('http://moviezen.me')) {
+        currentUrl = currentUrl.replace(/^https?:\/\/[^\/]+/, 'https://moviezen.me');
       }
     } catch (e) {
       currentUrl = rawUrl.split('?')[0].split('#')[0];

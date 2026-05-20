@@ -112,8 +112,8 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
       <SEO 
-        title="MovieZen - Free Movie Streaming Websites & TV Shows" 
-        description="Looking for free movie streaming websites? MovieZen is one of the best free online movie streaming sites and free sites to watch movies in HD without registration."
+        title="Free Movie Streaming Websites | Free Sites to Watch Movies" 
+        description="Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily."
         keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "moviezen"]}
       />
       <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
@@ -121,12 +121,12 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
         <span className="text-white font-black text-4xl tracking-tighter">Zen</span>
       </div>
 
-      <h1 className="text-3xl md:text-4xl font-bold text-white mt-4 mb-2 text-center drop-shadow-lg">
-        {t("home.hero_title", "Watch Movies And Series for Free")}
+      <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-4 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
+        {t("home.hero_title", "Watch Free Movies & TV Shows Online in HD")}
       </h1>
-      <p className="text-gray-400 mb-10 text-center text-lg">
-        {t("home.hero_subtitle", "The best option for watching movies online in HD quality")}
-      </p>
+      <h2 className="text-sm sm:text-base md:text-lg text-gray-400 mb-8 max-w-2xl text-center leading-relaxed px-4">
+        {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}
+      </h2>
 
       <div className="flex w-full max-w-3xl gap-4 mb-6 relative group" ref={searchRef}>
         <div className="flex-grow relative">

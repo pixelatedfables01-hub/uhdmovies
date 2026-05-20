@@ -1,5 +1,6 @@
 import React from 'react';
 import SEO from '../components/SEO';
+import ObfuscatedEmail from '../components/ObfuscatedEmail';
 
 export default function DisclaimerView() {
   return (
@@ -56,7 +57,7 @@ export default function DisclaimerView() {
             us at:
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: contact@moviezen.com
+            Email: <ObfuscatedEmail user="contact" domain="moviezen.com" />
           </p>
         </div>
       </div>

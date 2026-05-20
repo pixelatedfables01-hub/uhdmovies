@@ -146,6 +146,7 @@ const generateMetaTags = (item: any, url: string) => {
   const meta = `
     <title data-rh="true">${title}</title>
     <link rel="canonical" href="${url}" data-rh="true" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true">
     <meta name="title" content="${title}" data-rh="true">
     <meta name="description" content="${desc}" data-rh="true">
     ${keywordsTags ? keywordsTags.replace('>', ' data-rh="true">') : ''}
@@ -185,6 +186,12 @@ async function startServer() {
 
   app.use(cors());
   app.use(express.json());
+
+  // Security Headers including HSTS
+  app.use((req, res, next) => {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    next();
+  });
 
   app.use((req, res, next) => {
     console.log(`[REQ] ${req.method} ${req.url}`);
@@ -331,13 +338,19 @@ async function startServer() {
     const domain = `${protocol}://${host}`;
 
     // Clean URL for canonical (remove query string and hash)
-    const cleanPath = req.originalUrl.split("?")[0].split("#")[0];
-    let canonicalDomain = domain;
+    let cleanPath = req.originalUrl.split("?")[0].split("#")[0];
+    if (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+      cleanPath = cleanPath.slice(0, -1);
+    }
+    
+    let canonicalDomain = domain.replace(/^http:\/\//i, 'https://');
 
     // Enforce production domain for canonical to prevent indexing render/netlify domains
     if (
       domain.includes("moviezen.onrender.com") ||
-      domain.includes("moviezen.netlify.app")
+      domain.includes("moviezen.netlify.app") ||
+      domain.includes("run.app") ||
+      domain.includes("moviezen.me")
     ) {
       canonicalDomain = "https://moviezen.me";
     }
@@ -439,6 +452,7 @@ async function startServer() {
             const meta = `
               <title data-rh="true">${bTitle}</title>
               <link rel="canonical" href="${blogCanonicalUrl}" data-rh="true" />
+              <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true" />
               <meta name="description" content="${bDesc}" data-rh="true" />
               <meta name="keywords" content="${bKeywords}" data-rh="true" />
               <meta property="og:title" content="${bTitle}" data-rh="true" />
@@ -466,9 +480,9 @@ async function startServer() {
         console.error("Error applying blog SEO metadata:", err);
       }
     } else {
-      let title = "Top Free Movie Streaming Websites | MovieZen Free Sites to Watch Movies";
+      let title = "Free Movie Streaming Websites | Free Sites to Watch Movies";
       let desc =
-        "MovieZen is one of the best free movie streaming websites. Discover free online movie streaming sites to watch HD movies & TV shows online with no sign-up.";
+        "Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily.";
       let keywords =
         "free movie streaming websites, free online movie streaming sites, free sites to watch movies, watch movies online, free movies, streaming";
 
@@ -495,6 +509,7 @@ async function startServer() {
       const metaTags = `
         <title data-rh="true">${title}</title>
         <link rel="canonical" href="${canonicalUrl}" data-rh="true" />
+        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true" />
         <meta name="title" content="${title}" data-rh="true">
         <meta name="description" content="${desc}" data-rh="true">
         <meta name="keywords" content="${keywords}" data-rh="true">
@@ -505,6 +520,11 @@ async function startServer() {
       `;
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
     }
+    // Fix Render Blocking CSS
+    resultHtml = resultHtml.replace(
+      /<link rel="stylesheet"([^>]+)>/g,
+      '<link rel="preload" as="style"$1 onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet"$1></noscript>'
+    );
     return resultHtml;
   };
 

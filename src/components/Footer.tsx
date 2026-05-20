@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import ObfuscatedEmail from "./ObfuscatedEmail";
 
 export default function Footer() {
   const { t } = useTranslation();
@@ -24,8 +25,8 @@ export default function Footer() {
           
           <div className="flex flex-col gap-2 text-sm text-gray-500">
              <div className="font-semibold text-gray-300">MovieZen Entertainment Ltd.</div>
-             <div>Email: <a href="mailto:contact@moviezen.com" className="hover:text-white transition-colors">contact@moviezen.com</a></div>
-             <div>Support: <a href="mailto:support@moviezen.com" className="hover:text-white transition-colors">support@moviezen.com</a></div>
+             <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="moviezen.com" /></div>
+             <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="moviezen.com" /></div>
           </div>
         </div>
 
@@ -69,7 +70,7 @@ export default function Footer() {
           <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h4>
           <ul className="space-y-3">
             <li>
-              <a href="mailto:contact@moviezen.com" className="text-sm hover:text-white transition-colors">{t("footer.contact", "Contact Us")}</a>
+              <ObfuscatedEmail user="contact" domain="moviezen.com" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
             </li>
             <li>
               <a href="#" className="text-sm hover:text-white transition-colors">{t("footer.faq", "FAQ & Help Center")}</a>
