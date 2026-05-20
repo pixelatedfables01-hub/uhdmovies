@@ -1032,12 +1032,15 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 id="movie-description-container" 
                 className={`text-sm leading-relaxed text-gray-300 relative ${!isArticleExpanded && item.articleBody ? 'max-h-[150px] overflow-hidden' : ''}`}
               >
+                {item.description && (
+                  <p className={item.articleBody ? "mb-6 text-gray-200" : ""}>{item.description}</p>
+                )}
                 {item.articleBody ? (
                   <div className="markdown-body">
                     <Markdown>{item.articleBody}</Markdown>
                   </div>
                 ) : (
-                  item.description || "No description available."
+                  !item.description && "No description available."
                 )}
                 {!isArticleExpanded && item.articleBody && (
                   <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#1a1a1a] to-transparent pointer-events-none"></div>
