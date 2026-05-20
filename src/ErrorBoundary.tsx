@@ -16,15 +16,20 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   public static getDerivedStateFromError(error: Error): State {
-    // Check for vite dynamic import failure
-    if (error.message.includes('Failed to fetch dynamically imported module') || error.message.includes('Importing a module script failed')) {
-      window.location.reload();
-    }
     return { hasError: true, errorStr: error.toString() + "\n" + error.stack };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
+    // Check for vite dynamic import failure
+    if (error.message?.includes('Failed to fetch dynamically imported module') || error.message?.includes('Importing a module script failed')) {
+      const reloadKey = 'vite_dynamic_import_reload';
+      const reloaded = sessionStorage.getItem(reloadKey);
+      if (!reloaded) {
+        sessionStorage.setItem(reloadKey, 'true');
+        window.location.reload();
+      }
+    }
   }
 
   public render() {
