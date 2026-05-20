@@ -156,8 +156,10 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "@type": "VideoObject",
           "name": item.title,
           "description": formattedDescription,
-          "thumbnailUrl": item.imageUrl || item.bannerUrl,
+          "thumbnailUrl": [item.bannerUrl, item.heroUrl, item.imageUrl].filter(Boolean),
           "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
+          "embedUrl": currentUrl,
+          ...(item.videoUrl && { "contentUrl": item.videoUrl }),
           "duration": parsedDuration
         }
       };
@@ -223,21 +225,13 @@ export default function SEO({ title, description, type = 'website', item, url, k
       )}
 
       {/* JSON-LD Schema */}
-      <script type="application/ld+json">
-        {JSON.stringify(websiteSchema)}
-      </script>
-      <script type="application/ld+json">
-        {JSON.stringify(organizationSchema)}
-      </script>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }} />
       {schemaData && (
-        <script type="application/ld+json">
-          {JSON.stringify(schemaData)}
-        </script>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
       )}
       {breadcrumbSchema && (
-        <script type="application/ld+json">
-          {JSON.stringify(breadcrumbSchema)}
-        </script>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       )}
     </Helmet>
   );
