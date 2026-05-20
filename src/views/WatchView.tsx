@@ -16,7 +16,7 @@ import "plyr/dist/plyr.css";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import Breadcrumbs from "../components/Breadcrumbs";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";

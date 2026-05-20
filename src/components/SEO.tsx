@@ -106,6 +106,14 @@ export default function SEO({ title, description, type = 'website', item, url, k
     }
   };
 
+  const organizationSchema = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "MovieZen",
+    "url": "https://moviezen.me/",
+    "logo": "https://moviezen.me/logo.png"
+  };
+
   if (item) {
     if (item.schemaMarkup) {
       try {
@@ -215,12 +223,21 @@ export default function SEO({ title, description, type = 'website', item, url, k
       )}
 
       {/* JSON-LD Schema */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
+      <script type="application/ld+json">
+        {JSON.stringify(websiteSchema)}
+      </script>
+      <script type="application/ld+json">
+        {JSON.stringify(organizationSchema)}
+      </script>
       {schemaData && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
+        <script type="application/ld+json">
+          {JSON.stringify(schemaData)}
+        </script>
       )}
       {breadcrumbSchema && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
+        <script type="application/ld+json">
+          {JSON.stringify(breadcrumbSchema)}
+        </script>
       )}
     </Helmet>
   );
