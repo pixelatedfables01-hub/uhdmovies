@@ -96,11 +96,13 @@ const generateMetaTags = (item: any, url: string) => {
         "@type": "VideoObject",
         name: item.title,
         description: desc,
-        thumbnailUrl: image,
+        thumbnailUrl: image || "https://moviezen.me/apple-touch-icon.png",
         uploadDate: item.year
           ? `${item.year}-01-01T00:00:00Z`
           : new Date().toISOString(),
-        duration: parsedDuration,
+        embedUrl: url,
+        ...(item.videoUrl && { contentUrl: item.videoUrl }),
+        duration: parsedDuration || "PT1H30M",
       },
     };
     schemaOrgString = JSON.stringify(schemaOrg);
@@ -490,30 +492,6 @@ async function startServer() {
           "free movie streaming websites, free sites to watch movies, discover movies, find tv shows, trending movies, movie recommendations";
       }
 
-      const websiteSchema = {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "MovieZen",
-        "alternateName": ["Movie Zen", "MovieZen Stream"],
-        "url": "https://moviezen.me/",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": {
-            "@type": "EntryPoint",
-            "urlTemplate": "https://moviezen.me/discover?q={search_term_string}"
-          },
-          "query-input": "required name=search_term_string"
-        }
-      };
-
-      const organizationSchema = {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "MovieZen",
-        "url": "https://moviezen.me/",
-        "logo": "https://moviezen.me/logo.png"
-      };
-
       const metaTags = `
         <title data-rh="true">${title}</title>
         <link rel="canonical" href="${canonicalUrl}" data-rh="true" />
@@ -524,12 +502,6 @@ async function startServer() {
         <meta property="og:url" content="${canonicalUrl}" data-rh="true">
         <meta property="og:title" content="${title}" data-rh="true">
         <meta property="og:description" content="${desc}" data-rh="true">
-        <script type="application/ld+json" data-rh="true">
-          ${JSON.stringify(websiteSchema)}
-        </script>
-        <script type="application/ld+json" data-rh="true">
-          ${JSON.stringify(organizationSchema)}
-        </script>
       `;
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
     }

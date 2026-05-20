@@ -89,31 +89,6 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Generate JSON-LD schema
   let schemaData = null;
 
-  // Global Website Schema for correct Google Site Name parsing
-  const websiteSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "MovieZen",
-    "alternateName": ["Movie Zen", "MovieZen Stream"],
-    "url": "https://moviezen.me/",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": {
-        "@type": "EntryPoint",
-        "urlTemplate": "https://moviezen.me/discover?q={search_term_string}"
-      },
-      "query-input": "required name=search_term_string"
-    }
-  };
-
-  const organizationSchema = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "MovieZen",
-    "url": "https://moviezen.me/",
-    "logo": "https://moviezen.me/logo.png"
-  };
-
   if (item) {
     if (item.schemaMarkup) {
       try {
@@ -156,11 +131,11 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "@type": "VideoObject",
           "name": item.title,
           "description": formattedDescription,
-          "thumbnailUrl": [item.bannerUrl, item.heroUrl, item.imageUrl].filter(Boolean),
+          "thumbnailUrl": item.bannerUrl || item.heroUrl || item.imageUrl || "https://moviezen.me/apple-touch-icon.png",
           "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
           "embedUrl": currentUrl,
           ...(item.videoUrl && { "contentUrl": item.videoUrl }),
-          "duration": parsedDuration
+          "duration": parsedDuration || "PT1H30M"
         }
       };
     }
@@ -225,8 +200,6 @@ export default function SEO({ title, description, type = 'website', item, url, k
       )}
 
       {/* JSON-LD Schema */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }} />
       {schemaData && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
       )}
