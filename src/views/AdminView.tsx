@@ -100,13 +100,13 @@ export default function AdminView() {
   ];
 
   return (
-    <div className="flex-grow flex flex-col md:flex-row w-full bg-[#0a0a0a] min-h-[calc(100vh-80px)]">
+    <div className="flex-grow flex flex-col md:flex-row w-full bg-[#111111] min-h-[calc(100vh-80px)]">
       <Toaster position="top-right" toastOptions={{
-        style: { background: '#333', color: '#fff', border: '1px solid #444' }
+        style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
       }} />
       
       {/* Sidebar */}
-      <aside className="w-full md:w-64 shrink-0 bg-[#111] border-r border-[#222] p-4 flex flex-col pt-8">
+      <aside className="w-full md:w-64 shrink-0 bg-[#111111] border-r border-[#2a2a2a] p-4 flex flex-col pt-8">
         <div className="px-4 mb-8">
           <h2 className="text-red-600 font-black text-2xl tracking-tighter uppercase">Admin Panel</h2>
         </div>
@@ -116,7 +116,7 @@ export default function AdminView() {
             <button
               key={item.id}
               onClick={() => { setActiveTab(item.id); setEditingItem(null); setIsAdding(false); setEditingBlog(null); setIsAddingBlog(false); }}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding ? 'bg-red-600/10 text-red-500' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding ? 'bg-[#222222]/10 text-red-600' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
             >
               {item.icon}
               {item.label}

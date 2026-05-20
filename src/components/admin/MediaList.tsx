@@ -83,20 +83,20 @@ export default function MediaList({
           <select
             value={localTypeFilter}
             onChange={(e) => setLocalTypeFilter(e.target.value as "ALL" | "MOVIE" | "TV")}
-            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
+            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
           >
-            <option value="ALL" className="bg-[#111]">All Media</option>
-            <option value="MOVIE" className="bg-[#111]">Movies</option>
-            <option value="TV" className="bg-[#111]">TV Shows</option>
+            <option value="ALL" className="bg-[#111111]">All Media</option>
+            <option value="MOVIE" className="bg-[#111111]">Movies</option>
+            <option value="TV" className="bg-[#111111]">TV Shows</option>
           </select>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "ALL" | "Published" | "Draft")}
-            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
+            className="bg-white/5 border border-white/10 rounded-full px-4 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
           >
-            <option value="ALL" className="bg-[#111]">All Status</option>
-            <option value="Published" className="bg-[#111]">Published</option>
-            <option value="Draft" className="bg-[#111]">Draft</option>
+            <option value="ALL" className="bg-[#111111]">All Status</option>
+            <option value="Published" className="bg-[#111111]">Published</option>
+            <option value="Draft" className="bg-[#111111]">Draft</option>
           </select>
           <div className="relative flex-grow md:flex-grow-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
@@ -105,12 +105,12 @@ export default function MediaList({
               placeholder="Search..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full md:w-64 bg-white/5 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-red-500 transition-colors"
+              className="w-full md:w-64 bg-white/5 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
             />
           </div>
           <button
             onClick={onAddNew}
-            className="flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
+            className="flex items-center gap-2 bg-[#222222] hover:bg-[#222222] text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">Add New</span>
@@ -181,7 +181,7 @@ export default function MediaList({
                   </td>
                   <td className="p-4">
                     <span
-                      className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${item.status === "Draft" ? "bg-gray-500/20 text-gray-400" : "bg-red-500/20 text-red-400"}`}
+                      className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${item.status === "Draft" ? "bg-gray-500/20 text-gray-400" : "bg-[#222222]/20 text-red-400"}`}
                     >
                       {item.status || "Published"}
                     </span>
@@ -200,7 +200,7 @@ export default function MediaList({
                       </button>
                       <button
                         onClick={() => handleDelete(item.id, item.title)}
-                        className="p-2 bg-red-500/20 hover:bg-red-500/40 rounded-full transition-colors text-red-500"
+                        className="p-2 bg-[#222222]/20 hover:bg-[#222222]/40 rounded-full transition-colors text-red-600"
                         title="Delete"
                       >
                         <Trash2 className="w-4 h-4" />

@@ -43,7 +43,7 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
   };
 
   return (
-    <div className="bg-[#111] p-6 rounded-2xl border border-[#222]">
+    <div className="bg-[#111111] p-6 rounded-2xl border border-[#2a2a2a]">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <h2 className="text-xl font-bold text-white">Manage Blog Posts</h2>
         
@@ -53,14 +53,14 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
             <input
               type="text"
               placeholder="Search blogs..."
-              className="w-full sm:w-64 bg-[#1a1a1a] border border-[#333] rounded-lg pl-10 pr-4 py-2 text-white focus:outline-none focus:border-red-500"
+              className="w-full sm:w-64 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg pl-10 pr-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           
           <select 
-            className="bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500"
+            className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as any)}
           >
@@ -71,7 +71,7 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
           
           <button
             onClick={onAddNew}
-            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition flex items-center justify-center gap-2"
+            className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-medium transition flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" />
             Add New Post
@@ -82,7 +82,7 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-gray-400 border-b border-[#333]">
+            <tr className="text-gray-400 border-b border-[#2a2a2a]">
               <th className="pb-3 font-medium">Title</th>
               <th className="pb-3 font-medium">Author</th>
               <th className="pb-3 font-medium">Status</th>
@@ -92,13 +92,13 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
           </thead>
           <tbody>
             {filteredBlogs.map((blog) => (
-              <tr key={blog.id} className="border-b border-[#222] hover:bg-[#1a1a1a] transition">
+              <tr key={blog.id} className="border-b border-[#2a2a2a] hover:bg-[#1a1a1a] transition">
                 <td className="py-4 pr-4">
                   <div className="flex items-center gap-3">
                     {blog.imageUrl ? (
                       <img src={blog.imageUrl} alt={blog.title} className="w-16 h-10 object-cover rounded" />
                     ) : (
-                      <div className="w-16 h-10 bg-[#333] rounded flex items-center justify-center text-xs text-gray-500">No Img</div>
+                      <div className="w-16 h-10 bg-[#222222] rounded flex items-center justify-center text-xs text-gray-500">No Img</div>
                     )}
                     <div>
                       <div className="font-medium text-white line-clamp-1">{blog.title}</div>
@@ -123,7 +123,7 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
                     </button>
                     <button
                       onClick={() => handleDelete(blog.id, blog.title)}
-                      className="p-2 bg-red-600/20 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition"
+                      className="p-2 bg-[#222222]/20 text-red-600 rounded-lg hover:bg-[#222222] hover:text-white transition"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

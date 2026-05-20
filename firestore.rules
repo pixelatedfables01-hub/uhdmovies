@@ -30,6 +30,15 @@ service cloud.firestore {
              data.createdAt == request.time;
     }
 
+    function isValidFavoriteItem(data) {
+      return data.keys().hasAll(['userId', 'mediaItemId', 'createdAt']) &&
+             data.keys().size() == 3 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.mediaItemId is string && data.mediaItemId.size() > 0 && data.mediaItemId.size() <= 128 &&
+             data.createdAt == request.time;
+    }
+
     function isAdmin() { 
       return isSignedIn() && (
         request.auth.token.email == 'moviesclip808@gmail.com' ||
@@ -87,6 +96,13 @@ service cloud.firestore {
     match /watchlist/{itemId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn() && isValidId(itemId) && isValidWatchlistItem(incoming());
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /favorites/{itemId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(itemId) && isValidFavoriteItem(incoming());
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow update: if false;
     }

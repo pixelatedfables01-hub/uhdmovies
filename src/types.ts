@@ -23,6 +23,7 @@ export interface MediaItem {
   type: "MOVIE" | "TV";
   imageUrl: string;
   bannerUrl?: string;
+  heroUrl?: string;
   genre?: string;
   genres?: string[];
   country?: string;
@@ -37,7 +38,6 @@ export interface MediaItem {
   trending?: boolean;
   isUpcoming?: boolean;
   status?: "Published" | "Draft";
-  slug?: string;
   createdAt?: any;
   seoTitle?: string;
   metaDescription?: string;
@@ -68,7 +68,6 @@ export type ViewState =
   | "discover"
   | "movies"
   | "tv-series"
-  | "channels"
   | "watch"
   | "admin"
   | "blog";

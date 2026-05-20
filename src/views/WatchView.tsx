@@ -15,6 +15,7 @@ import Hls from "hls.js";
 import "plyr/dist/plyr.css";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
+import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import ShareModal from "../components/ShareModal";
@@ -631,7 +632,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   if (loading) {
     return (
       <div className="flex-grow flex items-center justify-center min-h-[50vh]">
-        <div className="w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -658,25 +659,17 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
         {/* Breadcrumb Navigation */}
-        <div className="w-full max-w-6xl mb-4 text-sm text-gray-400 flex flex-wrap items-center gap-2">
-          <button onClick={() => navigate('/')} className="hover:text-white transition-colors">Home</button>
-          <span className="text-gray-600">/</span>
-          <button onClick={() => navigate(item.type === 'MOVIE' ? '/movies' : '/tv-series')} className="hover:text-white transition-colors">
-            {item.type === 'MOVIE' ? 'Movies' : 'TV Shows'}
-          </button>
-          <span className="text-gray-600">/</span>
-          {isSeries && selectedSeason ? (
-            <>
-              <button onClick={onBack} className="hover:text-white transition-colors text-left truncate max-w-[150px] sm:max-w-[200px]">{item.title}</button>
-              <span className="text-gray-600">/</span>
-              <span className="text-gray-300 whitespace-nowrap">Season {selectedSeason.seasonNumber}</span>
-              <span className="text-gray-600">/</span>
-              <span className="text-white font-medium whitespace-nowrap">Episode {selectedEpisode?.episodeNumber}</span>
-            </>
-          ) : (
-            <span className="text-white font-medium truncate max-w-[200px] sm:max-w-xs">{item.title}</span>
-          )}
-        </div>
+        <Breadcrumbs 
+          items={[
+            { label: item.type === 'MOVIE' ? 'Movies' : 'TV Shows', path: item.type === 'MOVIE' ? '/movies' : '/tv-series' },
+            ...(isSeries && selectedSeason ? [
+              { label: item.title, path: `/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}` },
+              { label: `Season ${selectedSeason.seasonNumber}` }
+            ] : [
+              { label: item.title }
+            ])
+          ]}
+        />
 
         {/* Top filter bar */}
         <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
@@ -684,7 +677,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="relative">
               <select
                 onChange={(e) => navigate('/discover', { state: { genre: e.target.value } })}
-                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222] appearance-none focus:outline-none cursor-pointer pr-8"
+                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
               >
                 <option value="" disabled selected>Genres</option>
                 {["Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"].map(g => (
@@ -697,7 +690,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="relative">
               <select
                 onChange={(e) => navigate('/discover', { state: { year: e.target.value } })}
-                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222] appearance-none focus:outline-none cursor-pointer pr-8"
+                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
               >
                 <option value="" disabled selected>Years</option>
                 {["2026", "2025", "2024", "2019", "2005"].map(y => (
@@ -719,7 +712,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               <button
                 onClick={onBack}
                 aria-label="Go Back"
-                className="bg-red-700/80 hover:bg-red-700 w-10 h-10 rounded flex items-center justify-center transition-colors"
+                className="bg-red-700/80 hover:bg-red-600 w-10 h-10 rounded flex items-center justify-center transition-colors"
               >
                 <ChevronLeft className="text-white w-5 h-5" />
               </button>
@@ -732,7 +725,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
         {/* Video Player Area */}
         <div 
-          className="w-full bg-black border border-[#222] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0"
+          className="w-full bg-black border border-[#2a2a2a] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0"
           style={{
             aspectRatio: aspectRatio === "auto" || aspectRatio === "stretch" ? "16/9" : aspectRatio.replace(":", "/"),
           }}
@@ -779,7 +772,31 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   />
                 )}
 
-                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100">
+                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100 flex-wrap justify-end">
+                  {videoUrls.length > 1 && (
+                    <div className="flex gap-2 mr-0 sm:mr-4">
+                      {videoUrls.map((url: string, idx: number) => {
+                        let label = `Source ${idx + 1}`;
+                        if (url.toLowerCase().includes('1080')) label = '1080p';
+                        else if (url.toLowerCase().includes('720')) label = '720p';
+                        else if (url.toLowerCase().includes('480')) label = '480p';
+                        else if (url.toLowerCase().includes('4k')) label = '4K';
+                        
+                        return (
+                          <button 
+                            key={idx} 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedVideoIndex(idx);
+                            }}
+                            className={`px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors border ${selectedVideoIndex === idx ? 'bg-red-600/90 text-white border-red-600' : 'bg-black/60 hover:bg-black/80 text-white border-gray-600'}`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <button 
                     onClick={handleSkipIntro}
                     className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
@@ -800,7 +817,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               <>
                 <img
                 src={item.imageUrl}
-                alt={`Background for ${item.title} ${item.year ? `(${item.year})` : ''} - Watch Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Online`}
+                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                 width="1920"
                 height="1080"
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
@@ -828,13 +845,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                     </button>
                     
                     {videoUrls.length > 1 && (
-                      <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm">
+                      <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm flex-wrap justify-center">
                         <span className="text-gray-300 font-medium text-sm">Quality:</span>
-                        <select
-                          value={selectedVideoIndex}
-                          onChange={(e) => setSelectedVideoIndex(Number(e.target.value))}
-                          className="bg-[#1a1a1a] border border-[#333] text-white rounded px-3 py-1.5 focus:outline-none focus:border-gray-500 cursor-pointer font-bold text-sm"
-                        >
+                        <div className="flex gap-2">
                           {videoUrls.map((url: string, idx: number) => {
                             let label = `Source ${idx + 1}`;
                             if (url.toLowerCase().includes('1080')) label = '1080p';
@@ -843,12 +856,16 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                             else if (url.toLowerCase().includes('4k')) label = '4K';
                             
                             return (
-                              <option key={idx} value={idx}>
+                              <button 
+                                key={idx} 
+                                onClick={() => setSelectedVideoIndex(idx)}
+                                className={`px-3 py-1.5 rounded font-bold text-sm transition-colors border ${selectedVideoIndex === idx ? 'bg-red-600 text-white border-red-600' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
+                              >
                                 {label}
-                              </option>
+                              </button>
                             );
                           })}
-                        </select>
+                        </div>
                       </div>
                     )}
                   </>
@@ -871,7 +888,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           <div className="flex gap-2">
             <button 
               onClick={handleShare}
-              className="bg-[#1a1a1a] hover:bg-[#222] border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
             >
               <Share2 className="w-4 h-4" /> Share
             </button>
@@ -879,11 +896,11 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         </div>
 
         {/* Unified Details Hero Card */}
-        <div className="bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
+        <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
           <div className="w-40 sm:w-56 shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-transparent flex items-start justify-center">
             <img
               src={item.imageUrl}
-              alt={`${item.title} ${item.year ? `(${item.year})` : ''} - Official Poster for ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD Stream`}
+              alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
               width="300"
               height="450"
               className="w-full max-h-[24rem] object-contain object-top rounded-lg"
@@ -897,7 +914,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 <span className="text-gray-400 text-3xl">({item.year})</span>
               </h1>
               {isPlaying && (
-                <span className="flex items-center gap-2 bg-red-600 text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-red-500/50 shadow-[0_0_15px_rgba(220,38,38,0.4)] uppercase tracking-wider">
+                <span className="flex items-center gap-2 bg-[#222222] text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-red-500/50 shadow-[0_0_15px_rgba(220,38,38,0.4)] uppercase tracking-wider">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
@@ -907,7 +924,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               )}
             </div>
             {item.network && (
-              <p className="text-red-500 font-semibold text-sm mb-4">
+              <p className="text-red-600 font-semibold text-sm mb-4">
                 {item.network}
               </p>
             )}
@@ -920,11 +937,25 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 <span>{item.rating || "N/A"}</span>
               </div>
               {((item.genres && item.genres.length > 0) || item.genre) && (
-                <span>
+                <span className="flex items-center gap-2 flex-wrap">
                   <span className="text-gray-500">Genre:</span>{" "}
                   {item.genres && item.genres.length > 0 
-                    ? item.genres.join(", ") 
-                    : item.genre}
+                    ? item.genres.map((g, i) => (
+                        <React.Fragment key={g}>
+                          <Link to={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                            {g}
+                          </Link>
+                          {i < (item.genres?.length || 0) - 1 ? <span className="text-gray-500">,</span> : null}
+                        </React.Fragment>
+                      ))
+                    : item.genre?.split(',').map((g, i, arr) => (
+                        <React.Fragment key={g}>
+                          <Link to={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                            {g.trim()}
+                          </Link>
+                          {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
+                        </React.Fragment>
+                      ))}
                 </span>
               )}
               {item.duration && (
@@ -934,9 +965,16 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 </span>
               )}
               {item.country && (
-                <span>
+                <span className="flex items-center gap-2 flex-wrap">
                   <span className="text-gray-500">Country:</span>{" "}
-                  {item.country}
+                  {item.country.split(',').map((c, i, arr) => (
+                    <React.Fragment key={c}>
+                      <Link to={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                        {c.trim()}
+                      </Link>
+                      {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
+                    </React.Fragment>
+                  ))}
                 </span>
               )}
               <span>
@@ -972,10 +1010,10 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               <button
                 onClick={handleAddToWatchlist}
                 disabled={isAdding || isAdded}
-                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-red-600/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 disabled:opacity-75 hover:scale-[1.05]"
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-[#2a2a2a]/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 disabled:opacity-75 hover:scale-[1.05]"
               >
                 {isAdded ? (
-                  <Check className="w-4 h-4 text-red-500" />
+                  <Check className="w-4 h-4 text-red-600" />
                 ) : (
                   <Plus className="w-4 h-4 items-center" />
                 )}
@@ -1002,13 +1040,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   item.description || "No description available."
                 )}
                 {!isArticleExpanded && item.articleBody && (
-                  <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#161616] to-transparent pointer-events-none"></div>
+                  <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#1a1a1a] to-transparent pointer-events-none"></div>
                 )}
               </div>
               {item.articleBody && (
                 <button 
                   onClick={() => setIsArticleExpanded(!isArticleExpanded)}
-                  className="mt-2 text-red-500 hover:text-red-400 text-sm font-semibold focus:outline-none transition-colors"
+                  className="mt-2 text-red-600 hover:text-red-400 text-sm font-semibold focus:outline-none transition-colors"
                 >
                   {isArticleExpanded ? "Show Less" : "Read More..."}
                 </button>
@@ -1019,7 +1057,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
         {/* Cast section - common for both */}
         {item.cast && item.cast.length > 0 && (
-          <div className="w-full mb-8 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+          <div className="w-full mb-8 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
             <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
             <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
               {item.cast.map((actor, i) => (
@@ -1044,7 +1082,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
               {item.seasons && item.seasons.length > 0 && (
                 <select
-                  className="bg-[#1a1a1a] border border-[#2a2a2a] text-white px-4 py-2 rounded-lg cursor-pointer hover:border-gray-500 transition-colors focus:outline-none focus:border-red-500"
+                  className="bg-[#1a1a1a] border border-[#2a2a2a] text-white px-4 py-2 rounded-lg cursor-pointer hover:border-gray-500 transition-colors focus:outline-none focus:border-[#2a2a2a]"
                   value={browsingSeasonNumber || undefined}
                   onChange={(e) => setBrowsingSeasonNumber(Number(e.target.value))}
                 >
@@ -1076,7 +1114,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                               setSelectedEpisode(ep);
                               setIsPlaying(!!ep.videoUrl);
                             }}
-                            className={`min-w-[200px] md:min-w-[240px] flex-shrink-0 p-4 rounded-lg flex flex-col gap-2 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-[#1f1616] border-red-700 shadow-[0_0_15px_rgba(220,38,38,0.15)]" : "bg-[#111] border-[#2a2a2a] hover:border-[#444]"}`}
+                            className={`min-w-[200px] md:min-w-[240px] flex-shrink-0 p-4 rounded-lg flex flex-col gap-2 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-[#1a1a1a] border-red-700 shadow-[0_0_15px_rgba(220,38,38,0.15)]" : "bg-[#111111] border-[#2a2a2a] hover:border-[#444]"}`}
                           >
                             <div className="flex justify-between items-start gap-2">
                               <span className="text-[10px] text-gray-500 font-bold uppercase shrink-0">
@@ -1087,7 +1125,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                                   {isPlaying && (
                                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                                   )}
-                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#222222]"></span>
                                 </span>
                               )}
                             </div>
@@ -1115,7 +1153,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
         {/* Related Items Section */}
         {relatedItems.length > 0 && (
-          <div className="w-full mt-12 bg-[#161616] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+          <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
             <h3 className="text-white font-bold text-xl mb-6">You May Also Like</h3>
             <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
               {relatedItems.map((relatedItem) => (
@@ -1142,9 +1180,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       {/* Report Modal */}
       {isReportModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#111] border border-[#2a2a2a] rounded-xl w-full max-w-md p-6 flex flex-col gap-6 animate-in zoom-in-95">
+          <div className="bg-[#111111] border border-[#2a2a2a] rounded-xl w-full max-w-md p-6 flex flex-col gap-6 animate-in zoom-in-95">
             <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <Flag className="w-5 h-5 text-red-500" />
+              <Flag className="w-5 h-5 text-red-600" />
               Report Content
             </h3>
             <p className="text-sm text-gray-400">

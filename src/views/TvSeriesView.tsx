@@ -92,7 +92,7 @@ export default function TvSeriesView({
   };
 
   const selectClassName =
-    "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
 
   // Use featured/trending for hero slider, fallback to top 10
   let heroItems = combined.filter((m) => m.featured || m.trending);
@@ -115,10 +115,15 @@ export default function TvSeriesView({
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
-        title="Watch Free TV Series Online - Full Episodes HD" 
-        description="Watch full episodes of your favorite TV shows online for free in HD. Fast streaming, daily updates of the latest TV series. No account needed."
-        keywords={["watch tv shows online", "free tv series", "stream tv shows free", "streaming tv", "fmovies tv", "123movies tv", "putlocker tv series"]}
+        title="Best Free TV & Free Movie Streaming Websites" 
+        description="Looking for free online movie streaming sites and TV shows? MovieZen is among the leading free sites to watch movies and TV series in HD."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch tv shows online", "free tv series", "fmovies tv", "123movies tv"]}
       />
+      <div className="mb-6">
+        <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight">
+          Watch Free TV Series Online
+        </h1>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
         <PageSearchBar 
           onSelectMedia={onSelectMedia} 
@@ -139,7 +144,7 @@ export default function TvSeriesView({
 
       <SectionHeader title="Latest TV Series" />
 
-      <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#222]">
+      <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
           <span className="text-[11px] font-bold text-gray-500 tracking-wider">
             ALL
@@ -212,7 +217,7 @@ export default function TvSeriesView({
               step="1"
               value={rating}
               onChange={(e) => setRating(Number(e.target.value))}
-              className="w-full accent-yellow-500 h-1 bg-[#2a2a2a] rounded-full appearance-none cursor-pointer"
+              className="w-full accent-yellow-500 h-1 bg-[#222222] rounded-full appearance-none cursor-pointer"
               style={{
                 background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
               }}
@@ -285,7 +290,7 @@ export default function TvSeriesView({
           <button
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Previous
           </button>
@@ -309,8 +314,8 @@ export default function TvSeriesView({
                   onClick={() => paginate(index + 1)}
                   className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
                     currentPage === index + 1
-                      ? 'bg-red-600 border-red-600 text-white'
-                      : 'bg-[#1a1a1a] border-[#333] text-gray-400 hover:bg-[#222] hover:text-white'
+                      ? 'bg-[#222222] border-[#2a2a2a] text-white'
+                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
                   } transition-colors flex items-center justify-center`}
                 >
                   {index + 1}
@@ -322,7 +327,7 @@ export default function TvSeriesView({
           <button
             onClick={() => paginate(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Next
           </button>

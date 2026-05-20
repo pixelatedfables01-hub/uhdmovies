@@ -64,7 +64,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
       <span>
         {parts.map((part, i) =>
           regex.test(part) ? (
-            <span key={i} className="text-red-500 bg-red-500/10 rounded px-0.5">
+            <span key={i} className="text-red-600 bg-[#222222]/10 rounded px-0.5">
               {part}
             </span>
           ) : (
@@ -86,7 +86,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
           if (searchQuery.trim().length >= 3) setIsSearchOpen(true);
         }}
         className={`w-full bg-[#1a1a1a] border text-white rounded-full px-5 py-3 focus:outline-none transition-colors ${
-          isSearchOpen && searchQuery.trim().length >= 3 ? "border-gray-500" : "border-[#333] focus:border-red-500"
+          isSearchOpen && searchQuery.trim().length >= 3 ? "border-gray-500" : "border-[#2a2a2a] focus:border-[#2a2a2a]"
         }`}
       />
       <button className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-white transition-colors">
@@ -101,7 +101,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
             </h3>
             {isSearching ? (
               <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                 Searching...
               </div>
             ) : apiResults.length > 0 ? (
@@ -109,20 +109,21 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                 {apiResults.map((item, index) => (
                   <div
                     key={item.id}
-                    className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222] border border-transparent"
+                    className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222222] border border-transparent"
                     onClick={() => {
                       onSelectMedia(item);
                       setIsSearchOpen(false);
                       setSearchQuery("");
                     }}
                   >
-                    <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                    <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
                       <img
                         src={item.imageUrl}
-                        alt={item.title}
+                        alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        loading="lazy"
                       />
-                      <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                      <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                         <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
                         {item.rating}
                       </div>
@@ -132,7 +133,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                         <HighlightMatch text={item.title} highlight={debouncedQuery} />
                       </h4>
                       <div className="flex items-center gap-1 mt-1 justify-between">
-                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}>
+                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}>
                           {item.type}
                         </span>
                         <span className="text-[10px] text-gray-400">

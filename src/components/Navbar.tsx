@@ -135,9 +135,22 @@ export default function Navbar({
       try {
         if (customMedia) {
           const queryLower = debouncedQuery.toLowerCase();
-          const results = customMedia
-            .filter((item) => item.title && item.title.toLowerCase().includes(queryLower))
-            .slice(0, 10);
+          const filteredResults = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(queryLower));
+          
+          filteredResults.sort((a, b) => {
+            const aTitle = a.title.toLowerCase();
+            const bTitle = b.title.toLowerCase();
+            
+            const aStarts = aTitle.startsWith(queryLower);
+            const bStarts = bTitle.startsWith(queryLower);
+            
+            if (aStarts && !bStarts) return -1;
+            if (!aStarts && bStarts) return 1;
+            
+            return aTitle.localeCompare(bTitle);
+          });
+          
+          const results = filteredResults.slice(0, 10);
           setApiResults(results);
         } else {
           setApiResults([]);
@@ -181,7 +194,7 @@ export default function Navbar({
       <span>
         {parts.map((part, i) =>
           regex.test(part) ? (
-            <span key={i} className="text-red-500 bg-red-500/10 rounded px-0.5">
+            <span key={i} className="text-red-600 bg-[#222222]/10 rounded px-0.5">
               {part}
             </span>
           ) : (
@@ -210,7 +223,6 @@ export default function Navbar({
     { label: t("nav.discover", "Discover"), view: "discover" },
     { label: t("nav.movies", "Movies"), view: "movies" },
     { label: t("nav.tv_series", "TV Series"), view: "tv-series" },
-    { label: t("nav.channels", "Channels"), view: "channels" },
     { label: t("nav.blog", "Blog"), view: "blog" },
   ];
 
@@ -219,7 +231,7 @@ export default function Navbar({
   }
 
   return (
-    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#222222] gap-2 lg:gap-4">
+    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#2a2a2a] gap-2 lg:gap-4">
       <div className="flex items-center gap-3 lg:gap-6 xl:gap-12 w-[110px] sm:w-auto">
         <div
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
@@ -243,7 +255,7 @@ export default function Navbar({
               }`}
             >
               {item.label}
-              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-red-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
+              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-[#222222] transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
             </button>
           ))}
         </div>
@@ -251,14 +263,14 @@ export default function Navbar({
 
       <div className="flex items-center gap-2 sm:gap-4 justify-end">
         <button
-          className="md:hidden text-gray-400 hover:text-white shrink-0 hover:bg-[#222] p-1.5 rounded-md transition-colors"
+          className="md:hidden text-gray-400 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
           onClick={() => setIsMobileSearchOpen(true)}
         >
           <Search className="w-5 h-5" />
         </button>
 
         <button
-          className="lg:hidden text-white shrink-0 hover:bg-[#222] p-1 rounded-md transition-colors"
+          className="lg:hidden text-white shrink-0 hover:bg-[#222222] p-1 rounded-md transition-colors"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         >
           {isMobileMenuOpen ? (
@@ -309,7 +321,7 @@ export default function Navbar({
             />
             {isSearching && (
               <div className="mx-1 shrink-0">
-                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
               </div>
             )}
             <button
@@ -336,7 +348,7 @@ export default function Navbar({
                     </h3>
                     {isSearching ? (
                       <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                         Searching...
                       </div>
                     ) : searchResults.length > 0 ? (
@@ -345,7 +357,7 @@ export default function Navbar({
                           <div
                             key={item.id}
                             id={`search-result-${index}`}
-                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#333] border border-gray-600 ring-2 ring-red-500" : "hover:bg-[#222] border border-transparent"}`}
+                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#222222] border border-gray-600 ring-2 ring-red-500" : "hover:bg-[#222222] border border-transparent"}`}
                             onClick={() => {
                               handleSearchCommit(searchQuery);
                               onSelectMedia(item);
@@ -353,13 +365,13 @@ export default function Navbar({
                               setSearchQuery("");
                             }}
                           >
-                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
                               <img
                                 src={item.imageUrl}
-                                alt={item.title}
+                                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
-                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                                 <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
                                 {item.rating}
                               </div>
@@ -373,7 +385,7 @@ export default function Navbar({
                               </h4>
                               <div className="flex items-center gap-1.5 mt-1">
                                 <span
-                                  className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}
+                                  className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}
                                 >
                                   {item.type}
                                 </span>
@@ -404,14 +416,14 @@ export default function Navbar({
                 ) : (
                    <div className="flex gap-6 relative">
                     {recentSearches.length > 0 && (
-                      <div className="flex-1 flex flex-col gap-2 border-r border-[#333] pr-4">
+                      <div className="flex-1 flex flex-col gap-2 border-r border-[#2a2a2a] pr-4">
                         <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
                           {t("nav.recent_searches", "Recent Searches")}
                         </h3>
                         {recentSearches.map((query, i) => (
                           <div
                             key={i}
-                            className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-white transition-colors"
+                            className="flex items-center gap-3 px-3 py-2 hover:bg-[#222222] rounded-lg cursor-pointer text-sm text-white transition-colors"
                             onClick={() => setSearchQuery(query)}
                           >
                             <Search className="w-4 h-4 text-gray-500" />
@@ -422,7 +434,7 @@ export default function Navbar({
                     )}
                     <div className="flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
                           (function() {
                             const code = i18n.language.toUpperCase();
                             const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
@@ -440,7 +452,7 @@ export default function Navbar({
                       {trendingSearches.map((query, i) => (
                         <div
                           key={i}
-                          className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-gray-300 hover:text-white transition-colors"
+                          className="flex items-center gap-3 px-3 py-2 hover:bg-[#222222] rounded-lg cursor-pointer text-sm text-gray-300 hover:text-white transition-colors"
                           onClick={() => setSearchQuery(query)}
                         >
                           {query}
@@ -456,7 +468,7 @@ export default function Navbar({
 
         <div className="relative shrink-0" ref={langRef}>
           <div 
-            className="flex items-center bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500"
+            className="flex items-center bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500"
             onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
           >
             <img
@@ -469,11 +481,11 @@ export default function Navbar({
           </div>
 
           {isLanguageDropdownOpen && (
-            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1f2128] border border-[#2a2d36] rounded-md shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto custom-scrollbar">
+            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1a1a1a] border border-[#2a2a2a] rounded-md shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto custom-scrollbar">
               {languages.map((lang) => (
                 <div
                   key={lang.code}
-                  className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#2a2d36]'}`}
+                  className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#222222]'}`}
                   onClick={() => {
                     setCountry(lang.code);
                     i18n.changeLanguage(lang.code);
@@ -500,10 +512,10 @@ export default function Navbar({
                 <img
                   src={user.photoURL}
                   alt="User"
-                  className="w-8 h-8 rounded-full border border-[#333]"
+                  className="w-8 h-8 rounded-full border border-[#2a2a2a]"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-[#222] border border-[#333] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-[#222222] border border-[#2a2a2a] flex items-center justify-center">
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
@@ -513,7 +525,7 @@ export default function Navbar({
             </div>
             <button
               onClick={() => auth.signOut()}
-              className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
               title={t("nav.sign_out", "Sign Out")}
             >
               <LogOut className="w-4 h-4 md:w-5 md:h-5" />
@@ -522,7 +534,7 @@ export default function Navbar({
         ) : (
           <button
             onClick={onLoginClick}
-            className="bg-[#1a1a1a] hover:bg-red-600 border border-[#2a2a2a] hover:border-red-500 hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
+            className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
           >
             {t("nav.sign_in", "Sign In")}
           </button>
@@ -538,9 +550,9 @@ export default function Navbar({
              onClick={() => setIsMobileMenuOpen(false)}
           />
           {/* Sidebar */}
-          <div className="relative w-[80%] max-w-[320px] h-full bg-[#16181d] border-r border-[#2a2d36] flex flex-col animate-in slide-in-from-left shadow-2xl">
+          <div className="relative w-[80%] max-w-[320px] h-full bg-[#1a1a1a] border-r border-[#2a2a2a] flex flex-col animate-in slide-in-from-left shadow-2xl">
             {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-[#2a2d36]/50">
+            <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]/50">
               <div
                 className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
                 onClick={() => {
@@ -583,7 +595,7 @@ export default function Navbar({
                 </button>
               ))}
 
-              <div className="my-3 mx-6 border-t border-[#2a2d36]/50"></div>
+              <div className="my-3 mx-6 border-t border-[#2a2a2a]/50"></div>
 
               <button className="flex items-center justify-between w-full text-left py-3.5 px-6 font-bold text-gray-300 hover:text-white transition-colors text-[15px] border-l-[3px] border-transparent">
                 <span className="ml-8">{t("nav.genres", "Genres")}</span>
@@ -594,14 +606,14 @@ export default function Navbar({
                 {user ? (
                    <button 
                      onClick={() => { auth.signOut(); setIsMobileMenuOpen(false); }}
-                     className="w-full bg-[#9b2226] hover:bg-[#801b1f] text-white py-3 rounded-md font-semibold transition-colors flex items-center justify-center gap-2 text-[15px]"
+                     className="w-full bg-[#222222] hover:bg-[#1a1a1a] text-white py-3 rounded-md font-semibold transition-colors flex items-center justify-center gap-2 text-[15px]"
                    >
                      <LogOut className="w-4 h-4" /> {t("nav.sign_out", "Sign Out")}
                    </button>
                 ) : (
                    <button 
                      onClick={() => { onLoginClick(); setIsMobileMenuOpen(false); }}
-                     className="w-full bg-[#9b2226] hover:bg-[#801b1f] text-white py-3 rounded-md font-semibold transition-colors text-[15px]"
+                     className="w-full bg-[#222222] hover:bg-[#1a1a1a] text-white py-3 rounded-md font-semibold transition-colors text-[15px]"
                    >
                      {t("nav.sign_in", "Sign In")}
                    </button>
@@ -614,8 +626,8 @@ export default function Navbar({
       )}
       {/* Mobile Search Overlay */}
       {isMobileSearchOpen && createPortal(
-        <div className="sm:hidden fixed inset-0 z-[110] bg-[#111] flex flex-col animate-in fade-in zoom-in-95">
-          <div className="flex items-center gap-3 p-4 border-b border-[#222]">
+        <div className="sm:hidden fixed inset-0 z-[110] bg-[#111111] flex flex-col animate-in fade-in zoom-in-95">
+          <div className="flex items-center gap-3 p-4 border-b border-[#2a2a2a]">
             <Search className="w-5 h-5 text-gray-400 shrink-0" />
             <input
               type="text"
@@ -632,7 +644,7 @@ export default function Navbar({
             />
             {isSearching && (
               <div className="shrink-0 mr-1">
-                <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
               </div>
             )}
             {searchQuery && (
@@ -648,7 +660,7 @@ export default function Navbar({
                 setIsMobileSearchOpen(false);
                 setSearchQuery("");
               }}
-              className="text-red-500 hover:text-red-400 text-sm font-semibold ml-2"
+              className="text-red-600 hover:text-red-400 text-sm font-semibold ml-2"
             >
               Cancel
             </button>
@@ -662,7 +674,7 @@ export default function Navbar({
                 </h3>
                 {isSearching ? (
                   <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                    <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                    <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                     Searching...
                   </div>
                 ) : searchResults.length > 0 ? (
@@ -670,7 +682,7 @@ export default function Navbar({
                     {searchResults.map((item, index) => (
                       <div
                         key={item.id}
-                        className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222]"
+                        className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222222]"
                         onClick={() => {
                           handleSearchCommit(searchQuery);
                           onSelectMedia(item);
@@ -678,13 +690,13 @@ export default function Navbar({
                           setSearchQuery("");
                         }}
                       >
-                        <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                        <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
                           <img
                             src={item.imageUrl}
-                            alt={item.title}
+                            alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                             className="w-full h-full object-cover"
                           />
-                          <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                          <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                             <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
                             {item.rating}
                           </div>
@@ -697,7 +709,7 @@ export default function Navbar({
                             />
                           </h4>
                           <div className="flex items-center gap-1.5 mt-1">
-                            <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}>
+                            <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}>
                               {item.type}
                             </span>
                             <span className="text-[10px] text-gray-400 ml-auto">
@@ -729,7 +741,7 @@ export default function Navbar({
                       {recentSearches.map((query, i) => (
                         <div
                           key={i}
-                          className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1a] border border-[#333] hover:border-gray-500 hover:bg-[#222] rounded-full cursor-pointer text-sm text-white transition-colors"
+                          className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1a] border border-[#2a2a2a] hover:border-gray-500 hover:bg-[#222222] rounded-full cursor-pointer text-sm text-white transition-colors"
                           onClick={() => setSearchQuery(query)}
                         >
                           <Search className="w-3.5 h-3.5 text-gray-500" />
@@ -742,7 +754,7 @@ export default function Navbar({
                 
                 <div className="flex flex-col gap-3">
                   <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                    <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
                       (function() {
                         const code = i18n.language.toUpperCase();
                         const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
@@ -761,7 +773,7 @@ export default function Navbar({
                     {trendingSearches.map((query, i) => (
                       <div
                         key={i}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#222] text-gray-300 hover:text-white hover:bg-[#333] rounded-full cursor-pointer text-sm transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 bg-[#222222] text-gray-300 hover:text-white hover:bg-[#222222] rounded-full cursor-pointer text-sm transition-colors"
                         onClick={() => setSearchQuery(query)}
                       >
                         {query}

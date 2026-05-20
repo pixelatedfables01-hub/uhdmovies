@@ -47,7 +47,7 @@ export default function BlogListView() {
   };
 
   return (
-    <div className="flex-grow bg-[#0a0a0a] min-h-screen pb-12 w-full pt-16">
+    <div className="flex-grow bg-[#111111] min-h-screen pb-12 w-full pt-16">
       <Helmet>
         <title>MovieZen Blog | Movie & TV Streaming News</title>
         <meta name="description" content="Read the latest news, updates, and articles about your favorite movies and TV shows on MovieZen." />
@@ -57,11 +57,14 @@ export default function BlogListView() {
       </Helmet>
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <SectionHeader title="MovieZen Blog" subtitle="Tips, insights, and news from our experts" />
+        <div className="mb-8">
+          <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight mb-2">MovieZen Blog</h1>
+          <p className="text-gray-400">Tips, insights, and news from our experts</p>
+        </div>
 
         {loading ? (
           <div className="flex items-center justify-center p-12">
-            <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+            <div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
           </div>
         ) : publishedBlogs.length > 0 ? (
           <div className="flex flex-col">
@@ -70,11 +73,11 @@ export default function BlogListView() {
                 <Link 
                   key={blog.id} 
                   to={`/blog/${blog.slug}`}
-                  className="bg-[#111] border border-[#222] rounded-xl overflow-hidden hover:border-[#333] transition-all cursor-pointer flex flex-col group block"
+                  className="bg-[#111111] border border-[#2a2a2a] rounded-xl overflow-hidden hover:border-[#2a2a2a] transition-all cursor-pointer flex flex-col group block"
                 >
                   {blog.imageUrl ? (
                     <div className="h-48 overflow-hidden">
-                      <img src={blog.imageUrl} alt={blog.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img src={blog.imageUrl} alt={blog.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                     </div>
                   ) : (
                     <div className="h-48 bg-gradient-to-br from-red-900/20 to-black flex items-center justify-center">
@@ -84,10 +87,10 @@ export default function BlogListView() {
                   
                   <div className="p-6 flex flex-col flex-grow">
                     <div className="flex items-center gap-2 mb-3">
-                      <span className="bg-red-600/20 text-red-500 text-xs font-bold px-2 py-1 rounded">Article</span>
+                      <span className="bg-[#222222]/20 text-red-600 text-xs font-bold px-2 py-1 rounded">Article</span>
                       <span className="text-gray-500 text-xs">{formatDate(blog.createdAt)}</span>
                     </div>
-                    <h3 className="text-xl font-bold text-white mb-2 group-hover:text-red-500 transition-colors line-clamp-2">
+                    <h3 className="text-xl font-bold text-white mb-2 group-hover:text-red-600 transition-colors line-clamp-2">
                       {blog.title}
                     </h3>
                     {blog.excerpt && (
@@ -108,7 +111,7 @@ export default function BlogListView() {
                 <button
                   onClick={() => paginate(currentPage - 1)}
                   disabled={currentPage === 1}
-                  className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+                  className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
                 >
                   Previous
                 </button>
@@ -120,8 +123,8 @@ export default function BlogListView() {
                       onClick={() => paginate(index + 1)}
                       className={`w-10 h-10 rounded-lg border text-sm font-medium ${
                         currentPage === index + 1
-                          ? 'bg-red-600 border-red-600 text-white'
-                          : 'bg-[#1a1a1a] border-[#333] text-gray-400 hover:bg-[#222] hover:text-white'
+                          ? 'bg-[#222222] border-[#2a2a2a] text-white'
+                          : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
                       } transition-colors flex items-center justify-center`}
                     >
                       {index + 1}
@@ -132,7 +135,7 @@ export default function BlogListView() {
                 <button
                   onClick={() => paginate(currentPage + 1)}
                   disabled={currentPage === totalPages}
-                  className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+                  className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
                 >
                   Next
                 </button>
@@ -140,7 +143,7 @@ export default function BlogListView() {
             )}
           </div>
         ) : (
-           <div className="text-center py-20 bg-[#111] rounded-2xl border border-[#222]">
+           <div className="text-center py-20 bg-[#111111] rounded-2xl border border-[#2a2a2a]">
              <h2 className="text-xl font-bold text-white mb-2">No articles found</h2>
              <p className="text-gray-400">Check back later for new updates.</p>
            </div>

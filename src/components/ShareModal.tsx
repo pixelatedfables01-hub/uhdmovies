@@ -81,7 +81,7 @@ export default function ShareModal({ isOpen, onClose, url, title }: ShareModalPr
           </button>
           
         </div>
-        <div className="flex items-center gap-2 bg-[#111] p-2 rounded-lg border border-[#333]">
+        <div className="flex items-center gap-2 bg-[#111111] p-2 rounded-lg border border-[#2a2a2a]">
           <input 
             type="text" 
             readOnly 

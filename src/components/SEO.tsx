@@ -20,7 +20,18 @@ export default function SEO({ title, description, type = 'website', item, url, k
     try {
       // Clean up URL to remove query parameters and hashes for canonical tag
       const urlObj = new URL(rawUrl);
-      currentUrl = `${urlObj.origin}${urlObj.pathname}`;
+      let pathname = urlObj.pathname;
+      
+      // Enforce slug-based canonical for media items
+      if (item && item.type) {
+        const typePath = item.type === 'MOVIE' ? 'movie' : 'tv';
+        const definitivePath = `/${typePath}/${item.slug || item.id}`;
+        if (pathname.startsWith(`/${typePath}/`)) {
+          pathname = definitivePath;
+        }
+      }
+      
+      currentUrl = `${urlObj.origin}${pathname}`;
       // Force canonical domain if needed, but origins handles http->https often
       // If we want to strictly enforce the production domain:
       if (currentUrl.includes('moviezen.onrender.com') || currentUrl.includes('moviezen.netlify.app')) {
@@ -78,6 +89,15 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Generate JSON-LD schema
   let schemaData = null;
 
+  // Global Website Schema for correct Google Site Name parsing
+  const websiteSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "MovieZen",
+    "alternateName": ["Movie Zen", "MovieZen Stream"],
+    "url": "https://moviezen.me/"
+  };
+
   if (item) {
     if (item.schemaMarkup) {
       try {
@@ -102,6 +122,12 @@ export default function SEO({ title, description, type = 'website', item, url, k
         "description": formattedDescription,
         ...(item.year && { "datePublished": `${item.year}-01-01` }),
         ...(allGenres && { "genre": allGenres }),
+        ...(item.cast && item.cast.length > 0 && {
+          "actor": item.cast.map(c => ({
+            "@type": "Person",
+            "name": c
+          }))
+        }),
         "aggregateRating": item.rating ? {
           "@type": "AggregateRating",
           "ratingValue": item.rating,
@@ -181,6 +207,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
       )}
 
       {/* JSON-LD Schema */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }} />
       {schemaData && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
       )}

@@ -142,27 +142,27 @@ const generateMetaTags = (item: any, url: string) => {
   }
 
   const meta = `
-    <title>${title}</title>
-    <link rel="canonical" href="${url}" />
-    <meta name="title" content="${title}">
-    <meta name="description" content="${desc}">
-    ${keywordsTags}
-    <meta property="og:type" content="video.movie">
-    <meta property="og:url" content="${url}">
-    <meta property="og:title" content="${title}">
-    <meta property="og:description" content="${desc}">
-    <meta property="og:image" content="${image}">
-    <meta property="og:image:width" content="1000">
-    <meta property="og:image:height" content="1500">
-    <meta name="pinterest-rich-pin" content="true">
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="${url}">
-    <meta property="twitter:title" content="${title}">
-    <meta property="twitter:description" content="${desc}">
-    <meta property="twitter:image" content="${image}">
-    <script type="application/ld+json">
+    <title data-rh="true">${title}</title>
+    <link rel="canonical" href="${url}" data-rh="true" />
+    <meta name="title" content="${title}" data-rh="true">
+    <meta name="description" content="${desc}" data-rh="true">
+    ${keywordsTags ? keywordsTags.replace('>', ' data-rh="true">') : ''}
+    <meta property="og:type" content="video.movie" data-rh="true">
+    <meta property="og:url" content="${url}" data-rh="true">
+    <meta property="og:title" content="${title}" data-rh="true">
+    <meta property="og:description" content="${desc}" data-rh="true">
+    <meta property="og:image" content="${image}" data-rh="true">
+    <meta property="og:image:width" content="1000" data-rh="true">
+    <meta property="og:image:height" content="1500" data-rh="true">
+    <meta name="pinterest-rich-pin" content="true" data-rh="true">
+    <meta property="twitter:card" content="summary_large_image" data-rh="true">
+    <meta property="twitter:url" content="${url}" data-rh="true">
+    <meta property="twitter:title" content="${title}" data-rh="true">
+    <meta property="twitter:description" content="${desc}" data-rh="true">
+    <meta property="twitter:image" content="${image}" data-rh="true">
+    <script type="application/ld+json" data-rh="true">
       ${schemaOrgString}
-    </script>${breadcrumbSchemaString}
+    </script>${breadcrumbSchemaString.replace('<script', '<script data-rh="true"')}
   `;
 
   const content = `
@@ -203,9 +203,14 @@ async function startServer() {
   app.get("/robots.txt", (req, res) => {
     const protocol = req.headers["x-forwarded-proto"] || "http";
     const domain = `${protocol}://${req.get("host")}`;
+    let canonicalDomain = domain;
+    if (domain.includes("moviezen.onrender.com") || domain.includes("moviezen.netlify.app") || domain.includes("run.app")) {
+      canonicalDomain = "https://moviezen.me";
+    }
+    
     res.type("text/plain");
     res.setHeader("Cache-Control", "public, max-age=86400");
-    res.send(`User-agent: *\nAllow: /\n\nSitemap: ${domain}/sitemap.xml`);
+    res.send(`User-agent: *\nAllow: /\n\nSitemap: ${canonicalDomain}/sitemap.xml`);
   });
 
   app.get("/sitemap.xml", async (req, res) => {
@@ -215,16 +220,35 @@ async function startServer() {
       const querySnapshot = await getDocs(collection(db, "media"));
       const protocol = req.headers["x-forwarded-proto"] || "http";
       const domain = `${protocol}://${req.get("host")}`;
+      let canonicalDomain = domain;
+      if (domain.includes("moviezen.onrender.com") || domain.includes("moviezen.netlify.app") || domain.includes("run.app")) {
+        canonicalDomain = "https://moviezen.me";
+      }
 
       let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
       xml += `
   <url>
-    <loc>${domain}/</loc>
+    <loc>${canonicalDomain}/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>${domain}/blog</loc>
+    <loc>${canonicalDomain}/discover</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${canonicalDomain}/movies</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${canonicalDomain}/tv-series</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${canonicalDomain}/blog</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>`;
@@ -235,7 +259,7 @@ async function startServer() {
         const urlPath = item.slug || docSnapshot.id;
         xml += `
   <url>
-    <loc>${domain}/${typePath}/${urlPath}</loc>
+    <loc>${canonicalDomain}/${typePath}/${urlPath}</loc>
     <lastmod>${item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -249,7 +273,7 @@ async function startServer() {
         const item = docSnapshot.data();
         xml += `
   <url>
-    <loc>${domain}/blog/${item.slug || docSnapshot.id}</loc>
+    <loc>${canonicalDomain}/blog/${item.slug || docSnapshot.id}</loc>
     <lastmod>${item.updatedAt?.toDate ? item.updatedAt.toDate().toISOString() : (item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString())}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -352,17 +376,20 @@ async function startServer() {
           }
 
           if (item) {
-            // Use canonicalUrl for meta tags to prevent duplicate indexing
-            const { meta, content } = generateMetaTags(item, canonicalUrl);
+            const pathType = item.type === 'MOVIE' ? 'movie' : 'tv';
+            const definitivePath = `/${pathType}/${item.slug || item.id}`;
+            const itemCanonicalUrl = `${canonicalDomain}${definitivePath}`;
+            
+            // Use itemCanonicalUrl for meta tags to prevent duplicate indexing
+            const { meta, content } = generateMetaTags(item, itemCanonicalUrl);
 
             // Inject before </head>
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
-            resultHtml = resultHtml.replace(/<title>.*?<\/title>/, "");
 
             // Inject content into body for bots
             resultHtml = resultHtml.replace(
               "<body>",
-              `<body>\n<div id="ssr-content" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;">${content}</div>`,
+              `<body>\n<noscript id="ssr-content" data-rh="true">${content}</noscript>`,
             );
           }
         }
@@ -387,6 +414,8 @@ async function startServer() {
           }
 
           if (blogItem) {
+            const definitivePath = `/blog/${blogItem.slug || pathId}`;
+            const blogCanonicalUrl = `${canonicalDomain}${definitivePath}`;
             const bTitle = blogItem.seoTitle || blogItem.title;
             const bDesc = blogItem.metaDescription || blogItem.excerpt || "";
             const bKeywords = blogItem.keywords ? blogItem.keywords.join(", ") : "";
@@ -406,29 +435,28 @@ async function startServer() {
             };
 
             const meta = `
-              <title>${bTitle}</title>
-              <link rel="canonical" href="${canonicalUrl}" />
-              <meta name="description" content="${bDesc}" />
-              <meta name="keywords" content="${bKeywords}" />
-              <meta property="og:title" content="${bTitle}" />
-              <meta property="og:description" content="${bDesc}" />
-              <meta property="og:image" content="${bImg}" />
-              <meta property="og:url" content="${canonicalUrl}" />
-              <meta property="og:type" content="article" />
-              <meta name="twitter:card" content="summary_large_image" />
-              <meta name="twitter:title" content="${bTitle}" />
-              <meta name="twitter:description" content="${bDesc}" />
-              <meta name="twitter:image" content="${bImg}" />
-              <script type="application/ld+json">
+              <title data-rh="true">${bTitle}</title>
+              <link rel="canonical" href="${blogCanonicalUrl}" data-rh="true" />
+              <meta name="description" content="${bDesc}" data-rh="true" />
+              <meta name="keywords" content="${bKeywords}" data-rh="true" />
+              <meta property="og:title" content="${bTitle}" data-rh="true" />
+              <meta property="og:description" content="${bDesc}" data-rh="true" />
+              <meta property="og:image" content="${bImg}" data-rh="true" />
+              <meta property="og:url" content="${blogCanonicalUrl}" data-rh="true" />
+              <meta property="og:type" content="article" data-rh="true" />
+              <meta name="twitter:card" content="summary_large_image" data-rh="true" />
+              <meta name="twitter:title" content="${bTitle}" data-rh="true" />
+              <meta name="twitter:description" content="${bDesc}" data-rh="true" />
+              <meta name="twitter:image" content="${bImg}" data-rh="true" />
+              <script type="application/ld+json" data-rh="true">
                 ${JSON.stringify(schemaOrg)}
               </script>
             `;
             
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
-            resultHtml = resultHtml.replace(/<title>.*?<\/title>/, "");
             resultHtml = resultHtml.replace(
               "<body>",
-              `<body>\n<div id="ssr-content" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;"><h1>${blogItem.title}</h1><p>${blogItem.content}</p></div>`,
+              `<body>\n<noscript id="ssr-content" data-rh="true"><h1>${blogItem.title}</h1><p>${blogItem.content}</p></noscript>`,
             );
           }
         }
@@ -463,18 +491,17 @@ async function startServer() {
       }
 
       const metaTags = `
-        <title>${title}</title>
-        <link rel="canonical" href="${canonicalUrl}" />
-        <meta name="title" content="${title}">
-        <meta name="description" content="${desc}">
-        <meta name="keywords" content="${keywords}">
-        <meta property="og:type" content="website">
-        <meta property="og:url" content="${canonicalUrl}">
-        <meta property="og:title" content="${title}">
-        <meta property="og:description" content="${desc}">
+        <title data-rh="true">${title}</title>
+        <link rel="canonical" href="${canonicalUrl}" data-rh="true" />
+        <meta name="title" content="${title}" data-rh="true">
+        <meta name="description" content="${desc}" data-rh="true">
+        <meta name="keywords" content="${keywords}" data-rh="true">
+        <meta property="og:type" content="website" data-rh="true">
+        <meta property="og:url" content="${canonicalUrl}" data-rh="true">
+        <meta property="og:title" content="${title}" data-rh="true">
+        <meta property="og:description" content="${desc}" data-rh="true">
       `;
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
-      resultHtml = resultHtml.replace(/<title>.*?<\/title>/, "");
     }
     return resultHtml;
   };

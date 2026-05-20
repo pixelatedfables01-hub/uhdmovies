@@ -83,7 +83,7 @@ export default function CookieConsent() {
   return (
     <>
       {isVisible && !showPreferences && (
-        <div className="fixed bottom-0 left-0 right-0 z-[100] bg-[#111] border-t border-[#333] p-4 shadow-2xl">
+        <div className="fixed bottom-0 left-0 right-0 z-[100] bg-[#111111] border-t border-[#2a2a2a] p-4 shadow-2xl">
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex-1 text-sm text-gray-300">
               <p>
@@ -122,7 +122,7 @@ export default function CookieConsent() {
 
       {showPreferences && (
         <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-[#111] border border-[#333] rounded-xl shadow-2xl max-w-md w-full p-6 text-gray-200">
+          <div className="bg-[#111111] border border-[#2a2a2a] rounded-xl shadow-2xl max-w-md w-full p-6 text-gray-200">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-white">{t("cookie.preferences", "Cookie Preferences")}</h2>
               <button onClick={() => setShowPreferences(false)} className="text-gray-400 hover:text-white">
@@ -136,7 +136,7 @@ export default function CookieConsent() {
                   <h3 className="font-semibold text-white mb-1">Strictly Necessary</h3>
                   <p className="text-gray-400 text-xs">Required for the website to function properly.</p>
                 </div>
-                <div className="text-red-500 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>Active</div>
+                <div className="text-red-600 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>Active</div>
               </div>
 
               <div className="flex items-start justify-between gap-4 p-3 border border-white/10 rounded-lg">
@@ -146,7 +146,7 @@ export default function CookieConsent() {
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer mt-1">
                   <input type="checkbox" className="sr-only peer" checked={preferences.analytics} onChange={(e) => setPreferences({...preferences, analytics: e.target.checked})} />
-                  <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
+                  <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#222222]"></div>
                 </label>
               </div>
 
@@ -157,7 +157,7 @@ export default function CookieConsent() {
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer mt-1">
                   <input type="checkbox" className="sr-only peer" checked={preferences.marketing} onChange={(e) => setPreferences({...preferences, marketing: e.target.checked})} />
-                  <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
+                  <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#222222]"></div>
                 </label>
               </div>
             </div>

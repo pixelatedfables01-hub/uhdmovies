@@ -19,7 +19,7 @@ const genres = [
 const qualities = ["All", "HD", "CAM"];
 const sortOptions = ["Default", "Title", "Rating", "Year"];
 
-const selectClassName = "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
 
 export default function MoviesView({
   onSelectMedia,
@@ -102,11 +102,17 @@ export default function MoviesView({
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
-        title="Watch HD Movies Online Free - No Sign Up" 
-        description="Watch the latest movies online for free in 1080p/720p HD. Explore thousands of free movies by genre, year, or popularity with fast streaming links."
-        keywords={["watch free movies", "free movies streaming", "123movies", "fmovies", "watch movies online no sign up", "moviezen movies"]}
+        title="Top Free Movie Streaming Websites - Watch HD Movies" 
+        description="Discover the best free online movie streaming sites to watch HD movies. MovieZen is one of the top free sites to watch movies without any registration."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch free movies", "123movies", "fmovies", "moviezen movies"]}
       />
       
+      <div className="mb-6">
+        <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight">
+          Watch Free Movies Online
+        </h1>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
         <PageSearchBar 
           onSelectMedia={onSelectMedia} 
@@ -125,7 +131,7 @@ export default function MoviesView({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-4 md:gap-6 mb-10 pb-6 border-b border-[#222]">
+      <div className="flex flex-wrap gap-4 md:gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
           <label htmlFor="genre-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
             {t("discover.genre", "GENRE")}
@@ -211,7 +217,7 @@ export default function MoviesView({
           <button
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Previous
           </button>
@@ -236,8 +242,8 @@ export default function MoviesView({
                   onClick={() => paginate(index + 1)}
                   className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
                     currentPage === index + 1
-                      ? 'bg-red-600 border-red-600 text-white'
-                      : 'bg-[#1a1a1a] border-[#333] text-gray-400 hover:bg-[#222] hover:text-white'
+                      ? 'bg-[#222222] border-[#2a2a2a] text-white'
+                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
                   } transition-colors flex items-center justify-center`}
                 >
                   {index + 1}
@@ -249,7 +255,7 @@ export default function MoviesView({
           <button
             onClick={() => paginate(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Next
           </button>

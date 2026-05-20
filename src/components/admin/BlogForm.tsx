@@ -140,11 +140,22 @@ Please generate the content matching the requested JSON schema. Follow this stru
 
     setIsSaving(true);
     try {
-      const dataToSave = {
+      const dataToSave: any = {
         ...formData,
-        createdAt: initialData?.createdAt || serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      
+      if (!initialData?.createdAt) {
+        dataToSave.createdAt = serverTimestamp();
+      }
+
+      // Remove undefined values and id
+      delete dataToSave.id;
+      Object.keys(dataToSave).forEach(key => {
+        if (dataToSave[key] === undefined) {
+          delete dataToSave[key];
+        }
+      });
 
       if (initialData?.id) {
         await setDoc(doc(db, "blogs", initialData.id), dataToSave, { merge: true });
@@ -163,7 +174,7 @@ Please generate the content matching the requested JSON schema. Follow this stru
   };
 
   return (
-    <div className="bg-[#111] p-6 rounded-2xl border border-[#222]">
+    <div className="bg-[#111111] p-6 rounded-2xl border border-[#2a2a2a]">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-white">
           {initialData ? "Edit Blog Post" : "Add New Blog Post"}
@@ -192,7 +203,7 @@ Please generate the content matching the requested JSON schema. Follow this stru
               value={targetKeyword}
               onChange={(e) => setTargetKeyword(e.target.value)}
               placeholder="Target Keyword (e.g. best free streaming)"
-              className="bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
+              className="bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
             />
             <button
               type="button"
@@ -211,72 +222,72 @@ Please generate the content matching the requested JSON schema. Follow this stru
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">Title *</label>
-            <input required type="text" name="title" value={formData.title || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
+            <input required type="text" name="title" value={formData.title || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">Slug *</label>
             <div className="flex gap-2">
-              <input required type="text" name="slug" value={formData.slug || ""} onChange={handleChange} className="flex-grow bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
-              <button type="button" onClick={handleSlugify} className="bg-[#333] hover:bg-[#444] text-white px-3 py-2 rounded-lg text-sm">Auto</button>
+              <input required type="text" name="slug" value={formData.slug || ""} onChange={handleChange} className="flex-grow bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
+              <button type="button" onClick={handleSlugify} className="bg-[#222222] hover:bg-[#444] text-white px-3 py-2 rounded-lg text-sm">Auto</button>
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">Author</label>
-            <input type="text" name="author" value={formData.author || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
+            <input type="text" name="author" value={formData.author || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-1">Status</label>
-            <select name="status" value={formData.status || "Draft"} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500">
+            <select name="status" value={formData.status || "Draft"} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]">
               <option value="Draft">Draft</option>
               <option value="Published">Published</option>
             </select>
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-400 mb-1">Featured Image URL</label>
-            <input type="text" name="imageUrl" value={formData.imageUrl || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
+            <input type="text" name="imageUrl" value={formData.imageUrl || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-400 mb-1">Excerpt</label>
-            <textarea name="excerpt" value={formData.excerpt || ""} onChange={handleChange} rows={2} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500"></textarea>
+            <textarea name="excerpt" value={formData.excerpt || ""} onChange={handleChange} rows={2} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]"></textarea>
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-400 mb-1">Content (Markdown)</label>
-            <textarea required name="content" value={formData.content || ""} onChange={handleChange} rows={15} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white font-mono text-sm focus:outline-none focus:border-red-500"></textarea>
+            <textarea required name="content" value={formData.content || ""} onChange={handleChange} rows={15} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white font-mono text-sm focus:outline-none focus:border-[#2a2a2a]"></textarea>
           </div>
         </div>
 
-        <div className="border-t border-[#333] pt-6 mt-8">
+        <div className="border-t border-[#2a2a2a] pt-6 mt-8">
           <h3 className="text-xl font-bold text-white mb-4">SEO Details</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
                <label className="block text-sm font-medium text-gray-400 mb-1">SEO Title</label>
-               <input type="text" name="seoTitle" value={formData.seoTitle || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
+               <input type="text" name="seoTitle" value={formData.seoTitle || ""} onChange={handleChange} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
             </div>
             <div>
                <label className="block text-sm font-medium text-gray-400 mb-1">Keywords (comma separated)</label>
-               <input type="text" name="keywords" value={formData.keywords?.join(", ") || ""} onChange={(e) => setFormData({...formData, keywords: e.target.value.split(",").map(k=>k.trim()).filter(k=>k)})} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500" />
+               <input type="text" name="keywords" value={formData.keywords?.join(", ") || ""} onChange={(e) => setFormData({...formData, keywords: e.target.value.split(",").map(k=>k.trim()).filter(k=>k)})} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]" />
             </div>
             <div className="md:col-span-2">
                <label className="block text-sm font-medium text-gray-400 mb-1">Meta Description</label>
-               <textarea name="metaDescription" value={formData.metaDescription || ""} onChange={handleChange} rows={2} className="w-full bg-[#1a1a1a] border border-[#333] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-500"></textarea>
+               <textarea name="metaDescription" value={formData.metaDescription || ""} onChange={handleChange} rows={2} className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#2a2a2a]"></textarea>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-[#333] pt-6 mt-8">
+        <div className="border-t border-[#2a2a2a] pt-6 mt-8">
           <h3 className="text-xl font-bold text-white mb-4">Link Related Media</h3>
-          <div className="bg-[#1a1a1a] border border-[#333] rounded-lg p-4 max-h-64 overflow-y-auto">
+          <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg p-4 max-h-64 overflow-y-auto">
             {mediaItems.length === 0 ? (
               <p className="text-gray-500 text-center">No media available to link.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                 {mediaItems.map(item => (
-                   <label key={item.id} className="flex items-center gap-2 p-2 hover:bg-[#222] rounded cursor-pointer">
+                   <label key={item.id} className="flex items-center gap-2 p-2 hover:bg-[#222222] rounded cursor-pointer">
                      <input
                        type="checkbox"
                        checked={(formData.relatedMediaIds || []).includes(item.id)}
                        onChange={() => handleToggleMedia(item.id)}
-                       className="w-4 h-4 rounded bg-[#333] border-[#444] text-red-500 focus:ring-red-500 focus:ring-offset-[#1a1a1a]"
+                       className="w-4 h-4 rounded bg-[#222222] border-[#444] text-red-600 focus:ring-red-500 focus:ring-offset-[#1a1a1a]"
                      />
                      <span className="text-sm text-gray-300 truncate">{item.title}</span>
                    </label>
@@ -286,9 +297,9 @@ Please generate the content matching the requested JSON schema. Follow this stru
           </div>
         </div>
 
-        <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-[#333]">
+        <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-[#2a2a2a]">
           <button type="button" onClick={onClose} className="px-6 py-2 rounded-lg font-medium text-gray-400 hover:text-white transition">Cancel</button>
-          <button type="submit" disabled={isSaving} className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-bold transition flex items-center gap-2">
+          <button type="submit" disabled={isSaving} className="bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded-lg font-bold transition flex items-center gap-2">
             {isSaving ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {isSaving ? "Saving..." : initialData ? "Save Changes" : "Create Post"}
           </button>

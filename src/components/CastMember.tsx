@@ -57,7 +57,7 @@ export default function CastMember({ name }: CastMemberProps) {
 
   return (
     <div className="flex flex-col items-center gap-3 shrink-0">
-      <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#333]">
+      <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#2a2a2a]">
         <img
           src={imageUrl || fallbackUrl}
           alt={name}

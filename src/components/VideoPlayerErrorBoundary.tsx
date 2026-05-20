@@ -27,7 +27,7 @@ export default class VideoPlayerErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-black/80 text-white p-4 text-center border border-red-500/30 rounded-xl z-[9999]">
+        <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-black/80 text-white p-4 text-center border border-[#2a2a2a]/30 rounded-xl z-[9999]">
           <p className="text-red-400 font-bold mb-2">Video Player Error</p>
           <p className="text-xs text-gray-300 mb-2">We encountered a problem loading the advanced player. Loading native fallback...</p>
           {this.props.fallbackUrl ? (

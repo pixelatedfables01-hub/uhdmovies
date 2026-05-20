@@ -111,55 +111,43 @@ export const latestEpisodes = Array.from({ length: 8 }).map((_, i) => ({
 export const channelsData = [
   {
     name: "Netflix",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg",
   },
   {
     name: "Amazon Prime",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/1/11/Amazon_Prime_Video_logo.svg",
-    invert: true,
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/1/11/Amazon_Prime_Video_logo.svg",
   },
   {
     name: "Disney+",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/3/3e/Disney%2B_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/3/3e/Disney%2B_logo.svg",
   },
   {
     name: "HBO Max",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/1/17/HBO_Max_Logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/1/17/HBO_Max_Logo.svg",
   },
   {
     name: "Apple TV+",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/2/28/Apple_TV_Plus_Logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/2/28/Apple_TV_Plus_Logo.svg",
     invert: true,
   },
   {
     name: "Hulu",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/0/03/Hulu_logo_%282014%29.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/0/03/Hulu_logo_%282014%29.svg",
   },
   {
     name: "Peacock",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/d/d3/NBCUniversal_Peacock_Logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Peacock_Logo.svg",
   },
   {
     name: "Paramount+",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/a/a5/Paramount_Plus.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/1/18/Paramount_Plus_logo.svg",
   },
   {
     name: "iQIYI",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/e/eb/IQiyi_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/2/23/IQIYI_logo.svg",
   },
   {
     name: "Tencent Video",
-    logoUrl:
-      "https://upload.wikimedia.org/wikipedia/en/2/2e/Tencent_Video.svg",
-    invert: true,
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/f/f6/Tencent_Video_logo.svg",
   },
 ];

@@ -8,8 +8,8 @@ export default function Footer() {
   const lastUpdated = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <footer className="bg-[#111111] border-t border-[#222222] mt-auto py-12 px-6 pb-24 lg:pb-12 text-gray-400">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
+    <footer className="bg-[#111111] border-t border-[#2a2a2a] mt-auto py-12 px-6 pb-24 lg:pb-12 text-gray-400">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12">
         <div className="lg:col-span-2">
           <div className="flex items-center gap-1 mb-6 opacity-80 pointer-events-none">
             <span className="text-white font-black text-2xl tracking-tighter">Movie</span>
@@ -48,6 +48,24 @@ export default function Footer() {
         </div>
         
         <div>
+          <h4 className="text-white font-bold tracking-wider text-sm mb-4">POPULAR GENRES</h4>
+          <ul className="space-y-3">
+            <li>
+              <Link to="/discover?q=Action" className="text-sm hover:text-white transition-colors">Action Movies</Link>
+            </li>
+            <li>
+              <Link to="/discover?q=Comedy" className="text-sm hover:text-white transition-colors">Comedy Shows</Link>
+            </li>
+            <li>
+              <Link to="/discover?q=Sci-Fi" className="text-sm hover:text-white transition-colors">Sci-Fi TV</Link>
+            </li>
+            <li>
+              <Link to="/discover?q=Horror" className="text-sm hover:text-white transition-colors">Horror Films</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
           <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h4>
           <ul className="space-y-3">
             <li>
@@ -66,7 +84,7 @@ export default function Footer() {
         </div>
       </div>
       
-      <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#222] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-500">
+      <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#2a2a2a] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-500">
          <div>&copy; {currentYear} MovieZen. All rights reserved.</div>
          <div>Site last updated: {lastUpdated}</div>
       </div>

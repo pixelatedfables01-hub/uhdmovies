@@ -63,7 +63,7 @@ export default function AdminSettings() {
         <h2 className="text-2xl font-black text-white uppercase tracking-tight">System Settings</h2>
       </div>
 
-      <div className="bg-[#111111] border border-[#222222] rounded-2xl p-6 md:p-8">
+      <div className="bg-[#111111] border border-[#2a2a2a] rounded-2xl p-6 md:p-8">
         <div className="flex flex-col gap-6 max-w-2xl">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -75,7 +75,7 @@ export default function AdminSettings() {
             </p>
           </div>
 
-          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 flex gap-3 text-red-400">
+          <div className="bg-[#222222]/10 border border-[#2a2a2a]/20 rounded-xl p-4 flex gap-3 text-red-400">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="text-sm">
               <strong className="font-bold block mb-1">Important Note:</strong>
@@ -96,7 +96,7 @@ export default function AdminSettings() {
                   type="password"
                   value={aiApiKeys}
                   onChange={(e) => setAiApiKeys(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222222] transition-colors"
                   placeholder="AIzaSy... or sk-or-..., AIzaSy..."
                 />
               </div>
@@ -114,7 +114,7 @@ export default function AdminSettings() {
                   type="text"
                   value={aiModel}
                   onChange={(e) => setAiModel(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222] transition-colors"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#222222] transition-colors"
                   placeholder="e.g. gemini-2.5-flash or google/gemini-2.5-flash"
                 />
               </div>
@@ -131,7 +131,7 @@ export default function AdminSettings() {
             </p>
           </div>
         </div>
-        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#222222] pt-8">
+        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Film className="w-5 h-5 text-blue-500" />
@@ -155,7 +155,7 @@ export default function AdminSettings() {
                   type="password"
                   value={tmdbApiKey}
                   onChange={(e) => setTmdbApiKey(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#333] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#222] transition-colors"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#222222] transition-colors"
                   placeholder="eyJhbG..."
                 />
               </div>

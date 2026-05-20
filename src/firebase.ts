@@ -136,6 +136,46 @@ export async function saveToWatchlist(mediaItemId: string) {
   }
 }
 
+export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) {
+  const userId = auth.currentUser?.uid;
+  if (!userId) {
+    throw new Error("User must be authenticated to favorite an item");
+  }
+
+  const favoriteId = `fav_${userId}_${mediaItemId}`;
+  
+  try {
+    if (isFavorited) {
+      await deleteDoc(doc(db, "favorites", favoriteId));
+      return false;
+    } else {
+      await setDoc(doc(db, "favorites", favoriteId), {
+        userId,
+        mediaItemId,
+        createdAt: serverTimestamp(),
+      });
+      return true;
+    }
+  } catch (error) {
+    console.error("Error toggling favorite:", error);
+    throw error;
+  }
+}
+
+export async function checkIsFavorite(mediaItemId: string) {
+  const userId = auth.currentUser?.uid;
+  if (!userId) return false;
+  
+  try {
+    const favoriteId = `fav_${userId}_${mediaItemId}`;
+    const docSnap = await getDocFromServer(doc(db, "favorites", favoriteId));
+    return docSnap.exists();
+  } catch (e) {
+    return false;
+  }
+}
+
+
 // Function to save a media item from admin dashboard
 export async function saveMediaItem(mediaData: any) {
   const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;

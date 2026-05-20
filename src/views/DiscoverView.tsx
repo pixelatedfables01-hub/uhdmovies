@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useState, useMemo } from "react";
 import MovieCard from "../components/MovieCard";
 import SectionHeader from "../components/SectionHeader";
+import DiscoverHero from "../components/DiscoverHero";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
@@ -102,21 +103,35 @@ export default function DiscoverView({
   };
 
   const selectClassName =
-    "w-full bg-[#161616] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+
+  const heroItems = useMemo(() => {
+    return [...customMedia]
+      .filter((m) => m.heroUrl || m.bannerUrl || m.imageUrl)
+      .slice(0, 5);
+  }, [customMedia]);
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full">
       <SEO 
-        title="Discover Trending Movies & TV Shows" 
-        description="Find the hottest trending movies and top-rated TV series. Explore personalized recommendations and discover what to watch next."
-        keywords={["discover movies", "find tv shows", "trending movies", "top rated tv series", "movie recommendations", "moviezen discover"]}
+        title="Discover Free Movie Streaming Websites & Collections" 
+        description="Explore the best free online movie streaming sites collections. MovieZen is one of the top free sites to watch movies, offering personalized recommendations."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "discover movies", "trending movies", "top rated tv series", "moviezen discover"]}
       />
+      {!queryParam && heroItems.length > 0 && (
+        <DiscoverHero items={heroItems} onSelectMedia={onSelectMedia} />
+      )}
+      <div className="mb-6">
+        <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight">
+          {queryParam ? `Search Results for "${queryParam}"` : t("nav.discover", "Discover")}
+        </h1>
+      </div>
       <div className="flex flex-wrap gap-4 mb-8">
         <div className="relative w-full sm:w-auto flex-1 sm:flex-none">
           <select
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
-            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222] appearance-none focus:outline-none cursor-pointer"
+            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer"
           >
             {genres.map((g) => (
               <option key={g} value={g}>
@@ -130,7 +145,7 @@ export default function DiscoverView({
           <select
             value={year}
             onChange={(e) => setYear(e.target.value)}
-            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222] appearance-none focus:outline-none cursor-pointer"
+            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -142,7 +157,7 @@ export default function DiscoverView({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#222]">
+      <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
           <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
             {t("discover.all", "ALL")}
@@ -215,7 +230,7 @@ export default function DiscoverView({
               step="1"
               value={rating}
               onChange={(e) => setRating(Number(e.target.value))}
-              className="w-full accent-yellow-500 h-1 bg-[#2a2a2a] rounded-full appearance-none cursor-pointer"
+              className="w-full accent-yellow-500 h-1 bg-[#222222] rounded-full appearance-none cursor-pointer"
               style={{
                 background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
               }}
@@ -290,7 +305,7 @@ export default function DiscoverView({
           <button
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Previous
           </button>
@@ -314,8 +329,8 @@ export default function DiscoverView({
                   onClick={() => paginate(index + 1)}
                   className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
                     currentPage === index + 1
-                      ? 'bg-red-600 border-red-600 text-white'
-                      : 'bg-[#1a1a1a] border-[#333] text-gray-400 hover:bg-[#222] hover:text-white'
+                      ? 'bg-[#222222] border-[#2a2a2a] text-white'
+                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
                   } transition-colors flex items-center justify-center`}
                 >
                   {index + 1}
@@ -327,7 +342,7 @@ export default function DiscoverView({
           <button
             onClick={() => paginate(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#333] text-white hover:bg-[#222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             Next
           </button>

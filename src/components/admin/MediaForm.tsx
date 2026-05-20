@@ -802,7 +802,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
   };
 
   const inputClass =
-    "w-full bg-white/5 border border-white/10 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-white/10 transition-colors";
+    "w-full bg-white/5 border border-white/10 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-[#2a2a2a] focus:bg-white/10 transition-colors";
   const labelClass =
     "text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 block";
 
@@ -823,7 +823,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
         <button
           onClick={handleSubmit}
           disabled={isSubmitting}
-          className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/20"
+          className="flex items-center gap-2 bg-[#222222] hover:bg-[#222222] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/20"
         >
           <Save className="w-4 h-4" />
           {isSubmitting ? "Saving..." : "Save Changes"}
@@ -872,7 +872,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                   name="status"
                   value={formData.status}
                   onChange={handleChange}
-                  className="appearance-none bg-white/10 border border-white/20 rounded pl-3 pr-8 py-1 font-bold text-sm outline-none text-white focus:border-red-500"
+                  className="appearance-none bg-white/10 border border-white/20 rounded pl-3 pr-8 py-1 font-bold text-sm outline-none text-white focus:border-[#2a2a2a]"
                 >
                   <option value="Published">Published</option>
                   <option value="Draft">Draft</option>
@@ -1242,7 +1242,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     value={targetKeyword}
                     onChange={(e) => setTargetKeyword(e.target.value)}
                     placeholder={`e.g. where to watch ${formData.title || 'movie'} free`}
-                    className="bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
+                    className="bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
                   />
                   <button
                     type="button"
@@ -1264,7 +1264,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     name="seoTitle"
                     value={formData.seoTitle}
                     onChange={handleChange}
-                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
+                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
                     placeholder="e.g. Watch Inception (2010) Full Movie Online Free"
                   />
                   <div className="mt-1 flex justify-end">
@@ -1280,7 +1280,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     name="metaDescription"
                     value={formData.metaDescription}
                     onChange={handleChange}
-                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors min-h-[80px]"
+                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors min-h-[80px]"
                     placeholder="Persuasive description including secondary keywords..."
                   />
                   <div className="mt-1 flex justify-end">
@@ -1297,7 +1297,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     name="keywordsString"
                     value={formData.keywordsString}
                     onChange={handleChange}
-                    className="w-full bg-[#111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
+                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
                     placeholder="watch free, 1080p hd, streaming..."
                   />
                 </div>
@@ -1308,7 +1308,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     name="articleBody"
                     value={formData.articleBody}
                     onChange={handleChange}
-                    className="w-full bg-[#0a0a0a] border border-purple-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#111] transition-colors min-h-[250px] font-mono"
+                    className="w-full bg-[#111111] border border-purple-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#111111] transition-colors min-h-[250px] font-mono"
                     placeholder="Detailed Markdown content designed to rank highly..."
                   />
                 </div>
@@ -1330,7 +1330,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     name="schemaMarkup"
                     value={formData.schemaMarkup}
                     onChange={handleChange}
-                    className="w-full bg-[#0a0a0a] border border-purple-500/30 rounded-lg text-green-400 px-4 py-3 text-xs focus:outline-none focus:border-purple-500 focus:bg-[#111] transition-colors min-h-[200px] font-mono leading-relaxed"
+                    className="w-full bg-[#111111] border border-purple-500/30 rounded-lg text-green-400 px-4 py-3 text-xs focus:outline-none focus:border-purple-500 focus:bg-[#111111] transition-colors min-h-[200px] font-mono leading-relaxed"
                     spellCheck={false}
                     placeholder={`{ "@context": "https://schema.org", ... }`}
                   />
@@ -1429,7 +1429,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                         <button
                           type="button"
                           onClick={() => handleAddEpisode(sIdx)}
-                          className="flex items-center gap-2 text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 px-3 py-1.5 rounded-full transition"
+                          className="flex items-center gap-2 text-xs font-bold bg-[#222222]/20 text-red-400 hover:bg-[#222222]/30 px-3 py-1.5 rounded-full transition"
                         >
                           <Plus className="w-3 h-3" />
                           ADD EPISODE
@@ -1437,7 +1437,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                         <button
                           type="button"
                           onClick={() => handleRemoveSeason(sIdx)}
-                          className="p-1.5 text-gray-500 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
+                          className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-[#222222]/10 rounded-full transition-colors"
                           title="Remove Season"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1548,7 +1548,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveEpisode(sIdx, eIdx)}
-                                  className="ml-4 shrink-0 p-2 text-gray-500 hover:text-red-500 hover:bg-red-500/10 rounded-md transition-colors"
+                                  className="ml-4 shrink-0 p-2 text-gray-500 hover:text-red-600 hover:bg-[#222222]/10 rounded-md transition-colors"
                                   title="Remove Episode"
                                 >
                                   <Trash2 className="w-4 h-4" />

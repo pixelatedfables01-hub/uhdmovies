@@ -5,6 +5,7 @@
 
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronUp } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CookieConsent from './components/CookieConsent';
@@ -17,7 +18,6 @@ const HomeView = lazy(() => import('./views/HomeView'));
 const DiscoverView = lazy(() => import('./views/DiscoverView'));
 const MoviesView = lazy(() => import('./views/MoviesView'));
 const TvSeriesView = lazy(() => import('./views/TvSeriesView'));
-const ChannelsView = lazy(() => import('./views/ChannelsView'));
 const WatchView = lazy(() => import('./views/WatchView'));
 const AdminView = lazy(() => import('./views/AdminView'));
 const DmcaView = lazy(() => import('./views/DmcaView'));
@@ -30,6 +30,7 @@ const LoginModal = lazy(() => import('./components/LoginModal'));
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   
   const { data: customMedia } = useMediaData();
   const { isAdmin, user, loading } = useAuth();
@@ -44,6 +45,26 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.scrollY > 300) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  };
 
   // If unauthenticated or not an admin, don't let them stay on admin view
   useEffect(() => {
@@ -60,7 +81,6 @@ export default function App() {
                     : location.pathname.startsWith('/discover') ? 'discover'
                     : location.pathname.startsWith('/movies') ? 'movies'
                     : location.pathname.startsWith('/tv-series') ? 'tv-series'
-                    : location.pathname.startsWith('/channels') ? 'channels'
                     : location.pathname.startsWith('/admin') ? 'admin'
                     : location.pathname.startsWith('/blog') ? 'blog'
                     : location.pathname.startsWith('/movie') || location.pathname.startsWith('/tv') ? 'watch'
@@ -69,7 +89,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50">
       <Toaster position="top-right" toastOptions={{
-        style: { background: '#333', color: '#fff', border: '1px solid #444' }
+        style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
       }} />
       <Navbar 
         currentView={currentView} 
@@ -86,13 +106,12 @@ export default function App() {
       
       <main className="flex-grow flex flex-col w-full">
         <ErrorBoundary>
-          <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div></div>}>
+          <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div></div>}>
             <Routes>
               <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
               <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
               <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
               <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-              <Route path="/channels" element={<ChannelsView />} />
               <Route path="/admin" element={<AdminView />} />
               <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
               <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
@@ -113,6 +132,16 @@ export default function App() {
       <Suspense fallback={null}>
         {isLoginModalOpen && <LoginModal onClose={() => setLoginModalOpen(false)} />}
       </Suspense>
+
+      {showScrollTop && (
+        <button
+          onClick={scrollToTop}
+          className="fixed bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-all duration-300 transform hover:scale-110 flex items-center justify-center"
+          aria-label="Scroll to top"
+        >
+          <ChevronUp className="w-6 h-6" />
+        </button>
+      )}
     </div>
   );
 }

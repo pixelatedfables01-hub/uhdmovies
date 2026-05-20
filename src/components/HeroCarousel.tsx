@@ -53,7 +53,7 @@ export default function HeroCarousel({
             >
               <img
                 src={item.heroUrl || item.imageUrl}
-                alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} High Definition Stream Online Free`}
+                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                 width="1920"
                 height="1080"
                 className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-500"
@@ -96,7 +96,7 @@ export default function HeroCarousel({
                   e.stopPropagation();
                   onSelectMedia(item);
                 }}
-                className="self-end bg-red-600 hover:bg-red-500 hover:shadow-[0_0_20px_rgba(220,38,38,0.5)] text-white px-6 py-3 rounded flex items-center gap-2 font-bold transition-all duration-300 pointer-events-auto hover:-translate-y-0.5"
+                className="self-end bg-[#222222] hover:bg-[#222222] hover:shadow-[0_0_20px_rgba(220,38,38,0.5)] text-white px-6 py-3 rounded flex items-center gap-2 font-bold transition-all duration-300 pointer-events-auto hover:-translate-y-0.5"
               >
                 <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
@@ -142,7 +142,7 @@ export default function HeroCarousel({
             }}
             className={`h-1.5 rounded-full transition-all duration-300 ${
               idx === currentIndex
-                ? "bg-red-600 w-5"
+                ? "bg-[#222222] w-5"
                 : "bg-white/40 hover:bg-white/80 w-1.5"
             }`}
           />

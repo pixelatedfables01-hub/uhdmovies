@@ -103,7 +103,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
     return (
       <span>
         {parts.map((part, i) =>
-          regex.test(part) ? <span key={i} className="text-red-500 bg-red-500/10 rounded px-0.5">{part}</span> : <span key={i}>{part}</span>
+          regex.test(part) ? <span key={i} className="text-red-600 bg-[#222222]/10 rounded px-0.5">{part}</span> : <span key={i}>{part}</span>
         )}
       </span>
     );
@@ -112,9 +112,9 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out">
       <SEO 
-        title="MovieZen - Watch Free Movies & TV Shows Online" 
-        description="Watch Free Movies and TV Shows Online in HD quality without registration. Fast streaming, low ads, highly updated."
-        keywords={["watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "free tv shows", "streaming", "moviezen", "watch movies online no sign up"]}
+        title="MovieZen - Free Movie Streaming Websites & TV Shows" 
+        description="Looking for free movie streaming websites? MovieZen is one of the best free online movie streaming sites and free sites to watch movies in HD without registration."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "moviezen"]}
       />
       <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
         <span className="text-red-600 font-black text-4xl tracking-tighter">Movie</span>
@@ -170,7 +170,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                     </h3>
                     {isSearching ? (
                       <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                         Searching...
                       </div>
                     ) : apiResults.length > 0 ? (
@@ -178,7 +178,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                         {apiResults.map((item, index) => (
                           <div
                             key={item.id}
-                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#333] border border-gray-600" : "hover:bg-[#222] border border-transparent"}`}
+                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#222222] border border-gray-600" : "hover:bg-[#222222] border border-transparent"}`}
                             onClick={() => {
                               handleSearchCommit(searchQuery);
                               onSelectMedia(item);
@@ -186,14 +186,14 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                               setSearchQuery("");
                             }}
                           >
-                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222]">
+                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
                               <img
                                 src={item.imageUrl}
-                                alt={`Watch ${item.title} ${item.year ? `(${item.year})` : ''} Free Online`}
+                                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                 loading="lazy"
                               />
-                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#333]">
+                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                                 <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
                                 {item.rating}
                               </div>
@@ -203,7 +203,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                                 <HighlightMatch text={item.title} highlight={debouncedQuery} />
                               </h4>
                               <div className="flex gap-1 mt-1 justify-between flex-wrap items-center">
-                                <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-500"}`}>
+                                <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}>
                                   {item.type}
                                 </span>
                                 <span className="text-[10px] text-gray-400">
@@ -227,14 +227,14 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                 ) : (
                   <div className="flex flex-col sm:flex-row gap-6 relative">
                     {recentSearches.length > 0 && (
-                      <div className="sm:flex-1 flex flex-col gap-2 sm:border-r border-[#333] sm:pr-4">
+                      <div className="sm:flex-1 flex flex-col gap-2 sm:border-r border-[#2a2a2a] sm:pr-4">
                         <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
                           {t("nav.recent_searches", "Recent Searches")}
                         </h3>
                         {recentSearches.map((query, i) => (
                           <div
                             key={i}
-                            className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-white transition-colors"
+                            className="flex items-center gap-3 px-3 py-2 hover:bg-[#222222] rounded-lg cursor-pointer text-sm text-white transition-colors"
                             onClick={() => {
                               setSearchQuery(query);
                               setIsSearchOpen(true);
@@ -248,7 +248,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                     )}
                     <div className="sm:flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" /> {t("nav.trending_searches", "Trending in")} {
+                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
                           (function() {
                             const code = i18n.language.toUpperCase();
                             const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
@@ -266,7 +266,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
                       {trendingSearches.map((query, i) => (
                         <div
                           key={i}
-                          className="flex items-center gap-3 px-3 py-2 hover:bg-[#222] rounded-lg cursor-pointer text-sm text-gray-300 hover:text-white transition-colors"
+                          className="flex items-center gap-3 px-3 py-2 hover:bg-[#222222] rounded-lg cursor-pointer text-sm text-gray-300 hover:text-white transition-colors"
                           onClick={() => {
                             setSearchQuery(query);
                             setIsSearchOpen(true);
@@ -284,7 +284,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
         </div>
         <button 
           onClick={() => handleSearchCommit(searchQuery)}
-          className="hidden sm:block bg-red-600 hover:bg-red-500 hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] text-white font-semibold rounded-full px-8 py-4 transition-all duration-300 hover:scale-[1.05]"
+          className="hidden sm:block bg-[#222222] hover:bg-[#222222] hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] text-white font-semibold rounded-full px-8 py-4 transition-all duration-300 hover:scale-[1.05]"
         >
           {t("home.search_button", "Search")}
         </button>
@@ -294,7 +294,7 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
         <div className="w-full max-w-7xl mx-auto mt-12 mb-8 overflow-hidden pause-marquee">
           <div className="flex items-center mb-4 px-2">
             <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
-              <TrendingUp className="text-red-500 w-6 h-6" />
+              <TrendingUp className="text-red-600 w-6 h-6" />
               {t("home.trending_now", "Trending Now")}
             </h2>
           </div>
@@ -313,9 +313,9 @@ export default function HomeView({ setCurrentView, onSelectMedia, customMedia }:
 
       <button 
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-700/20 text-red-500 border border-red-800/40 hover:border-red-500/50 hover:shadow-[0_0_30px_rgba(220,38,38,0.15)] rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-all duration-300 hover:scale-[1.02] mt-4"
+        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-600/20 text-red-600 border border-red-800/40 hover:border-[#2a2a2a]/50 hover:shadow-[0_0_30px_rgba(220,38,38,0.15)] rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-all duration-300 hover:scale-[1.02] mt-4"
       >
-        <span className="border border-red-500 rounded p-1">
+        <span className="border border-[#2a2a2a] rounded p-1">
            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
         </span>
         {t("home.browse_all", "Browse All Content")}

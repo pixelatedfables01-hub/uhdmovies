@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import ReactMarkdown from 'react-markdown';
 import { ChevronRight, ArrowLeft } from 'lucide-react';
 import MovieCard from '../components/MovieCard';
+import Breadcrumbs from '../components/Breadcrumbs';
 
 export default function BlogPostView() {
   const { slug } = useParams<{ slug: string }>();
@@ -18,8 +19,8 @@ export default function BlogPostView() {
 
   if (loading) {
     return (
-      <div className="flex-grow flex flex-col items-center justify-center min-h-[50vh] bg-[#0a0a0a] pt-16">
-        <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+      <div className="flex-grow flex flex-col items-center justify-center min-h-[50vh] bg-[#111111] pt-16">
+        <div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -28,9 +29,9 @@ export default function BlogPostView() {
 
   if (!blog) {
     return (
-      <div className="flex-grow flex flex-col items-center justify-center min-h-[50vh] bg-[#0a0a0a] pt-16">
+      <div className="flex-grow flex flex-col items-center justify-center min-h-[50vh] bg-[#111111] pt-16">
         <h2 className="text-2xl font-bold text-white mb-4">Article Not Found</h2>
-        <button onClick={() => navigate('/blog')} className="text-red-500 hover:underline">
+        <button onClick={() => navigate('/blog')} className="text-red-600 hover:underline">
           Return to Blog
         </button>
       </div>
@@ -67,7 +68,7 @@ export default function BlogPostView() {
   };
 
   return (
-    <div className="flex-grow bg-[#0a0a0a] min-h-screen pb-20 w-full pt-16">
+    <div className="flex-grow bg-[#111111] min-h-screen pb-20 w-full pt-16">
       <Helmet>
         <title>{pageTitle}</title>
         {metaDescription && <meta name="description" content={metaDescription} />}
@@ -90,21 +91,20 @@ export default function BlogPostView() {
       </Helmet>
 
       {/* Header Banner */}
-      <div className="w-full relative bg-[#111] border-b border-[#222]">
+      <div className="w-full relative bg-[#111111] border-b border-[#2a2a2a]">
         {blog.imageUrl && (
           <div className="absolute inset-0">
-            <img src={blog.imageUrl} alt={blog.keywords?.[0] || blog.title} className="w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/80 to-transparent" />
+            <img src={blog.imageUrl} alt={blog.keywords?.[0] || blog.title} className="w-full h-full object-cover" fetchPriority="high" decoding="async" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/80 to-transparent" />
           </div>
         )}
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-          <div className="flex items-center gap-2 mb-6 text-sm">
-            <Link to="/" className="text-gray-400 hover:text-white transition">Home</Link>
-            <ChevronRight className="w-4 h-4 text-gray-600" />
-            <Link to="/blog" className="text-gray-400 hover:text-white transition">Blog</Link>
-            <ChevronRight className="w-4 h-4 text-gray-600" />
-            <span className="text-red-500 truncate">{blog.title}</span>
-          </div>
+          <Breadcrumbs 
+            items={[
+              { label: 'Blog', path: '/blog' },
+              { label: blog.title }
+            ]}
+          />
 
           <h1 className="text-4xl md:text-5xl font-black text-white mb-6 leading-tight">
             {blog.title}
@@ -118,7 +118,7 @@ export default function BlogPostView() {
 
           <div className="flex items-center gap-4 text-gray-400">
              <div className="flex items-center gap-2">
-               <div className="w-10 h-10 rounded-full bg-[#222] flex items-center justify-center font-bold text-white uppercase select-none">
+               <div className="w-10 h-10 rounded-full bg-[#222222] flex items-center justify-center font-bold text-white uppercase select-none">
                  {(blog.author || 'M').charAt(0)}
                </div>
                <div>
@@ -132,13 +132,13 @@ export default function BlogPostView() {
 
       {/* Content Area */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-         <article className="prose prose-invert prose-red max-w-none prose-headings:font-bold prose-a:text-red-500 hover:prose-a:text-red-400 prose-img:rounded-xl">
+         <article className="prose prose-invert prose-red max-w-none prose-headings:font-bold prose-a:text-red-600 hover:prose-a:text-red-400 prose-img:rounded-xl">
            <ReactMarkdown>{blog.content}</ReactMarkdown>
          </article>
 
          {/* Related Media Carousel */}
          {relatedMedia.length > 0 && (
-           <div className="mt-16 pt-8 border-t border-[#222]">
+           <div className="mt-16 pt-8 border-t border-[#2a2a2a]">
              <h3 className="text-2xl font-bold text-white mb-6">Related Media</h3>
              <div className="flex overflow-x-auto gap-4 pb-4 snap-x snap-mandatory scrollbar-hide">
                {relatedMedia.map(item => (

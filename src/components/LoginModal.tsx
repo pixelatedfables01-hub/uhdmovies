@@ -70,7 +70,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="bg-[#1f2128] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 mt-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-[#1a1a1a] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 mt-4 max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-white p-1"
@@ -80,7 +80,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
         <div className="p-8">
           {/* Tabs */}
-          <div className="flex justify-center gap-6 mb-8 border-b border-[#2a2d36]">
+          <div className="flex justify-center gap-6 mb-8 border-b border-[#2a2a2a]">
             <button 
               onClick={() => setMode("login")}
               className={`font-semibold pb-3 border-b-2 px-2 transition-colors ${mode === "login" ? "text-white border-white" : "text-gray-400 border-transparent hover:text-gray-200"}`}
@@ -98,7 +98,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="w-full flex items-center justify-center gap-3 bg-[#2a2d36] hover:bg-[#343844] text-white rounded-md py-3 font-medium transition-colors border border-white/5"
+            className="w-full flex items-center justify-center gap-3 bg-[#222222] hover:bg-[#343844] text-white rounded-md py-3 font-medium transition-colors border border-white/5"
           >
             <svg
               width="18"
@@ -128,12 +128,12 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           </button>
 
           <div className="flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-[#2a2d36]"></div>
+            <div className="flex-1 h-px bg-[#222222]"></div>
             <span className="text-[#646875] text-xs font-semibold">OR</span>
-            <div className="flex-1 h-px bg-[#2a2d36]"></div>
+            <div className="flex-1 h-px bg-[#222222]"></div>
           </div>
 
-          <div className="bg-[#2a2d36] rounded p-4 mb-6 flex items-center justify-between border border-[#3a3d46]">
+          <div className="bg-[#222222] rounded p-4 mb-6 flex items-center justify-between border border-[#3a3d46]">
             <div className="flex items-center gap-3">
               {isVerified ? (
                 <>
@@ -146,7 +146,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 </>
               ) : (
                 <>
-                  <div className="w-5 h-5 rounded-full border-2 border-dashed border-red-500 animate-spin"></div>
+                  <div className="w-5 h-5 rounded-full border-2 border-dashed border-[#2a2a2a] animate-spin"></div>
                   <span className="text-sm text-gray-300">Verifying...</span>
                 </>
               )}
@@ -180,7 +180,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
                   placeholder="John Doe"
                   required
                 />
@@ -194,7 +194,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 type={mode === "register" ? "email" : "text"}
                 value={usernameOrEmail}
                 onChange={(e) => setUsernameOrEmail(e.target.value)}
-                className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
+                className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
                 required
               />
             </div>
@@ -207,7 +207,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-[#16181d] border border-[#2a2d36] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-red-600 transition-colors"
+                className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
                 minLength={mode === "register" ? 6 : undefined}
                 required
               />
@@ -218,13 +218,13 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 rounded border-[#2a2d36] bg-[#16181d] text-red-600 focus:ring-red-600"
+                    className="w-4 h-4 rounded border-[#2a2a2a] bg-[#1a1a1a] text-red-600 focus:ring-red-500"
                   />
                   <span className="text-sm text-gray-400">Remember me</span>
                 </label>
                 <a
                   href="#"
-                  className="text-sm text-red-500 hover:text-red-400 transition-colors"
+                  className="text-sm text-red-600 hover:text-red-400 transition-colors"
                 >
                   Forgot password?
                 </a>
@@ -235,7 +235,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 bg-[#2a2d36] hover:bg-[#343844] text-white font-semibold py-3 rounded-md transition-colors"
+                className="flex-1 bg-[#222222] hover:bg-[#343844] text-white font-semibold py-3 rounded-md transition-colors"
               >
                 Close
               </button>
