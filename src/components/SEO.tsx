@@ -190,6 +190,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta property="og:site_name" content={siteName} />
       {currentUrl && <meta property="og:url" content={currentUrl} />}
       <meta property="og:image" content={item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
+      <meta property="og:logo" content="https://moviezen.me/logo.png" />
 
       {/* Twitter */}
       <meta name="twitter:card" content="summary_large_image" />

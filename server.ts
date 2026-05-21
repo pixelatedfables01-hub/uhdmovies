@@ -157,6 +157,7 @@ const generateMetaTags = (item: any, url: string) => {
     <meta property="og:image" content="${image}" data-rh="true">
     <meta property="og:image:width" content="1000" data-rh="true">
     <meta property="og:image:height" content="1500" data-rh="true">
+    <meta property="og:logo" content="https://moviezen.me/logo.png" data-rh="true">
     <meta name="pinterest-rich-pin" content="true" data-rh="true">
     <meta property="twitter:card" content="summary_large_image" data-rh="true">
     <meta property="twitter:url" content="${url}" data-rh="true">
@@ -460,6 +461,7 @@ async function startServer() {
               <meta property="og:image" content="${bImg}" data-rh="true" />
               <meta property="og:url" content="${blogCanonicalUrl}" data-rh="true" />
               <meta property="og:type" content="article" data-rh="true" />
+              <meta property="og:logo" content="https://moviezen.me/logo.png" data-rh="true" />
               <meta name="twitter:card" content="summary_large_image" data-rh="true" />
               <meta name="twitter:title" content="${bTitle}" data-rh="true" />
               <meta name="twitter:description" content="${bDesc}" data-rh="true" />
@@ -520,6 +522,7 @@ async function startServer() {
         <meta property="og:image" content="https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png" data-rh="true">
         <meta property="og:image:width" content="1000" data-rh="true">
         <meta property="og:image:height" content="1500" data-rh="true">
+        <meta property="og:logo" content="https://moviezen.me/logo.png" data-rh="true">
       `;
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
     }
