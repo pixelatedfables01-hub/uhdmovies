@@ -33,7 +33,7 @@ const generateMetaTags = (item: any, url: string) => {
   const desc =
     item.metaDescription ||
     `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ""} online in 1080p or 720p HD. NO account required. ${item.description?.substring(0, 100) || ""}...`;
-  const image = item.bannerUrl || item.imageUrl || "";
+  const image = item.bannerUrl || item.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
 
   let keywordsTags = "";
   if (item.keywords && Array.isArray(item.keywords)) {
@@ -517,6 +517,9 @@ async function startServer() {
         <meta property="og:url" content="${canonicalUrl}" data-rh="true">
         <meta property="og:title" content="${title}" data-rh="true">
         <meta property="og:description" content="${desc}" data-rh="true">
+        <meta property="og:image" content="https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png" data-rh="true">
+        <meta property="og:image:width" content="1000" data-rh="true">
+        <meta property="og:image:height" content="1500" data-rh="true">
       `;
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
     }

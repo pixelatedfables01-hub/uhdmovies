@@ -189,18 +189,14 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta property="og:description" content={formattedDescription} />
       <meta property="og:site_name" content={siteName} />
       {currentUrl && <meta property="og:url" content={currentUrl} />}
-      {item && (item.imageUrl || item.bannerUrl) && (
-        <meta property="og:image" content={item.bannerUrl || item.imageUrl} />
-      )}
+      <meta property="og:image" content={item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
 
       {/* Twitter */}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={formattedTitle} />
       <meta name="twitter:description" content={formattedDescription} />
       {currentUrl && <meta name="twitter:url" content={currentUrl} />}
-      {item && (item.bannerUrl || item.imageUrl) && (
-        <meta name="twitter:image" content={item.bannerUrl || item.imageUrl} />
-      )}
+      <meta name="twitter:image" content={item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
 
       {/* JSON-LD Schema */}
       {schemaData && (
