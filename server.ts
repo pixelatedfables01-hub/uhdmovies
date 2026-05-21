@@ -399,6 +399,10 @@ async function startServer() {
             // Use itemCanonicalUrl for meta tags to prevent duplicate indexing
             const { meta, content } = generateMetaTags(item, itemCanonicalUrl);
 
+            // Remove original static tags to prevent duplicates
+            resultHtml = resultHtml.replace(/<title>.*?<\/title>/, '');
+            resultHtml = resultHtml.replace(/<meta name="description" content="[^"]*"\s*\/?>/, '');
+            
             // Inject before </head>
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
 
@@ -471,6 +475,10 @@ async function startServer() {
               </script>
             `;
             
+            // Remove original static tags to prevent duplicates
+            resultHtml = resultHtml.replace(/<title>.*?<\/title>/, '');
+            resultHtml = resultHtml.replace(/<meta name="description" content="[^"]*"\s*\/?>/, '');
+            
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
             resultHtml = resultHtml.replace(
               "<body>",
@@ -508,7 +516,7 @@ async function startServer() {
           "free movie streaming websites, free sites to watch movies, discover movies, find tv shows, trending movies, movie recommendations";
       }
 
-      const metaTags = `
+      let metaTags = `
         <title data-rh="true">${title}</title>
         <link rel="canonical" href="${canonicalUrl}" data-rh="true" />
         <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true" />
@@ -524,6 +532,11 @@ async function startServer() {
         <meta property="og:image:height" content="1500" data-rh="true">
         <meta property="og:logo" content="https://moviezen.me/logo.png" data-rh="true">
       `;
+      
+      // Remove original static tags to prevent duplicates
+      resultHtml = resultHtml.replace(/<title>.*?<\/title>/, '');
+      resultHtml = resultHtml.replace(/<meta name="description" content="[^"]*"\s*\/?>/, '');
+      
       resultHtml = resultHtml.replace("</head>", `${metaTags}\n</head>`);
     }
     // Fix Render Blocking CSS
