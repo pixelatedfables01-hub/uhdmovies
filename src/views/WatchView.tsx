@@ -510,7 +510,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             .plyr__captions .plyr__caption {
               font-size: ${subtitleSize === 'small' ? '14px' : subtitleSize === 'large' ? '28px' : '18px'} !important;
               color: ${subtitleColor === 'yellow' ? '#ffff00' : subtitleColor === 'cyan' ? '#00ffff' : '#ffffff'} !important;
-              ${subtitleColor !== 'white' ? 'text-shadow: 1px 1px 2px #000, 0 0 1em #000 !important;' : ''}
+              background: transparent !important;
+              background-color: transparent !important;
+              text-shadow: 2px 2px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8) !important;
             }
           `}</style>
           <VideoPlayerErrorBoundary fallbackUrl={currentVideoUrl || undefined}>

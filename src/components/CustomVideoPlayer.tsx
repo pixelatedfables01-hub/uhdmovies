@@ -77,6 +77,9 @@ export default function CustomVideoPlayer({
   const [speed, setSpeed] = useState(1);
   const [showSettings, setShowSettings] = useState(false);
   const [activeMenu, setActiveMenu] = useState<"main" | "quality" | "speed" | "subtitle" | "aspect">("main");
+  
+  const [parsedCues, setParsedCues] = useState<{start: number, end: number, text: string}[]>([]);
+  const [activeSubtitle, setActiveSubtitle] = useState<string>("");
 
   const trackingSubtitleTrack = useMemo(() => {
     return localSubtitle ? localSubtitle.url : subtitleUrl;
@@ -152,63 +155,50 @@ export default function CustomVideoPlayer({
     };
   }, [videoUrl]);
 
-  // Programmatic subtitle tracking and synchronization
+  // Programmatic subtitle tracking and synchronization (Custom VTT Parser)
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // Clear existing track elements inside this video to prevent duplicate subtitle overlaps
-    const existingTracks = video.querySelectorAll("track");
-    existingTracks.forEach((t) => t.remove());
+    setParsedCues([]);
+    setActiveSubtitle("");
 
     if (!trackingSubtitleTrack) return;
 
-    // Create a new track element dynamically
-    const track = document.createElement("track");
-    track.kind = "captions";
-    track.label = localSubtitle ? localSubtitle.label : "English";
-    track.srclang = localSubtitle ? "local" : "en";
-    track.src = trackingSubtitleTrack;
-    track.default = true;
+    fetch(trackingSubtitleTrack)
+      .then(res => res.text())
+      .then(text => {
+        const cues: {start: number, end: number, text: string}[] = [];
+        // Support both SRT and VTT formats roughly
+        const cleanText = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const blocks = cleanText.split(/\n{2,}/);
 
-    // Event listener to activate the track mode as soon as it's ready
-    const handleTrackLoad = () => {
-      if (track.track) {
-        track.track.mode = "showing";
-      }
-    };
-    track.addEventListener("load", handleTrackLoad);
-    video.appendChild(track);
+        for (const block of blocks) {
+          if (block.startsWith('WEBVTT')) continue;
+          
+          const lines = block.split('\n');
+          let timeLineIndex = 0;
+          while (lines[timeLineIndex] && !lines[timeLineIndex].includes('-->')) {
+            timeLineIndex++;
+          }
+          const timeLine = lines[timeLineIndex];
+          if (!timeLine) continue;
+          
+          const timeRegex = /(?:(\d{2,}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{2,}):)?(\d{2}):(\d{2})[,.](\d{3})/;
+          const match = timeLine.match(timeRegex);
+          if (match) {
+            const getSecs = (h: string, m: string, s: string, ms: string) => (parseInt(h||'0') * 3600) + (parseInt(m) * 60) + parseInt(s) + (parseInt(ms) / 1000);
+            const start = getSecs(match[1], match[2], match[3], match[4]);
+            const end = getSecs(match[5], match[6], match[7], match[8]);
+            const textContent = lines.slice(timeLineIndex + 1).join('\n')
+              .replace(/<[^>]+>/g, '')
+              .trim();
+            cues.push({ start, end, text: textContent });
+          }
+        }
+        setParsedCues(cues);
+      })
+      .catch(err => {
+        console.error("Failed to load or parse subtitles:", err);
+      });
 
-    // Prompt immediate mode activation
-    if (track.track) {
-      track.track.mode = "showing";
-    }
-
-    // Secondary layer of activation when video events occur to keep active
-    const forceShow = () => {
-      if (track.track && track.track.mode !== "showing") {
-        track.track.mode = "showing";
-      }
-      for (let i = 0; i < video.textTracks.length; i++) {
-        video.textTracks[i].mode = "showing";
-      }
-    };
-
-    video.addEventListener("play", forceShow);
-    video.addEventListener("playing", forceShow);
-    video.addEventListener("loadedmetadata", forceShow);
-
-    // Run custom forceShow immediately
-    forceShow();
-
-    return () => {
-      video.removeEventListener("play", forceShow);
-      video.removeEventListener("playing", forceShow);
-      video.removeEventListener("loadedmetadata", forceShow);
-      track.removeEventListener("load", handleTrackLoad);
-      track.remove();
-    };
   }, [trackingSubtitleTrack, videoUrl]);
 
   // Volume synchronization
@@ -457,9 +447,44 @@ export default function CustomVideoPlayer({
     }
   };
 
+  useEffect(() => {
+    // Basic DevTools prevention & high security setup
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+    
+    const handleKeyDownHighSecurity = (e: KeyboardEvent) => {
+      // Prevent F12
+      if (e.key === "F12") {
+        e.preventDefault();
+      }
+      // Prevent Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C
+      if (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "J" || e.key === "C" || e.key === "i" || e.key === "j" || e.key === "c")) {
+        e.preventDefault();
+      }
+      // Prevent Ctrl+U (view source)
+      if (e.ctrlKey && (e.key === "U" || e.key === "u")) {
+        e.preventDefault();
+      }
+      // Prevent Ctrl+S (save)
+      if (e.ctrlKey && (e.key === "S" || e.key === "s")) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+    window.addEventListener("keydown", handleKeyDownHighSecurity);
+
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+      window.removeEventListener("keydown", handleKeyDownHighSecurity);
+    };
+  }, []);
+
   return (
     <div
       ref={containerRef}
+      onContextMenu={(e) => e.preventDefault()}
       className="relative flex items-center justify-center bg-black overflow-hidden w-full h-full select-none text-white font-sans group"
       style={{
         aspectRatio: aspectRatio === "auto" || aspectRatio === "stretch" ? "16/9" : aspectRatio.replace(":", "/"),
@@ -470,8 +495,9 @@ export default function CustomVideoPlayer({
         video::cue {
           font-size: ${subtitleSize === "small" ? "14px" : subtitleSize === "large" ? "28px" : "18px"} !important;
           color: ${subtitleColor === "yellow" ? "#ffff00" : subtitleColor === "cyan" ? "#00ffff" : "#ffffff"} !important;
-          background: rgba(0, 0, 0, 0.75) !important;
-          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9) !important;
+          background: transparent !important;
+          background-color: transparent !important;
+          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9), 0px 0px 8px rgba(0, 0, 0, 0.8) !important;
         }
         
         /* Custom timeline track input styles */
@@ -513,11 +539,27 @@ export default function CustomVideoPlayer({
       <video
         ref={videoRef}
         key={videoUrl || "empty"}
-        className="w-full h-full"
+        className="w-full h-full pointer-events-none"
+        onContextMenu={(e) => e.preventDefault()}
+        controlsList="nodownload noremoteplayback"
+        disablePictureInPicture
         style={{
           objectFit: aspectRatio === "stretch" ? "fill" : "contain",
         }}
-        onTimeUpdate={() => videoRef.current && setCurrentTime(videoRef.current.currentTime)}
+        onTimeUpdate={() => {
+          if (videoRef.current) {
+            const time = videoRef.current.currentTime;
+            setCurrentTime(time);
+            
+            // Set active subtitle based on time
+            if (parsedCues.length > 0) {
+              const active = parsedCues.find(cue => time >= cue.start && time <= cue.end);
+              setActiveSubtitle(active ? active.text : "");
+            } else {
+              setActiveSubtitle("");
+            }
+          }
+        }}
         onDurationChange={() => videoRef.current && setDuration(videoRef.current.duration)}
         onProgress={onProgress}
         onWaiting={() => setIsBuffering(true)}
@@ -564,6 +606,29 @@ export default function CustomVideoPlayer({
               Initial cold start streams might require 5-10 seconds to spin up.<br/>
               Please stand by.
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Subtitles Display */}
+      {activeSubtitle && (
+        <div 
+          className="absolute bottom-16 sm:bottom-24 w-full flex justify-center px-8 z-20 pointer-events-none transition-opacity duration-200"
+          style={{
+            bottom: controlsVisible && !isFullscreen ? "96px" : controlsVisible && isFullscreen ? "120px" : isFullscreen ? "60px" : "40px"
+          }}
+        >
+          <div 
+            className="text-center font-bold px-4"
+            style={{
+              fontSize: subtitleSize === "small" ? "14px" : subtitleSize === "large" ? "28px" : "18px",
+              color: subtitleColor === "yellow" ? "#ffff00" : subtitleColor === "cyan" ? "#00ffff" : "#ffffff",
+              textShadow: "2px 2px 4px rgba(0,0,0,0.9), 0px 0px 8px rgba(0,0,0,0.8)"
+            }}
+          >
+            {activeSubtitle.split('\n').map((line, i) => (
+              <p key={i} className="m-0 leading-tight">{line}</p>
+            ))}
           </div>
         </div>
       )}
