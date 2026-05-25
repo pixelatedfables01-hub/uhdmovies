@@ -719,16 +719,6 @@ export default function CustomVideoPlayer({
 
           {/* Right Buttons Area */}
           <div className="flex items-center gap-4 relative">
-            {/* Custom overlays from parent (next ep, skip intro, etc.) */}
-            {onSkipIntro && duration > 0 && currentTime < 180 && (
-              <button 
-                onClick={onSkipIntro}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-black/60 hover:bg-black/90 text-white border border-zinc-700 hover:border-zinc-500 rounded font-bold text-xs backdrop-blur-md transition-all active:scale-95 cursor-pointer"
-              >
-                Skip Intro
-              </button>
-            )}
-
             {isSeries && onNextEpisode && (
               <button 
                 onClick={onNextEpisode}
