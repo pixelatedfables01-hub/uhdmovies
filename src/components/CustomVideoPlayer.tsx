@@ -101,8 +101,7 @@ export default function CustomVideoPlayer({
     setHasError(false);
     setIsPlaying(false);
 
-    // Ensure crossOrigin is set for crossorigin subtitles loading later
-    video.crossOrigin = "anonymous";
+    video.removeAttribute("crossorigin");
 
     // Clean up existing Hls
     if (hlsRef.current) {
@@ -135,15 +134,8 @@ export default function CustomVideoPlayer({
         setHasError(true);
       }
     } else {
-      // Direct raw video source
-      video.removeAttribute('src'); // clear any previously set src
-      let sourceTag = video.querySelector('source');
-      if (!sourceTag) {
-        sourceTag = document.createElement('source');
-        sourceTag.type = 'video/mp4';
-        video.appendChild(sourceTag);
-      }
-      sourceTag.src = videoUrl;
+      // Direct raw video source handled by JSX <source> tag
+      // We just need to load and play
       video.load();
       video.play().catch(console.error);
     }
@@ -520,7 +512,7 @@ export default function CustomVideoPlayer({
       {/* Actual Raw HTML5 Video Element */}
       <video
         ref={videoRef}
-        crossOrigin={trackingSubtitleTrack ? "anonymous" : undefined}
+        key={videoUrl || "empty"}
         className="w-full h-full"
         style={{
           objectFit: aspectRatio === "stretch" ? "fill" : "contain",
@@ -550,6 +542,7 @@ export default function CustomVideoPlayer({
         onClick={togglePlay}
         playsInline
       >
+        {videoUrl && !videoUrl.includes(".m3u8") && <source src={videoUrl} type="video/mp4" />}
       </video>
 
       {/* Big Clickable Action/Sensing Area */}
@@ -561,12 +554,16 @@ export default function CustomVideoPlayer({
 
       {/* Netflix / YouTube Video Buffering Spinner */}
       {isBuffering && !hasError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 z-20 pointer-events-none">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-16 h-16 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-            <span className="text-sm font-semibold tracking-wide text-neutral-300 drop-shadow-md">
-              Buffering stream...
-            </span>
+        <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20 pointer-events-none">
+          <div className="flex flex-col items-center text-center">
+            <div className="w-20 h-20 border-[6px] border-zinc-800 border-r-red-600 border-b-red-600 border-l-red-900 rounded-full animate-spin mb-8"></div>
+            <h3 className="text-xl font-bold tracking-[0.15em] text-zinc-300 mb-4 drop-shadow-md">
+              WAKING UP SERVER DYNO...
+            </h3>
+            <p className="text-[15px] text-zinc-400 max-w-md mx-auto leading-relaxed">
+              Initial cold start streams might require 5-10 seconds to spin up.<br/>
+              Please stand by.
+            </p>
           </div>
         </div>
       )}
