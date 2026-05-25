@@ -15,6 +15,7 @@ import Hls from "hls.js";
 import "plyr/dist/plyr.css";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
+import CustomVideoPlayer from "../components/CustomVideoPlayer";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -145,110 +146,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     }
   }, [item]);
 
-  const plyrRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
 
+  // Video aspect ratio, subtitle styles are managed directly by CustomVideoPlayer
   const [aspectRatio, setAspectRatio] = useState<"auto" | "16:9" | "21:9" | "4:3" | "stretch">("auto");
   const [subtitleSize, setSubtitleSize] = useState<"small" | "normal" | "large">("normal");
   const [subtitleColor, setSubtitleColor] = useState<"white" | "yellow" | "cyan">("white");
-
-  const settingsStateRef = useRef({ aspectRatio, subtitleSize, subtitleColor });
-  
-  useEffect(() => {
-    settingsStateRef.current = { aspectRatio, subtitleSize, subtitleColor };
-  }, [aspectRatio, subtitleSize, subtitleColor]);
-  
-  useEffect(() => {
-    if (!isPlaying) return;
-    const interval = setInterval(() => {
-      // Find the main settings menu container (by finding the speed button)
-      const speedBtn = document.querySelector('button[data-plyr="speed"]') as HTMLElement;
-      if (speedBtn && speedBtn.parentNode && !document.querySelector('.plyr-custom-settings-added')) {
-        speedBtn.classList.add('plyr-custom-settings-added'); // Mark as added
-        
-        const settingsMenu = speedBtn.parentNode;
-
-        // Aspect Ratio
-        const arBtn = document.createElement('button');
-        arBtn.className = 'plyr__control';
-        arBtn.type = 'button';
-        arBtn.role = 'menuitem';
-        arBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Aspect Ratio <span class="plyr__menu__value" id="custom-ar-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
-        
-        arBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const current = settingsStateRef.current.aspectRatio;
-          const next = current === "auto" ? "16:9" : current === "16:9" ? "21:9" : current === "21:9" ? "4:3" : current === "4:3" ? "stretch" : "auto";
-          setAspectRatio(next);
-        };
-        settingsMenu.appendChild(arBtn);
-
-        // Subtitle Size
-        const szBtn = document.createElement('button');
-        szBtn.className = 'plyr__control';
-        szBtn.type = 'button';
-        szBtn.role = 'menuitem';
-        szBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Subtitle Size <span class="plyr__menu__value" id="custom-sz-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
-        
-        szBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const current = settingsStateRef.current.subtitleSize;
-          const next = current === "small" ? "normal" : current === "normal" ? "large" : "small";
-          setSubtitleSize(next);
-        };
-        settingsMenu.appendChild(szBtn);
-
-        // Subtitle Color
-        const colBtn = document.createElement('button');
-        colBtn.className = 'plyr__control';
-        colBtn.type = 'button';
-        colBtn.role = 'menuitem';
-        colBtn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Subtitle Color <span class="plyr__menu__value" id="custom-col-val" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;"></span></span>`;
-        
-        colBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const current = settingsStateRef.current.subtitleColor;
-          const next = current === "white" ? "yellow" : current === "yellow" ? "cyan" : "white";
-          setSubtitleColor(next);
-        };
-        settingsMenu.appendChild(colBtn);
-      }
-
-      // Update innerHTML based on current state (so it stays in sync)
-      const arVal = document.getElementById('custom-ar-val');
-      if (arVal) {
-        let displayAr: string = settingsStateRef.current.aspectRatio;
-        if (displayAr === 'auto') displayAr = 'Auto';
-        else if (displayAr === 'stretch') displayAr = 'Stretch';
-        arVal.innerText = displayAr;
-      }
-
-      const szVal = document.getElementById('custom-sz-val');
-      if (szVal) {
-        let displaySz: string = settingsStateRef.current.subtitleSize;
-        if (displaySz === 'small') displaySz = 'Small';
-        else if (displaySz === 'normal') displaySz = 'Normal';
-        else if (displaySz === 'large') displaySz = 'Large';
-        szVal.innerText = displaySz;
-      }
-
-      const colVal = document.getElementById('custom-col-val');
-      if (colVal) {
-        let displayCol: string = settingsStateRef.current.subtitleColor;
-        if (displayCol === 'white') displayCol = 'White';
-        else if (displayCol === 'yellow') displayCol = 'Yellow';
-        else if (displayCol === 'cyan') displayCol = 'Cyan';
-        colVal.innerText = displayCol;
-      }
-
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, [isPlaying]);
 
   const rawVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
   const videoUrls = rawVideoUrl ? rawVideoUrl.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
@@ -346,115 +250,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     }
   }, [selectedSeason]);
 
-  useEffect(() => {
-    if (isPlaying && currentVideoUrl && currentVideoUrl.includes('.m3u8')) {
-      const interval = setInterval(() => {
-        if (plyrRef.current?.plyr?.media) {
-           clearInterval(interval);
-           const video = plyrRef.current.plyr.media as HTMLVideoElement;
-           if (Hls.isSupported() && !video.canPlayType('application/vnd.apple.mpegurl')) {
-             const hls = new Hls();
-             hls.loadSource(currentVideoUrl);
-             hls.attachMedia(video);
-             hls.on(Hls.Events.MANIFEST_PARSED, () => {
-               plyrRef.current.plyr.play().catch(() => {});
-             });
-           }
-        }
-      }, 100);
-      return () => clearInterval(interval);
-    }
-  }, [isPlaying, currentVideoUrl]);
-
-  useEffect(() => {
-    if (plyrRef.current?.plyr) {
-      if (typeof plyrRef.current.plyr.muted !== 'undefined') {
-        plyrRef.current.plyr.muted = false;
-      }
-      if (typeof plyrRef.current.plyr.volume !== 'undefined') {
-        plyrRef.current.plyr.volume = 1;
-      }
-
-      const handlePlay = () => {
-        if (plyrRef.current?.plyr) {
-          plyrRef.current.plyr.muted = false;
-        }
-      };
-
-      const handleEnded = () => {
-        if (isSeries && item?.seasons && selectedSeason && selectedEpisode) {
-          const currentSeasonIndex = item.seasons.findIndex(s => s.seasonNumber === selectedSeason.seasonNumber);
-          if (currentSeasonIndex !== -1) {
-            const currentEpisodeIndex = selectedSeason.episodes?.findIndex(e => e.episodeNumber === selectedEpisode.episodeNumber) ?? -1;
-            if (currentEpisodeIndex !== -1 && selectedSeason.episodes) {
-              if (currentEpisodeIndex < selectedSeason.episodes.length - 1) {
-                // Next episode in the same season
-                const nextEp = selectedSeason.episodes[currentEpisodeIndex + 1];
-                setSelectedEpisode(nextEp);
-                setIsPlaying(!!nextEp.videoUrl);
-              } else if (currentSeasonIndex < item.seasons.length - 1) {
-                // First episode of next season
-                const nextSeason = item.seasons[currentSeasonIndex + 1];
-                if (nextSeason.episodes && nextSeason.episodes.length > 0) {
-                  const nextEp = nextSeason.episodes[0];
-                  setSelectedSeason(nextSeason);
-                  setSelectedEpisode(nextEp);
-                  setIsPlaying(!!nextEp.videoUrl);
-                }
-              }
-            }
-          }
-        }
-      };
-
-      if (typeof plyrRef.current.plyr.on === 'function') {
-        plyrRef.current.plyr.on('play', handlePlay);
-        plyrRef.current.plyr.on('ended', handleEnded);
-      }
-      return () => {
-        if (plyrRef.current?.plyr && typeof plyrRef.current.plyr.off === 'function') {
-          plyrRef.current.plyr.off('play', handlePlay);
-          plyrRef.current.plyr.off('ended', handleEnded);
-        }
-      };
-    }
-  }, [isPlaying, currentVideoUrl, isSeries, item, selectedSeason, selectedEpisode]);
-
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    const interval = setInterval(() => {
-      const offButton = document.querySelector('button[data-plyr="language"][value="-1"]') as HTMLElement;
-      if (offButton && !document.querySelector('.plyr-upload-subtitle-btn')) {
-        const btn = document.createElement('button');
-        btn.className = 'plyr__control plyr-upload-subtitle-btn';
-        btn.type = 'button';
-        btn.role = 'menuitem';
-        // Plyr standard badge format if needed, but we'll just style it to match
-        btn.innerHTML = `<span style="display:flex; width:100%; justify-content:space-between; align-items:center;">Upload Subtitle<span class="plyr__menu__value" style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:12px; margin-left:auto;">+</span></span>`;
-        
-        btn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (fileInputRef.current) {
-            fileInputRef.current.click();
-          }
-        };
-
-        offButton.parentNode?.insertBefore(btn, offButton);
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isPlaying]);
-
+  // Subtitles and Skip Intro transitions are now managed directly inside the custom lightweight video player.
   const handleSubtitleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     let text = await file.text();
     
-    // convert simple SRT to VTT if needed
+    // Convert simple SRT to VTT if needed for browser native parsing support
     if (file.name.endsWith('.srt') || text.trim().match(/^\d+$/m)) {
       text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
     }
@@ -462,33 +265,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     const blob = new Blob([text], { type: 'text/vtt' });
     const url = URL.createObjectURL(blob);
     
-    if (plyrRef.current?.plyr) {
-      const currentTime = plyrRef.current.plyr.currentTime;
-      const wasPlaying = plyrRef.current.plyr.playing;
-
-      setLocalSubtitle({ url, label: file.name });
-
-      // After source reloads, restore playback and time
-      const restoreInterval = setInterval(() => {
-        if (plyrRef.current?.plyr?.ready) { 
-           plyrRef.current.plyr.currentTime = currentTime;
-           if (wasPlaying) plyrRef.current.plyr.play();
-           
-           // Also switch to the new subtitle track!
-           // The uploaded subtitle will ideally be index 1 or 2 depending on if there was an original one.
-           // Waiting slightly before setting the language usually works.
-           setTimeout(() => {
-             // Language code for our local is 'local' or we can just try to find the track and enable it.
-             if (plyrRef.current?.plyr) {
-               plyrRef.current.plyr.language = 'local';
-             }
-           }, 500);
-
-           clearInterval(restoreInterval);
-        }
-      }, 100);
-      setTimeout(() => clearInterval(restoreInterval), 5000);
-    }
+    setLocalSubtitle({ url, label: file.name });
     
     // reset input
     e.target.value = '';
@@ -538,9 +315,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   };
 
   const handleSkipIntro = () => {
-    if (plyrRef.current?.plyr) {
-      plyrRef.current.plyr.currentTime += 85; 
-    }
+    // Handled internally within CustomVideoPlayer
   };
 
   const handleNextEpisode = () => {
@@ -754,13 +529,29 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   currentVideoUrl.toLowerCase().includes('.m3u8') || 
                   currentVideoUrl.toLowerCase().includes('.mkv') || 
                   currentVideoUrl.toLowerCase().includes('.webm') || 
-                  currentVideoUrl.includes('firebasestorage.googleapis.com')
+                  currentVideoUrl.includes('firebasestorage.googleapis.com') ||
+                  currentVideoUrl.includes('herokuapp.com/stream') ||
+                  currentVideoUrl.includes('/stream/')
                 ) ? (
-                  <Plyr
-                    ref={plyrRef}
-                    crossOrigin={(currentSubtitleUrl || localSubtitle) ? "anonymous" : undefined}
-                    source={plyrSource as any}
-                    options={plyrOptions}
+                  <CustomVideoPlayer
+                    videoUrl={currentVideoUrl}
+                    videoUrls={videoUrls}
+                    selectedVideoIndex={selectedVideoIndex}
+                    setSelectedVideoIndex={setSelectedVideoIndex}
+                    subtitleUrl={currentSubtitleUrl}
+                    localSubtitle={localSubtitle}
+                    onSubtitleUpload={handleSubtitleUpload}
+                    isSeries={isSeries}
+                    onNextEpisode={isSeries ? handleNextEpisode : undefined}
+                    onSkipIntro={handleSkipIntro}
+                    title={item.title + (isSeries && selectedEpisode ? ` - S${selectedSeason?.seasonNumber || 1} E${selectedEpisode?.episodeNumber || 1}` : "")}
+                    onBack={onBack}
+                    aspectRatio={aspectRatio}
+                    setAspectRatio={setAspectRatio}
+                    subtitleSize={subtitleSize}
+                    setSubtitleSize={setSubtitleSize}
+                    subtitleColor={subtitleColor}
+                    setSubtitleColor={setSubtitleColor}
                   />
                 ) : (
                   <iframe
@@ -771,47 +562,6 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                     title="Video Player"
                   />
                 )}
-
-                <div className="absolute bottom-[20%] right-4 md:right-8 flex flex-col sm:flex-row gap-3 z-50 transition-opacity duration-300 opacity-0 group-hover:opacity-100 flex-wrap justify-end">
-                  {videoUrls.length > 1 && (
-                    <div className="flex gap-2 mr-0 sm:mr-4">
-                      {videoUrls.map((url: string, idx: number) => {
-                        let label = `Source ${idx + 1}`;
-                        if (url.toLowerCase().includes('1080')) label = '1080p';
-                        else if (url.toLowerCase().includes('720')) label = '720p';
-                        else if (url.toLowerCase().includes('480')) label = '480p';
-                        else if (url.toLowerCase().includes('4k')) label = '4K';
-                        
-                        return (
-                          <button 
-                            key={idx} 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedVideoIndex(idx);
-                            }}
-                            className={`px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors border ${selectedVideoIndex === idx ? 'bg-red-600/90 text-white border-red-600' : 'bg-black/60 hover:bg-black/80 text-white border-gray-600'}`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <button 
-                    onClick={handleSkipIntro}
-                    className="bg-black/60 hover:bg-black/80 text-white border border-gray-600 px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
-                  >
-                    Skip Intro
-                  </button>
-                  {isSeries && (
-                    <button 
-                      onClick={handleNextEpisode}
-                      className="bg-white/90 hover:bg-white text-black px-3 md:px-4 py-1.5 md:py-2 rounded font-semibold text-xs md:text-sm backdrop-blur-md transition-colors"
-                    >
-                      Next Episode
-                    </button>
-                  )}
-                </div>
               </>
             ) : (
               <>
