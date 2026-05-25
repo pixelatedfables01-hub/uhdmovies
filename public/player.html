@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinematic Video Player</title>
+    <style>
+        :root {
+            --primary: #e50914; /* Cinematic Red */
+            --bg-dark: #000000;
+            --text-main: #ffffff;
+            --text-muted: #aaaaaa;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .player-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* ensures cinematic letterboxing if needed */
+        }
+
+        /* Overlays (Spinner & Error) */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Netflix-style Spinner */
+        .spinner {
+            display: none; /* hidden by default */
+            width: 70px;
+            height: 70px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Heroku Cold Start Error Message */
+        .error-message {
+            display: none;
+            background: rgba(10, 10, 10, 0.95);
+            padding: 30px 40px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid rgba(229, 9, 20, 0.4);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            pointer-events: auto;
+        }
+        .error-message h3 { color: var(--text-main); margin-bottom: 12px; font-size: 20px;}
+        .error-message p { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; max-width: 300px; line-height: 1.5;}
+        .error-message button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        .error-message button:hover { background: #ff0f1e; }
+
+        /* Controls Bar */
+        .controls {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 60%, transparent 100%);
+            padding: 30px 20px 15px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            opacity: 1;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            transform: translateY(0);
+            z-index: 20;
+        }
+
+        .player-container.inactive .controls {
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+        }
+
+        /* Seek Progress Bar */
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.25);
+            border-radius: 3px;
+            cursor: pointer;
+            position: relative;
+            transition: height 0.2s;
+        }
+        .progress-container:hover {
+            height: 8px;
+        }
+        .progress-filled {
+            height: 100%;
+            background: var(--primary);
+            width: 0%;
+            border-radius: 3px;
+            position: relative;
+            pointer-events: none;
+        }
+        /* Playhead thumb */
+        .progress-filled::after {
+            content: '';
+            position: absolute;
+            right: -7px;
+            top: 50%;
+            transform: translateY(-50%) scale(0);
+            width: 14px;
+            height: 14px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        .progress-container:hover .progress-filled::after {
+            transform: translateY(-50%) scale(1);
+        }
+
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .controls-left, .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        /* Control Buttons */
+        button.ctrl-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.85;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+        button.ctrl-btn svg { width: 28px; height: 28px; fill: currentColor; }
+        button.ctrl-btn:hover { opacity: 1; transform: scale(1.1); color: var(--primary); }
+        button.ctrl-btn:hover svg { fill: var(--primary); }
+
+        .time-display {
+            color: var(--text-main);
+            font-size: 14px;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            opacity: 0.9;
+        }
+
+        /* Volume Slider */
+        .volume-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .volume-slider {
+            width: 0;
+            opacity: 0;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
+            cursor: pointer;
+            -webkit-appearance: none;
+            background: rgba(255,255,255,0.3);
+            height: 5px;
+            border-radius: 3px;
+            outline: none;
+            overflow: hidden; /* For custom fill effect */
+        }
+        .volume-container:hover .volume-slider {
+            width: 90px;
+            opacity: 1;
+        }
+        /* Custom styled range slider fill for webkit */
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 1px; /* hide actual thumb */
+            height: 5px;
+            background: white;
+            box-shadow: -100vw 0 0 100vw white; /* Trick to fill left side */
+        }
+
+        /* Double Tap Ripples */
+        .ripple-left, .ripple-right {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 35%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            transition: opacity 0.4s;
+            z-index: 15;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+        }
+        .ripple-left { left: 0; border-top-right-radius: 50%; border-bottom-right-radius: 50%;}
+        .ripple-right { right: 0; border-top-left-radius: 50%; border-bottom-left-radius: 50%;}
+        .ripple-show { opacity: 1; animation: pop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        
+        @keyframes pop {
+            0% { transform: scale(0.9); }
+            40% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Invisible Click Zone spanning the video area minus controls */
+        .click-zone {
+            position: absolute;
+            top: 0; bottom: 90px; left: 0; right: 0;
+            z-index: 5;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="player-container" id="playerContainer">
+    <video id="video" playsinline>
+        <!-- The source MUST be explicit about type per requirements -->
+        <!-- Source injected via URL param or default placeholder -->
+        <source src="" type="video/mp4" id="videoSource" />
+    </video>
+
+    <!-- Invisible layer to handle clicks/double taps without clicking underneath controls -->
+    <div class="click-zone" id="clickZone"></div>
+
+    <!-- Double Tap Indicators -->
+    <div class="ripple-left" id="rippleLeft">« 10s</div>
+    <div class="ripple-right" id="rippleRight">10s »</div>
+
+    <!-- Spinners and Messages -->
+    <div class="overlay">
+        <div class="spinner" id="spinner"></div>
+        <div class="error-message" id="errorMessage">
+            <h3>Stream Error</h3>
+            <p>Server is waking up or overloaded.<br>Please wait a few seconds and try again.</p>
+            <button id="retryBtn">Retry Connection</button>
+        </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="controls" id="controls">
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-filled" id="progressBar"></div>
+        </div>
+        
+        <div class="controls-row">
+            <div class="controls-left">
+                <!-- Play/Pause -->
+                <button class="ctrl-btn" id="playPauseBtn" title="Play/Pause">
+                    <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                
+                <!-- Volume / Mute -->
+                <div class="volume-container">
+                    <button class="ctrl-btn" id="muteBtn" title="Mute/Unmute">
+                        <svg id="volIcon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                        <svg id="muteIcon" viewBox="0 0 24 24" style="display:none;"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+                    </button>
+                    <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.05" value="1">
+                </div>
+
+                <!-- Timestamps -->
+                <div class="time-display">
+                    <span id="currentTime">00:00</span> <span style="opacity: 0.5; margin: 0 4px;">/</span> <span id="duration">00:00</span>
+                </div>
+            </div>
+
+            <div class="controls-right">
+                <!-- Fullscreen -->
+                <button class="ctrl-btn" id="fullscreenBtn" title="Fullscreen">
+                    <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Elements
+    const video = document.getElementById('video');
+    const source = document.getElementById('videoSource');
+    const container = document.getElementById('playerContainer');
+    const clickZone = document.getElementById('clickZone');
+    
+    // Controls Elements
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressBar = document.getElementById('progressBar');
+    const currentTimeEl = document.getElementById('currentTime');
+    const durationEl = document.getElementById('duration');
+    const muteBtn = document.getElementById('muteBtn');
+    const volIcon = document.getElementById('volIcon');
+    const muteIcon = document.getElementById('muteIcon');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    
+    // Status Elements
+    const spinner = document.getElementById('spinner');
+    const errorMessage = document.getElementById('errorMessage');
+    const retryBtn = document.getElementById('retryBtn');
+    const rippleLeft = document.getElementById('rippleLeft');
+    const rippleRight = document.getElementById('rippleRight');
+
+    // 1. Setup Source URL dynamic extraction via query parameters "?video=..."
+    const urlParams = new URLSearchParams(window.location.search);
+    const passedVideoUrl = urlParams.get('video');
+    // Using a sample open-source video if none provided to prevent blank screens during testing
+    source.src = passedVideoUrl || 'https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+    video.load();
+
+    // 2. Hide / Show Controls Logic
+    let hideControlsTimeout;
+    function showControls() {
+        container.classList.remove('inactive');
+        clearTimeout(hideControlsTimeout);
+        // Only auto-hide if playing
+        if (!video.paused) {
+            hideControlsTimeout = setTimeout(() => {
+                container.classList.add('inactive');
+            }, 3000);
+        }
+    }
+    container.addEventListener('mousemove', showControls);
+    container.addEventListener('touchstart', showControls, {passive: true});
+    container.addEventListener('mouseleave', () => { 
+        if(!video.paused) container.classList.add('inactive'); 
+    });
+
+    // 3. Play / Pause Handling
+    function togglePlay() {
+        if (video.paused || video.ended) {
+            errorMessage.style.display = 'none'; // hide error on attempt
+            const playPromise = video.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    console.error("Autoplay/Play prevented: ", error);
+                    // Network errors handled by 'error' listener, but catch DOM exceptions here
+                });
+            }
+        } else {
+            video.pause();
+        }
+    }
+    
+    function updatePlayIcons() {
+        if (video.paused) {
+            playIcon.style.display = 'block';
+            pauseIcon.style.display = 'none';
+            showControls(); // Keep controls visible when paused
+        } else {
+            playIcon.style.display = 'none';
+            pauseIcon.style.display = 'block';
+            showControls(); // Trigger hide timer
+        }
+    }
+    playPauseBtn.addEventListener('click', togglePlay);
+    video.addEventListener('play', updatePlayIcons);
+    video.addEventListener('pause', updatePlayIcons);
+
+    // 4. Progress and Scrubbing
+    let isScrubbing = false;
+
+    function formatTime(secs) {
+        if (isNaN(secs)) return "00:00";
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = Math.floor(secs % 60);
+        const pd = (num) => num.toString().padStart(2, '0');
+        return h > 0 ? `${h}:${pd(m)}:${pd(s)}` : `${pd(m)}:${pd(s)}`;
+    }
+
+    video.addEventListener('timeupdate', () => {
+        if (!isScrubbing && video.duration) {
+            const percent = (video.currentTime / video.duration) * 100;
+            progressBar.style.width = percent + '%';
+            currentTimeEl.textContent = formatTime(video.currentTime);
+        }
+    });
+
+    video.addEventListener('loadedmetadata', () => {
+        durationEl.textContent = formatTime(video.duration);
+    });
+
+    function handleScrub(e) {
+        const rect = progressContainer.getBoundingClientRect();
+        // Calculate position based on click/drag
+        let pos = (e.clientX - rect.left) / rect.width;
+        pos = Math.max(0, Math.min(pos, 1)); // Clamp 0 to 1
+        progressBar.style.width = (pos * 100) + '%';
+        video.currentTime = pos * video.duration;
+    }
+
+    progressContainer.addEventListener('mousedown', (e) => {
+        isScrubbing = true;
+        handleScrub(e);
+    });
+    window.addEventListener('mousemove', (e) => {
+        if (isScrubbing) handleScrub(e);
+    });
+    window.addEventListener('mouseup', () => {
+        isScrubbing = false;
+    });
+
+    // 5. Volume Control
+    function updateVolumeUI() {
+        if (video.muted || video.volume === 0) {
+            volIcon.style.display = 'none';
+            muteIcon.style.display = 'block';
+        } else {
+            volIcon.style.display = 'block';
+            muteIcon.style.display = 'none';
+        }
+    }
+
+    muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        volumeSlider.value = video.muted ? 0 : video.volume;
+        updateVolumeUI();
+    });
+
+    volumeSlider.addEventListener('input', (e) => {
+        video.volume = e.target.value;
+        video.muted = video.volume === "0";
+        updateVolumeUI();
+    });
+
+    // 6. Fullscreen
+    fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            container.requestFullscreen().catch(err => console.error(err));
+        } else {
+            document.exitFullscreen();
+        }
+    });
+
+    // 7. Heroku Cold Start & Buffering Loading State Network Logic
+    video.addEventListener('loadstart', () => { spinner.style.display = 'block'; });
+    video.addEventListener('waiting', () => { spinner.style.display = 'block'; });
+    video.addEventListener('playing', () => { spinner.style.display = 'none'; errorMessage.style.display = 'none'; });
+    video.addEventListener('canplay', () => { spinner.style.display = 'none'; });
+
+    video.addEventListener('error', () => {
+        spinner.style.display = 'none';
+        errorMessage.style.display = 'block';
+    });
+
+    retryBtn.addEventListener('click', () => {
+        errorMessage.style.display = 'none';
+        spinner.style.display = 'block';
+        video.load(); // Forces a reload of the stream
+        video.play().catch(e => console.error(e));
+    });
+
+    // 8. Click to Play & Double Tap to Skip
+    let lastTapTime = 0;
+    clickZone.addEventListener('click', (e) => {
+        const currentTime = new Date().getTime();
+        const tapDelay = currentTime - lastTapTime;
+
+        if (tapDelay < 300 && tapDelay > 0) {
+            // It's a double tap
+            const rect = clickZone.getBoundingClientRect();
+            const clickPositionX = e.clientX - rect.left;
+            
+            if (clickPositionX > rect.width / 2) {
+                // Skips forward
+                video.currentTime = Math.min(video.duration, video.currentTime + 10);
+                triggerRipple(rippleRight);
+            } else {
+                // Skips backward
+                video.currentTime = Math.max(0, video.currentTime - 10);
+                triggerRipple(rippleLeft);
+            }
+        } else {
+            // It's a single tap (delayed execution to wait and see if second tap comes)
+            setTimeout(() => {
+                const latestTapDiff = new Date().getTime() - lastTapTime;
+                if (latestTapDiff >= 300) {
+                    togglePlay();
+                }
+            }, 300);
+        }
+        lastTapTime = currentTime;
+    });
+
+    function triggerRipple(element) {
+        element.classList.remove('ripple-show');
+        void element.offsetWidth; // Trigger reflow to restart animation
+        element.classList.add('ripple-show');
+        setTimeout(() => element.classList.remove('ripple-show'), 600);
+    }
+</script>
+</body>
+</html>

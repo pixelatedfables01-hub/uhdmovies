@@ -135,8 +135,17 @@ export default function CustomVideoPlayer({
         setHasError(true);
       }
     } else {
-      video.src = videoUrl;
-      video.play().catch(() => {});
+      // Direct raw video source
+      video.removeAttribute('src'); // clear any previously set src
+      let sourceTag = video.querySelector('source');
+      if (!sourceTag) {
+        sourceTag = document.createElement('source');
+        sourceTag.type = 'video/mp4';
+        video.appendChild(sourceTag);
+      }
+      sourceTag.src = videoUrl;
+      video.load();
+      video.play().catch(console.error);
     }
 
     // Attempt restoring volume levels
@@ -540,7 +549,8 @@ export default function CustomVideoPlayer({
         onEnded={handleVideoEnded}
         onClick={togglePlay}
         playsInline
-      />
+      >
+      </video>
 
       {/* Big Clickable Action/Sensing Area */}
       <div 
