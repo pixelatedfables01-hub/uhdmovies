@@ -754,6 +754,10 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
         ),
       ) as any;
       
+      // Explicitly map these to prevent undefined values or loss during extraction
+      itemToSave.videoUrl = formData.videoUrl || "";
+      itemToSave.subtitleUrl = formData.subtitleUrl || "";
+      itemToSave.subtitle_vtt = formData.subtitle_vtt || "";
       itemToSave.slug = slug;
       
       const filteredGenres = formData.genres.map(g => g.trim()).filter(Boolean);
@@ -1341,14 +1345,13 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
             {formData.type === "MOVIE" && (
               <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
                 <div>
-                  <label className={labelClass}>Video URL (Movie Only)</label>
-                  <input
-                    type="text"
+                  <label className={labelClass}>Video URL (Movie Only) - Supports multiple comma-separated URLs</label>
+                  <textarea
                     name="videoUrl"
                     value={formData.videoUrl}
                     onChange={handleChange}
-                    className={inputClass}
-                    placeholder="https://..."
+                    className={`${inputClass} min-h-[80px]`}
+                    placeholder="https://server1.com/video.mp4, https://server2.com/video.mp4"
                   />
                 </div>
                 <div>
@@ -1356,16 +1359,15 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                     Subtitle URL (.vtt / .srt)
                   </label>
                   <div className="relative flex items-center">
-                    <input
-                      type="text"
+                    <textarea
                       name="subtitleUrl"
                       value={formData.subtitleUrl}
                       onChange={handleChange}
-                      className={inputClass}
+                      className={`${inputClass} min-h-[80px] pr-24`}
                       placeholder="https://..."
                     />
                     <label
-                      className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingSubtitleFor === 'movie' ? "opacity-50 pointer-events-none" : ""}`}
+                      className={`absolute right-2 top-2 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded cursor-pointer text-xs font-bold transition-colors ${uploadingSubtitleFor === 'movie' ? "opacity-50 pointer-events-none" : ""}`}
                     >
                       {uploadingSubtitleFor === 'movie' ? (
                         <Loader2 className="w-4 h-4 animate-spin inline mr-1" />

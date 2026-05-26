@@ -155,7 +155,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const [subtitleColor, setSubtitleColor] = useState<"white" | "yellow" | "cyan">("white");
 
   const rawVideoUrl = isSeries ? selectedEpisode?.videoUrl : item?.videoUrl;
-  const videoUrls = rawVideoUrl ? rawVideoUrl.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
+  const videoUrls = rawVideoUrl ? rawVideoUrl.split(/,|\n/).map((u: string) => u.trim()).filter(Boolean) : [];
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
   const [playingMode, setPlayingMode] = useState<"video" | "trailer">("video");
 

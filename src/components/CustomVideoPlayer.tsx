@@ -825,7 +825,7 @@ export default function CustomVideoPlayer({
                   setShowSettings(!showSettings);
                   setActiveMenu("main");
                 }}
-                className={`p-1 text-zinc-300 hover:text-white transition-all focus:outline-none cursor-pointer ${showSettings ? 'rotate-45 text-red-500' : ''}`}
+                className={`p-2 rounded-full backdrop-blur-sm transition-all duration-300 focus:outline-none cursor-pointer flex items-center justify-center ${showSettings ? 'bg-red-600/20 text-red-500 rotate-90 scale-110 shadow-[0_0_15px_rgba(220,38,38,0.4)]' : 'bg-black/40 text-zinc-300 hover:bg-white/20 hover:text-white hover:rotate-45 hover:scale-105'}`}
                 title="Player Settings"
               >
                 <Settings className="w-5 h-5" />
