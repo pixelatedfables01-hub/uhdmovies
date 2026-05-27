@@ -19,6 +19,7 @@ import CustomVideoPlayer from "../components/CustomVideoPlayer";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import LZString from "lz-string";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
 import Markdown from 'react-markdown';
@@ -212,9 +213,19 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     return url;
   }, [playingMode, item, videoUrls, selectedVideoIndex]);
 
-  const subtitleVttText = playingMode === "trailer" ? null : (isSeries
+  const subtitleVttTextRaw = playingMode === "trailer" ? null : (isSeries
     ? selectedEpisode?.subtitle_vtt
     : item?.subtitle_vtt);
+
+  const subtitleVttText = useMemo(() => {
+    if (!subtitleVttTextRaw) return null;
+    try {
+      const decompressed = LZString.decompressFromUTF16(subtitleVttTextRaw);
+      return decompressed || subtitleVttTextRaw;
+    } catch {
+      return subtitleVttTextRaw;
+    }
+  }, [subtitleVttTextRaw]);
 
   const [dynamicSubtitleUrl, setDynamicSubtitleUrl] = useState<string | null>(null);
 
@@ -860,7 +871,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                     className="flex flex-col gap-4"
                   >
                     {season.episodes.length > 0 ? (
-                      <div className="flex overflow-x-auto gap-4 pb-4 scrollbar-hide">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-4">
                         {season.episodes.map((ep) => (
                           <div
                             key={ep.episodeNumber}
@@ -869,26 +880,27 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                               setSelectedEpisode(ep);
                               setIsPlaying(!!ep.videoUrl);
                             }}
-                            className={`min-w-[200px] md:min-w-[240px] flex-shrink-0 p-4 rounded-lg flex flex-col gap-2 border cursor-pointer transition-colors ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-[#1a1a1a] border-red-700 shadow-[0_0_15px_rgba(220,38,38,0.15)]" : "bg-[#111111] border-[#2a2a2a] hover:border-[#444]"}`}
+                            className={`relative overflow-hidden p-4 min-h-[100px] rounded-xl flex flex-col justify-end gap-2 border cursor-pointer transition-all duration-300 transform hover:-translate-y-1 ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-red-900/20 border-red-600/50 shadow-[0_4px_20px_rgba(220,38,38,0.2)]" : "bg-gradient-to-t from-black/80 to-[#1a1a1a]/40 border-white/5 hover:border-white/20"}`}
                           >
-                            <div className="flex justify-between items-start gap-2">
-                              <span className="text-[10px] text-gray-500 font-bold uppercase shrink-0">
+                            <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+                            <div className="relative z-10 flex justify-between items-start gap-2">
+                              <span className="text-[10px] text-gray-400 font-bold tracking-wider uppercase shrink-0 bg-black/60 px-2 py-1 rounded inline-block">
                                 {ep.releaseDate || `EPISODE ${ep.episodeNumber}`}
                               </span>
                               {selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber && (
-                                <span className="flex h-2 w-2 relative">
+                                <span className="flex h-3 w-3 relative">
                                   {isPlaying && (
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span>
                                   )}
-                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#222222]"></span>
+                                  <span className="relative inline-flex rounded-full h-3 w-3 bg-red-600"></span>
                                 </span>
                               )}
                             </div>
-                            <h3 className="text-white font-bold text-sm leading-tight line-clamp-2">
+                            <h3 className="relative z-10 text-white font-bold text-sm leading-snug line-clamp-2 mt-auto">
                               {ep.title || `Episode ${ep.episodeNumber}`}
                             </h3>
                           </div>
-                        ))}
+                        ))} 
                       </div>
                     ) : (
                       <div className="text-gray-500 text-sm py-4">

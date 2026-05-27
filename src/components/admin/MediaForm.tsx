@@ -27,6 +27,7 @@ import {
   Search,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import LZString from "lz-string";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -659,7 +660,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
   const handleSubtitleUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    callback: (url: string) => void,
+    callback: (compressedText: string) => void,
     id: string = 'movie'
   ) => {
     const file = e.target.files?.[0];
@@ -671,25 +672,30 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     }
 
     setUploadingSubtitleFor(id);
-    const toastId = toast.loading("Uploading subtitle file...");
+    const toastId = toast.loading("Processing and compressing subtitle file...");
 
     try {
-      let fileToUpload = file;
-      
+      let vttText = "";
       if (file.name.endsWith(".srt")) {
         const text = await file.text();
-        const vttText = "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-        const blob = new Blob([vttText], { type: 'text/vtt' });
-        fileToUpload = new File([blob], file.name.replace('.srt', '.vtt'), { type: 'text/vtt' });
+        vttText = "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+      } else {
+        const text = await file.text();
+        if (!text.trim().startsWith("WEBVTT")) {
+          vttText = "WEBVTT\n\n" + text;
+        } else {
+          vttText = text;
+        }
       }
 
-      const url = await uploadSubtitleFile(fileToUpload);
-      callback(url);
+      // Compress using LZString to heavily reduce document size overhead
+      const compressedText = LZString.compressToUTF16(vttText);
+      callback(compressedText);
       
-      toast.success("Subtitle uploaded successfully!", { id: toastId });
+      toast.success("Subtitle compressed and loaded successfully!", { id: toastId });
     } catch (error) {
       console.error(error);
-      toast.error("Failed to upload subtitle.", { id: toastId });
+      toast.error("Failed to process subtitle.", { id: toastId });
     } finally {
       setUploadingSubtitleFor(null);
       e.target.value = "";
@@ -1377,11 +1383,11 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                         accept=".srt,.vtt"
                         className="hidden"
                         onChange={(e) =>
-                          handleSubtitleUpload(e, (url) =>
+                          handleSubtitleUpload(e, (compressedText) =>
                             setFormData((prev) => ({
                               ...prev,
-                              subtitle_vtt: "", // Use URL instead to reduce weight
-                              subtitleUrl: url,
+                              subtitle_vtt: compressedText,
+                              subtitleUrl: "",
                             })),
                             'movie'
                           )
@@ -1527,18 +1533,18 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                                       accept=".srt,.vtt"
                                       className="hidden"
                                       onChange={(e) =>
-                                        handleSubtitleUpload(e, (url) => {
+                                        handleSubtitleUpload(e, (compressedText) => {
                                           handleEpisodeChange(
                                             sIdx,
                                             eIdx,
-                                            "subtitle_vtt",
+                                            "subtitleUrl",
                                             "",
                                           );
                                           handleEpisodeChange(
                                             sIdx,
                                             eIdx,
-                                            "subtitleUrl",
-                                            url,
+                                            "subtitle_vtt",
+                                            compressedText,
                                           );
                                         }, `${sIdx}-${eIdx}`)
                                       }

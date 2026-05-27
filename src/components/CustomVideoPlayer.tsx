@@ -14,7 +14,8 @@ import {
   Upload, 
   RotateCcw,
   RotateCw,
-  AlertCircle
+  AlertCircle,
+  Smartphone
 } from "lucide-react";
 import Hls from "hls.js";
 
@@ -420,6 +421,23 @@ export default function CustomVideoPlayer({
     }
   };
 
+  const toggleOrientation = async () => {
+    try {
+      if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) {
+        if (screen.orientation.type.startsWith('portrait')) {
+          await screen.orientation.lock('landscape');
+        } else {
+          await screen.orientation.lock('portrait');
+        }
+      } else {
+        // Fallback or warning if unsupported
+        console.warn("Orientation lock not supported");
+      }
+    } catch (e) {
+      console.warn("Orientation lock failed:", e);
+    }
+  };
+
   const handleReload = () => {
     setHasError(false);
     setIsBuffering(true);
@@ -597,12 +615,12 @@ export default function CustomVideoPlayer({
       {/* Netflix / YouTube Video Buffering Spinner */}
       {isBuffering && !hasError && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20 pointer-events-none">
-          <div className="flex flex-col items-center text-center">
-            <div className="w-20 h-20 border-[6px] border-zinc-800 border-r-red-600 border-b-red-600 border-l-red-900 rounded-full animate-spin mb-8"></div>
-            <h3 className="text-xl font-bold tracking-[0.15em] text-zinc-300 mb-4 drop-shadow-md">
+          <div className="flex flex-col items-center text-center p-4">
+            <div className="w-12 h-12 sm:w-20 sm:h-20 border-[4px] sm:border-[6px] border-zinc-800 border-r-red-600 border-b-red-600 border-l-red-900 rounded-full animate-spin mb-4 sm:mb-8"></div>
+            <h3 className="text-sm sm:text-xl font-bold tracking-[0.1em] sm:tracking-[0.15em] text-zinc-300 mb-2 sm:mb-4 drop-shadow-md">
               WAKING UP SERVER DYNO...
             </h3>
-            <p className="text-[15px] text-zinc-400 max-w-md mx-auto leading-relaxed">
+            <p className="text-[10px] sm:text-[15px] text-zinc-400 max-w-md mx-auto leading-relaxed">
               Initial cold start streams might require 5-10 seconds to spin up.<br/>
               Please stand by.
             </p>
@@ -674,26 +692,26 @@ export default function CustomVideoPlayer({
 
       {/* Custom Title Overlay on Top Left (visible on hover) */}
       <div 
-        className={`absolute top-0 inset-x-0 bg-gradient-to-b from-black/90 to-transparent p-5 z-20 transition-all duration-300 flex items-center justify-between pointer-events-none ${
+        className={`absolute top-0 inset-x-0 bg-gradient-to-b from-black/90 via-black/40 to-transparent p-2 sm:p-5 pt-3 sm:pt-5 pb-8 sm:pb-12 z-20 transition-all duration-300 flex items-start sm:items-center justify-between pointer-events-none ${
           controlsVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4"
         }`}
       >
-        <div className="flex items-center gap-4 pointer-events-auto">
+        <div className="flex items-start sm:items-center gap-2 sm:gap-4 pointer-events-auto mt-1 sm:mt-0">
           {onBack && (
             <button 
               onClick={onBack} 
-              className="w-10 h-10 rounded-full bg-black/60 hover:bg-black/95 flex items-center justify-center border border-zinc-800 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-black/95 flex items-center justify-center border border-zinc-800 transition-colors cursor-pointer shrink-0 mt-0.5 sm:mt-0"
               aria-label="Back"
             >
-              <ChevronLeft className="w-5 h-5 text-zinc-300" />
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-300" />
             </button>
           )}
           {title && (
-            <div className="flex flex-col">
-              <span className="text-xs uppercase font-extrabold tracking-widest text-red-500 drop-shadow-md">
+            <div className="flex flex-col overflow-hidden">
+              <span className="text-[10px] sm:text-xs uppercase font-extrabold tracking-widest text-red-500 drop-shadow-md">
                 Now Streaming
               </span>
-              <h2 className="text-lg font-bold text-white drop-shadow-lg truncate max-w-xs md:max-w-xl">
+              <h2 className="text-sm sm:text-lg font-bold text-white drop-shadow-lg truncate pr-2 max-w-[65vw] sm:max-w-md md:max-w-2xl">
                 {title}
               </h2>
             </div>
@@ -703,7 +721,7 @@ export default function CustomVideoPlayer({
 
       {/* CUSTOM LOWER CONTROLS BAR */}
       <div 
-        className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/85 to-transparent px-4 py-6 pb-8 z-20 transition-all duration-300 flex flex-col gap-3 pointer-events-auto ${
+        className={`absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/85 to-transparent px-2 sm:px-4 py-2 sm:py-6 pb-2 sm:pb-8 z-20 transition-all duration-300 flex flex-col gap-1.5 sm:gap-3 pointer-events-auto ${
           controlsVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
         }`}
       >
@@ -747,7 +765,7 @@ export default function CustomVideoPlayer({
 
             <button 
               onClick={() => skip(-10)} 
-              className="p-1 text-zinc-300 hover:text-white transition-colors focus:outline-none cursor-pointerHidden sm:block"
+              className="p-1 text-zinc-300 hover:text-white transition-colors focus:outline-none cursor-pointer hidden sm:block"
               title="Rewind 10s"
             >
               <RotateCcw className="w-5 h-5" />
@@ -755,7 +773,7 @@ export default function CustomVideoPlayer({
 
             <button 
               onClick={() => skip(10)} 
-              className="p-1 text-zinc-300 hover:text-white transition-colors focus:outline-none cursor-pointerHidden sm:block"
+              className="p-1 text-zinc-300 hover:text-white transition-colors focus:outline-none cursor-pointer hidden sm:block"
               title="Fast Forward 10s"
             >
               <RotateCw className="w-5 h-5" />
@@ -965,6 +983,15 @@ export default function CustomVideoPlayer({
                 </div>
               )}
             </div>
+
+            {/* Mobile/Tablet Orientation Rotate button */}
+            <button 
+              onClick={toggleOrientation} 
+              className="p-1 text-zinc-300 hover:text-white transition-colors focus:outline-none cursor-pointer md:hidden"
+              title="Rotate Screen"
+            >
+              <Smartphone className="w-5 h-5" />
+            </button>
 
             {/* Fill Screen Full Toggle button */}
             <button 
