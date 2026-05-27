@@ -659,7 +659,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
 
   const handleSubtitleUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    callback: (text: string) => void,
+    callback: (url: string) => void,
     id: string = 'movie'
   ) => {
     const file = e.target.files?.[0];
@@ -671,26 +671,25 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     }
 
     setUploadingSubtitleFor(id);
+    const toastId = toast.loading("Uploading subtitle file...");
 
     try {
-      let vttText = "";
+      let fileToUpload = file;
+      
       if (file.name.endsWith(".srt")) {
         const text = await file.text();
-        vttText = "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-      } else {
-        const text = await file.text();
-        if (!text.trim().startsWith("WEBVTT")) {
-          vttText = "WEBVTT\n\n" + text;
-        } else {
-          vttText = text;
-        }
+        const vttText = "WEBVTT\n\n" + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+        const blob = new Blob([vttText], { type: 'text/vtt' });
+        fileToUpload = new File([blob], file.name.replace('.srt', '.vtt'), { type: 'text/vtt' });
       }
 
-      callback(vttText);
-      toast.success("Subtitle processed and loaded successfully!");
+      const url = await uploadSubtitleFile(fileToUpload);
+      callback(url);
+      
+      toast.success("Subtitle uploaded successfully!", { id: toastId });
     } catch (error) {
       console.error(error);
-      toast.error("Failed to process subtitle.");
+      toast.error("Failed to upload subtitle.", { id: toastId });
     } finally {
       setUploadingSubtitleFor(null);
       e.target.value = "";
@@ -1378,11 +1377,11 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                         accept=".srt,.vtt"
                         className="hidden"
                         onChange={(e) =>
-                          handleSubtitleUpload(e, (text) =>
+                          handleSubtitleUpload(e, (url) =>
                             setFormData((prev) => ({
                               ...prev,
-                              subtitle_vtt: text,
-                              subtitleUrl: "LOCAL_SUBTITLE_UPLOADED",
+                              subtitle_vtt: "", // Use URL instead to reduce weight
+                              subtitleUrl: url,
                             })),
                             'movie'
                           )
@@ -1528,18 +1527,18 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                                       accept=".srt,.vtt"
                                       className="hidden"
                                       onChange={(e) =>
-                                        handleSubtitleUpload(e, (text) => {
+                                        handleSubtitleUpload(e, (url) => {
                                           handleEpisodeChange(
                                             sIdx,
                                             eIdx,
                                             "subtitle_vtt",
-                                            text,
+                                            "",
                                           );
                                           handleEpisodeChange(
                                             sIdx,
                                             eIdx,
                                             "subtitleUrl",
-                                            "LOCAL_SUBTITLE_UPLOADED",
+                                            url,
                                           );
                                         }, `${sIdx}-${eIdx}`)
                                       }
