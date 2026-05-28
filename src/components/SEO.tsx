@@ -12,7 +12,7 @@ interface SEOProps {
 
 export default function SEO({ title, description, type = 'website', item, url, keywords }: SEOProps) {
   const siteName = "MovieZen";
-  const defaultDescription = "Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily.";
+  const defaultDescription = "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -48,7 +48,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Base details based on item
   const formattedTitle = item 
     ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - ${siteName}`) 
-    : (title ? `${title} | ${siteName}` : `${siteName} - Watch Free Movies & TV Shows Online`);
+    : (title ? `${title} | ${siteName}` : `Watch Free Movies Online HD | Moviezen Streaming TV Shows`);
 
   const formattedDescription = item
     ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)

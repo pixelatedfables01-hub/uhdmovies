@@ -490,9 +490,9 @@ async function startServer() {
         console.error("Error applying blog SEO metadata:", err);
       }
     } else {
-      let title = "Free Movie Streaming Websites | Free Sites to Watch Movies";
+      let title = "Watch Free Movies Online HD | Moviezen Streaming TV Shows";
       let desc =
-        "Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily.";
+        "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
       let keywords =
         "free movie streaming websites, free online movie streaming sites, free sites to watch movies, watch movies online, free movies, streaming";
 
