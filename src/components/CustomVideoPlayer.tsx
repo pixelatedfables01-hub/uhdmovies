@@ -423,11 +423,11 @@ export default function CustomVideoPlayer({
 
   const toggleOrientation = async () => {
     try {
-      if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) {
+      if (typeof screen !== 'undefined' && screen.orientation && (screen.orientation as any).lock) {
         if (screen.orientation.type.startsWith('portrait')) {
-          await screen.orientation.lock('landscape');
+          await (screen.orientation as any).lock('landscape');
         } else {
-          await screen.orientation.lock('portrait');
+          await (screen.orientation as any).lock('portrait');
         }
       } else {
         // Fallback or warning if unsupported
