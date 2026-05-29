@@ -113,5 +113,10 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidMediaItem(incoming());
       allow delete: if isAdmin();
     }
+
+    match /blogs/{blogId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
   }
 }

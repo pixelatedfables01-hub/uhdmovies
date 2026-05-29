@@ -297,7 +297,7 @@ async function startServer() {
       res.send(xml);
     } catch (error) {
       console.error("Error generating sitemap:", error);
-      res.status(500).send("Error generating sitemap");
+      res.status(500).send("Error generating sitemap: " + (error instanceof Error ? error.message : String(error)));
     }
   });
 
