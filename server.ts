@@ -293,7 +293,7 @@ async function startServer() {
 
       xml += `\n</urlset>`;
       res.header("Content-Type", "application/xml");
-      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       res.send(xml);
     } catch (error) {
       console.error("Error generating sitemap:", error);
