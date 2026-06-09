@@ -12,7 +12,6 @@ export default function NotFoundView() {
     <div className="flex-grow bg-[#111111] min-h-[80vh] flex flex-col items-center justify-center p-6 text-center pt-24">
       <Helmet>
         <title>404 - Page Not Found | MovieZen</title>
-        <meta name="robots" content="noindex, follow" />
       </Helmet>
 
       <div className="relative mb-8">
