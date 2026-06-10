@@ -225,8 +225,12 @@ async function startServer() {
   });
 
   app.get("/sitemap.xml", async (req, res) => {
+    res.header("Content-Type", "application/xml");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     try {
-      if (!db) return res.status(500).send("Database not connected");
+      if (!db) {
+        return res.status(500).send('<?xml version="1.0" encoding="UTF-8"?><error>Database not connected</error>');
+      }
 
       const querySnapshot = await getDocs(collection(db, "media"));
       const protocol = req.headers["x-forwarded-proto"] || "http";
@@ -292,12 +296,10 @@ async function startServer() {
       });
 
       xml += `\n</urlset>`;
-      res.header("Content-Type", "application/xml");
-      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       res.send(xml);
     } catch (error) {
       console.error("Error generating sitemap:", error);
-      res.status(500).send("Error generating sitemap: " + (error instanceof Error ? error.message : String(error)));
+      res.status(500).send(`<?xml version="1.0" encoding="UTF-8"?><error>Error generating sitemap</error>`);
     }
   });
 
