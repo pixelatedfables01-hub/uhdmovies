@@ -222,19 +222,29 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const playersData = useMemo(() => {
     const data = isSeries ? selectedEpisode?.players : item?.players;
     const list: { label: string, url: string, id: string }[] = [];
+    const addedUrls = new Set<string>();
     
     // Add main video URLs first
     videoUrls.forEach((url, i) => {
-      // If we have just 1 videoUrl from main, call it "Player 1" if there are no other players, 
-      // otherwise call it "Server X" or just "Player X". Let's name it sequentially.
-      list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url, id: `main-${i}` });
+      if (!addedUrls.has(url)) {
+        list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url, id: `main-${i}` });
+        addedUrls.add(url);
+      }
     });
 
     if (data) {
-      if (data.player1) list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url: data.player1, id: '1' });
-      if (data.player2) list.push({ label: `Player ${list.length + 1}`, url: data.player2, id: '2' });
-      if (data.player3) list.push({ label: `Player ${list.length + 1}`, url: data.player3, id: '3' });
-      if (data.player4) list.push({ label: `Player ${list.length + 1}`, url: data.player4, id: '4' });
+      if (data.player2 && !addedUrls.has(data.player2)) {
+        list.push({ label: `Player ${list.length + 1}`, url: data.player2, id: '2' });
+        addedUrls.add(data.player2);
+      }
+      if (data.player3 && !addedUrls.has(data.player3)) {
+        list.push({ label: `Player ${list.length + 1}`, url: data.player3, id: '3' });
+        addedUrls.add(data.player3);
+      }
+      if (data.player4 && !addedUrls.has(data.player4)) {
+        list.push({ label: `Player ${list.length + 1}`, url: data.player4, id: '4' });
+        addedUrls.add(data.player4);
+      }
     }
     return list;
   }, [isSeries, selectedEpisode, item, videoUrls]);

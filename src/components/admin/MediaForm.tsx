@@ -1464,16 +1464,6 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className={labelClass}>Player 1 URL</label>
-                    <input
-                      type="text"
-                      value={formData.players.player1}
-                      onChange={(e) => handlePlayerChange('player1', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://..."
-                    />
-                  </div>
-                  <div>
                     <label className={labelClass}>Player 2 URL</label>
                     <input
                       type="text"
@@ -1743,13 +1733,6 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                               
                               {/* Players & Downloads for Episode */}
                               <div className="col-span-full grid grid-cols-1 md:grid-cols-4 gap-2 mt-2 pt-2 border-t border-white/5">
-                                <input
-                                  type="text"
-                                  value={ep.players?.player1 || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player1", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Player 1 URL"
-                                />
                                 <input
                                   type="text"
                                   value={ep.players?.player2 || ""}
