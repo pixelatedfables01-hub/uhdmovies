@@ -217,6 +217,17 @@ export default function MediaForm({
     keywordsString: "",
     articleBody: "",
     schemaMarkup: "",
+    players: {
+      player1: "",
+      player2: "",
+      player3: "",
+      player4: "",
+    },
+    downloads: {
+      telegram: "",
+      direct: "",
+      torrent: "",
+    },
   });
 
   const [seasons, setSeasons] = useState<
@@ -229,6 +240,17 @@ export default function MediaForm({
         videoUrl: string;
         subtitleUrl?: string;
         subtitle_vtt?: string;
+        players?: {
+          player1?: string;
+          player2?: string;
+          player3?: string;
+          player4?: string;
+        };
+        downloads?: {
+          telegram?: string;
+          direct?: string;
+          torrent?: string;
+        };
       }[];
     }[]
   >([]);
@@ -265,6 +287,17 @@ export default function MediaForm({
         keywordsString: initialData.keywords ? initialData.keywords.join(", ") : "",
         articleBody: initialData.articleBody || "",
         schemaMarkup: initialData.schemaMarkup || "",
+        players: {
+          player1: initialData.players?.player1 || "",
+          player2: initialData.players?.player2 || "",
+          player3: initialData.players?.player3 || "",
+          player4: initialData.players?.player4 || "",
+        },
+        downloads: {
+          telegram: initialData.downloads?.telegram || "",
+          direct: initialData.downloads?.direct || "",
+          torrent: initialData.downloads?.torrent || "",
+        },
       });
       if (initialData.type === "TV" && initialData.seasons) {
         setSeasons(
@@ -277,6 +310,17 @@ export default function MediaForm({
               videoUrl: ep.videoUrl || "",
               subtitleUrl: ep.subtitleUrl || "",
               subtitle_vtt: ep.subtitle_vtt || "",
+              players: {
+                player1: ep.players?.player1 || "",
+                player2: ep.players?.player2 || "",
+                player3: ep.players?.player3 || "",
+                player4: ep.players?.player4 || "",
+              },
+              downloads: {
+                telegram: ep.downloads?.telegram || "",
+                direct: ep.downloads?.direct || "",
+                torrent: ep.downloads?.torrent || "",
+              },
             })),
           })),
         );
@@ -306,6 +350,26 @@ export default function MediaForm({
     });
   };
 
+  const handlePlayerChange = (playerKey: string, value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      players: {
+        ...prev.players,
+        [playerKey]: value,
+      },
+    }));
+  };
+
+  const handleDownloadChange = (downloadKey: string, value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      downloads: {
+        ...prev.downloads,
+        [downloadKey]: value,
+      },
+    }));
+  };
+
   const handleAddSeason = () => {
     setSeasons((prev) => [
       ...prev,
@@ -328,6 +392,17 @@ export default function MediaForm({
               videoUrl: "",
               subtitleUrl: "",
               subtitle_vtt: "",
+              players: {
+                player1: "",
+                player2: "",
+                player3: "",
+                player4: "",
+              },
+              downloads: {
+                telegram: "",
+                direct: "",
+                torrent: "",
+              },
             }
           ]
         };
@@ -716,6 +791,33 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
           episodes: s.episodes.map((ep, eIdx) => {
             if (eIdx !== episodeIndex) return ep;
             return { ...ep, [field]: value };
+          })
+        };
+      });
+    });
+  };
+
+  const handleEpisodeNestedChange = (
+    seasonIndex: number,
+    episodeIndex: number,
+    parentField: 'players' | 'downloads',
+    childField: string,
+    value: string
+  ) => {
+    setSeasons((prev) => {
+      return prev.map((s, sIdx) => {
+        if (sIdx !== seasonIndex) return s;
+        return {
+          ...s,
+          episodes: s.episodes.map((ep, eIdx) => {
+            if (eIdx !== episodeIndex) return ep;
+            return {
+              ...ep,
+              [parentField]: {
+                ...(ep[parentField] || {}),
+                [childField]: value,
+              },
+            };
           })
         };
       });
@@ -1350,15 +1452,92 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
             {formData.type === "MOVIE" && (
               <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
                 <div>
-                  <label className={labelClass}>Video URL (Movie Only) - Supports multiple comma-separated URLs</label>
+                  <label className={labelClass}>Main Video URL (Movie Only)</label>
                   <textarea
                     name="videoUrl"
                     value={formData.videoUrl}
                     onChange={handleChange}
-                    className={`${inputClass} min-h-[80px]`}
-                    placeholder="https://server1.com/video.mp4, https://server2.com/video.mp4"
+                    className={`${inputClass} min-h-[40px]`}
+                    placeholder="https://..."
                   />
                 </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>Player 1 URL</label>
+                    <input
+                      type="text"
+                      value={formData.players.player1}
+                      onChange={(e) => handlePlayerChange('player1', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Player 2 URL</label>
+                    <input
+                      type="text"
+                      value={formData.players.player2}
+                      onChange={(e) => handlePlayerChange('player2', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Player 3 URL</label>
+                    <input
+                      type="text"
+                      value={formData.players.player3}
+                      onChange={(e) => handlePlayerChange('player3', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Player 4 URL</label>
+                    <input
+                      type="text"
+                      value={formData.players.player4}
+                      onChange={(e) => handlePlayerChange('player4', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-white/10">
+                  <div>
+                    <label className={labelClass}>Telegram Download URL</label>
+                    <input
+                      type="text"
+                      value={formData.downloads.telegram}
+                      onChange={(e) => handleDownloadChange('telegram', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://t.me/..."
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Direct Download URL</label>
+                    <input
+                      type="text"
+                      value={formData.downloads.direct}
+                      onChange={(e) => handleDownloadChange('direct', e.target.value)}
+                      className={inputClass}
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Torrent File URL</label>
+                    <input
+                      type="text"
+                      value={formData.downloads.torrent}
+                      onChange={(e) => handleDownloadChange('torrent', e.target.value)}
+                      className={inputClass}
+                      placeholder="magnet:?xt=..."
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className={labelClass}>
                     Subtitle URL (.vtt / .srt)
@@ -1560,6 +1739,59 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
+                              </div>
+                              
+                              {/* Players & Downloads for Episode */}
+                              <div className="col-span-full grid grid-cols-1 md:grid-cols-4 gap-2 mt-2 pt-2 border-t border-white/5">
+                                <input
+                                  type="text"
+                                  value={ep.players?.player1 || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player1", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Player 1 URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.player2 || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player2", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Player 2 URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.player3 || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player3", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Player 3 URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.player4 || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player4", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Player 4 URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.downloads?.telegram || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "telegram", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Telegram URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.downloads?.direct || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "direct", e.target.value)}
+                                  className={`${inputClass} text-xs py-2`}
+                                  placeholder="Direct URL"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.downloads?.torrent || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "torrent", e.target.value)}
+                                  className={`${inputClass} text-xs py-2 md:col-span-2`}
+                                  placeholder="Torrent URL"
+                                />
                               </div>
                             </div>
                           </div>

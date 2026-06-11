@@ -2,9 +2,20 @@ export interface Episode {
   title: string;
   episodeNumber: number;
   releaseDate?: string;
-  videoUrl?: string;
+  videoUrl?: string; // Player 1 / Main
   subtitleUrl?: string;
   subtitle_vtt?: string;
+  players?: {
+    player1?: string;
+    player2?: string;
+    player3?: string;
+    player4?: string;
+  };
+  downloads?: {
+    telegram?: string;
+    direct?: string;
+    torrent?: string;
+  };
 }
 
 export interface Season {
@@ -45,6 +56,17 @@ export interface MediaItem {
   articleBody?: string;
   schemaMarkup?: string;
   trailerUrl?: string;
+  players?: {
+    player1?: string;
+    player2?: string;
+    player3?: string;
+    player4?: string;
+  };
+  downloads?: {
+    telegram?: string;
+    direct?: string;
+    torrent?: string;
+  };
 }
 
 export interface BlogPost {

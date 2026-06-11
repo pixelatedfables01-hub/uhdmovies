@@ -10,9 +10,7 @@ import {
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { saveToWatchlist, saveReport, db } from "../firebase";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
-import { Plyr } from "plyr-react";
 import Hls from "hls.js";
-import "plyr/dist/plyr.css";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import CustomVideoPlayer from "../components/CustomVideoPlayer";
@@ -188,14 +186,22 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     };
   }, []);
 
+  const [activeServerUrl, setActiveServerUrl] = useState<string | null>(null);
+
   useEffect(() => {
     setSelectedVideoIndex(0);
     setPlayingMode("video");
+    setActiveServerUrl(null); // Reset when item/episode changes
   }, [item, selectedEpisode]);
 
   const currentVideoUrl = useMemo(() => {
-    let url = playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || null);
+    let url = activeServerUrl || (playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || null));
     if (url) {
+      const iframeMatch = url.match(/<iframe.*?src=["'](.*?)["']/i);
+      if (iframeMatch && iframeMatch[1]) {
+        url = iframeMatch[1];
+      }
+      
       if (url.includes("youtube.com/watch?v=")) {
         url = url.replace("watch?v=", "embed/");
         const ampersandIndex = url.indexOf("&");
@@ -211,7 +217,31 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       }
     }
     return url;
-  }, [playingMode, item, videoUrls, selectedVideoIndex]);
+  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl]);
+
+  const playersData = useMemo(() => {
+    const data = isSeries ? selectedEpisode?.players : item?.players;
+    const list: { label: string, url: string, id: string }[] = [];
+    
+    // Add main video URLs first
+    videoUrls.forEach((url, i) => {
+      // If we have just 1 videoUrl from main, call it "Player 1" if there are no other players, 
+      // otherwise call it "Server X" or just "Player X". Let's name it sequentially.
+      list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url, id: `main-${i}` });
+    });
+
+    if (data) {
+      if (data.player1) list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url: data.player1, id: '1' });
+      if (data.player2) list.push({ label: `Player ${list.length + 1}`, url: data.player2, id: '2' });
+      if (data.player3) list.push({ label: `Player ${list.length + 1}`, url: data.player3, id: '3' });
+      if (data.player4) list.push({ label: `Player ${list.length + 1}`, url: data.player4, id: '4' });
+    }
+    return list;
+  }, [isSeries, selectedEpisode, item, videoUrls]);
+
+  const downloadsData = useMemo(() => {
+    return isSeries ? selectedEpisode?.downloads : item?.downloads;
+  }, [isSeries, selectedEpisode, item]);
 
   const subtitleVttTextRaw = playingMode === "trailer" ? null : (isSeries
     ? selectedEpisode?.subtitle_vtt
@@ -359,61 +389,6 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       alert("You have reached the final episode!");
     }
   };
-
-  const plyrOptions = useMemo(() => ({
-    autoplay: true,
-    controls: [
-      "play-large",
-      "play",
-      "progress",
-      "current-time",
-      "mute",
-      "volume",
-      "captions",
-      "settings",
-      "pip",
-      "airplay",
-      "fullscreen",
-    ],
-    settings: ["captions", "quality", "speed", "loop"],
-    speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] },
-  }), []);
-
-  const plyrSource = useMemo(() => {
-    return {
-      type: "video" as const,
-      sources: [
-        {
-          src: currentVideoUrl || "",
-          type: currentVideoUrl?.match(/\.mkv/i) ? "video/webm" : currentVideoUrl?.match(/\.m3u8/i) ? "application/x-mpegURL" : "video/mp4",
-        },
-      ],
-      tracks: [
-        ...(currentSubtitleUrl
-          ? [
-              {
-                kind: "captions" as const,
-                label: "English",
-                srcLang: "en",
-                src: currentSubtitleUrl,
-                default: !localSubtitle,
-              },
-            ]
-          : []),
-        ...(localSubtitle 
-          ? [
-              {
-                kind: "captions" as const,
-                label: "Uploaded",
-                srcLang: "local",
-                src: localSubtitle.url,
-                default: true,
-              }
-            ]
-          : [])
-      ],
-    };
-  }, [currentVideoUrl, currentSubtitleUrl, localSubtitle]);
 
   if (loading) {
     return (
@@ -637,6 +612,57 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             </>
           )}
           </VideoPlayerErrorBoundary>
+        </div>
+
+        {/* Player & Download Selection */}
+        <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 mb-4 bg-black/40 border border-[#2a2a2a] rounded-lg mt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Select Player:</span>
+            <div className="flex flex-wrap gap-2">
+              {playersData.map((player, index) => {
+                const isActive = activeServerUrl === player.url || (!activeServerUrl && index === 0);
+                return (
+                  <button
+                    key={player.id}
+                    onClick={() => setActiveServerUrl(player.url)}
+                    className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border ${isActive ? 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
+                  >
+                    {player.label}
+                  </button>
+                );
+              })}
+              {playersData.length === 0 && (
+                <span className="text-gray-500 text-sm">Main Player Only</span>
+              )}
+            </div>
+          </div>
+          
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Download:</span>
+            <div className="flex flex-wrap gap-2">
+              {downloadsData?.telegram ? (
+                <a href={downloadsData.telegram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-[#0088cc] border border-[#2a2a2a] hover:border-[#0088cc]/50 transition-colors">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 0A12 12 0 1 0 24 12 12.013 12.013 0 0 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394a.735.735 0 0 1-.585.286l.216-3.076 5.584-5.04c.243-.216-.054-.336-.379-.119L8.33 13.56l-2.978-.933c-.645-.205-.658-.646.135-.957l11.64-4.48c.538-.2 1.008.118.767 1.031z"/></svg>
+                  Telegram
+                </a>
+              ) : null}
+              {downloadsData?.direct ? (
+                <a href={downloadsData.direct} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-green-500 border border-[#2a2a2a] hover:border-green-500/50 transition-colors">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                  Direct
+                </a>
+              ) : null}
+              {downloadsData?.torrent ? (
+                <a href={downloadsData.torrent} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-purple-500 border border-[#2a2a2a] hover:border-purple-500/50 transition-colors">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm-1-6h2v4h-2z"/></svg>
+                  Torrent
+                </a>
+              ) : null}
+              {!downloadsData?.telegram && !downloadsData?.direct && !downloadsData?.torrent && (
+                <span className="text-gray-500 text-sm">No downloads available</span>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Below Player Actions */}
