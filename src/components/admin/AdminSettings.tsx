@@ -1,11 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { Key, Save, Sparkles, AlertCircle, Film } from 'lucide-react';
+import { Key, Save, Sparkles, AlertCircle, Film, Link as LinkIcon } from 'lucide-react';
+import { useSiteSettings, saveSiteSettings } from '../../firebase';
 
 export default function AdminSettings() {
   const [aiApiKeys, setAiApiKeys] = useState('');
   const [aiModel, setAiModel] = useState('gemini-2.5-flash');
   const [tmdbApiKey, setTmdbApiKey] = useState('');
+  
+  const { settings, loading: settingsLoading } = useSiteSettings();
+  const [adDirectLink, setAdDirectLink] = useState('');
+
+  useEffect(() => {
+    if (!settingsLoading) {
+      setAdDirectLink(settings.adDirectLink || '');
+    }
+  }, [settings, settingsLoading]);
 
   useEffect(() => {
     const keys = localStorage.getItem('AI_API_KEYS');
@@ -170,6 +180,52 @@ export default function AdminSettings() {
             <p className="text-xs text-gray-500">
               Get an API key for free from <a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">TMDB Developers</a>.
             </p>
+          </div>
+        </div>
+        
+        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
+          <div className="flex flex-col space-y-2">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <LinkIcon className="w-5 h-5 text-green-500" />
+              Ad Monetization (Pop-Under)
+            </h3>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Configure a direct link (e.g., from Monetag) to open automatically in a new tab when users first click anywhere on the page (Pop-under).
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">
+              Direct Ad Link URL
+            </label>
+            <div className="flex gap-4">
+              <div className="relative flex-grow">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <LinkIcon className="h-5 w-5 text-gray-500" />
+                </div>
+                <input
+                  type="url"
+                  value={adDirectLink}
+                  onChange={(e) => setAdDirectLink(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-green-500 focus:bg-[#222222] transition-colors"
+                  placeholder="https://..."
+                />
+              </div>
+              <button
+                onClick={async () => {
+                  try {
+                    await saveSiteSettings({ adDirectLink });
+                    toast.success('Ad Link saved successfully!');
+                  } catch (e) {
+                    toast.error('Failed to save Ad Link');
+                  }
+                }}
+                className="bg-green-600 hover:bg-green-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-green-900/20 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                Save Ad Link
+              </button>
+            </div>
           </div>
         </div>
       </div>

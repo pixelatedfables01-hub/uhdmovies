@@ -8,7 +8,7 @@ import {
   Share2,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { saveToWatchlist, saveReport, db } from "../firebase";
+import { saveToWatchlist, saveReport, db, useSiteSettings } from "../firebase";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import Hls from "hls.js";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
@@ -36,6 +36,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const navigate = useNavigate();
   const [item, setItem] = useState<MediaItem | null>(propItem);
   const [loading, setLoading] = useState(!propItem);
+  const { settings } = useSiteSettings();
 
   useEffect(() => {
     if (propItem) {
@@ -227,22 +228,22 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     // Add main video URLs first
     videoUrls.forEach((url, i) => {
       if (!addedUrls.has(url)) {
-        list.push({ label: list.length === 0 ? 'Player 1' : `Player ${list.length + 1}`, url, id: `main-${i}` });
+        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url, id: `main-${i}` });
         addedUrls.add(url);
       }
     });
 
     if (data) {
       if (data.player2 && !addedUrls.has(data.player2)) {
-        list.push({ label: `Player ${list.length + 1}`, url: data.player2, id: '2' });
+        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player2, id: '2' });
         addedUrls.add(data.player2);
       }
       if (data.player3 && !addedUrls.has(data.player3)) {
-        list.push({ label: `Player ${list.length + 1}`, url: data.player3, id: '3' });
+        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player3, id: '3' });
         addedUrls.add(data.player3);
       }
       if (data.player4 && !addedUrls.has(data.player4)) {
-        list.push({ label: `Player ${list.length + 1}`, url: data.player4, id: '4' });
+        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player4, id: '4' });
         addedUrls.add(data.player4);
       }
     }
@@ -252,6 +253,16 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const downloadsData = useMemo(() => {
     return isSeries ? selectedEpisode?.downloads : item?.downloads;
   }, [isSeries, selectedEpisode, item]);
+
+  const handleAdClick = () => {
+    if (settings?.adDirectLink) {
+      const newWin = window.open(settings.adDirectLink, '_blank');
+      if (newWin) {
+        newWin.blur();
+        window.focus();
+      }
+    }
+  };
 
   const subtitleVttTextRaw = playingMode === "trailer" ? null : (isSeries
     ? selectedEpisode?.subtitle_vtt
@@ -634,7 +645,10 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                 return (
                   <button
                     key={player.id}
-                    onClick={() => setActiveServerUrl(player.url)}
+                    onClick={() => {
+                      handleAdClick();
+                      setActiveServerUrl(player.url);
+                    }}
                     className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border ${isActive ? 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
                   >
                     {player.label}
@@ -651,19 +665,19 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Download:</span>
             <div className="flex flex-wrap gap-2">
               {downloadsData?.telegram ? (
-                <a href={downloadsData.telegram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-[#0088cc] border border-[#2a2a2a] hover:border-[#0088cc]/50 transition-colors">
+                <a href={downloadsData.telegram} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-[#0088cc] border border-[#2a2a2a] hover:border-[#0088cc]/50 transition-colors">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 0A12 12 0 1 0 24 12 12.013 12.013 0 0 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394a.735.735 0 0 1-.585.286l.216-3.076 5.584-5.04c.243-.216-.054-.336-.379-.119L8.33 13.56l-2.978-.933c-.645-.205-.658-.646.135-.957l11.64-4.48c.538-.2 1.008.118.767 1.031z"/></svg>
                   Telegram
                 </a>
               ) : null}
               {downloadsData?.direct ? (
-                <a href={downloadsData.direct} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-green-500 border border-[#2a2a2a] hover:border-green-500/50 transition-colors">
+                <a href={downloadsData.direct} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-green-500 border border-[#2a2a2a] hover:border-green-500/50 transition-colors">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
                   Direct
                 </a>
               ) : null}
               {downloadsData?.torrent ? (
-                <a href={downloadsData.torrent} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-purple-500 border border-[#2a2a2a] hover:border-purple-500/50 transition-colors">
+                <a href={downloadsData.torrent} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-purple-500 border border-[#2a2a2a] hover:border-purple-500/50 transition-colors">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm-1-6h2v4h-2z"/></svg>
                   Torrent
                 </a>

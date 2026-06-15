@@ -10,7 +10,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CookieConsent from './components/CookieConsent';
 import { ViewState, MediaItem } from './types';
-import { useMediaData, useAuth } from './firebase';
+import { useMediaData, useAuth, useSiteSettings } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -26,6 +26,40 @@ const NotFoundView = lazy(() => import('./views/NotFoundView'));
 const BlogListView = lazy(() => import('./views/BlogListView'));
 const BlogPostView = lazy(() => import('./views/BlogPostView'));
 const LoginModal = lazy(() => import('./components/LoginModal'));
+
+function PopUnder() {
+  const { settings } = useSiteSettings();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!settings.adDirectLink) return;
+
+    const handleClick = () => {
+      // Don't trigger inside admin panel
+      if (location.pathname.startsWith('/admin')) return;
+
+      // Check if we popped recently (limit frequency to once per session to avoid extreme annoyance)
+      const hasPopped = sessionStorage.getItem('ad_popunder_fired');
+      if (hasPopped) return;
+
+      sessionStorage.setItem('ad_popunder_fired', 'true');
+      
+      const newWin = window.open(settings.adDirectLink, '_blank');
+      if (newWin) {
+        // Try to push it back
+        newWin.blur();
+        window.focus();
+      }
+    };
+
+    document.addEventListener('click', handleClick);
+    return () => {
+      document.removeEventListener('click', handleClick);
+    };
+  }, [settings.adDirectLink, location.pathname]);
+
+  return null;
+}
 
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
@@ -88,6 +122,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50">
+      <PopUnder />
       <Toaster position="top-right" toastOptions={{
         style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
       }} />

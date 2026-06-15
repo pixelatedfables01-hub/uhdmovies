@@ -355,6 +355,49 @@ export async function updateReportStatus(reportId: string, status: "pending" | "
   }
 }
 
+export interface SiteSettings {
+  adDirectLink?: string;
+  [key: string]: any;
+}
+
+export function useSiteSettings() {
+  const [settings, setSettings] = useState<SiteSettings>({});
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      const q = query(collection(db, "settings"));
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        if (!snapshot.empty) {
+          const globalDoc = snapshot.docs.find(d => d.id === 'global');
+          if (globalDoc) {
+            setSettings(globalDoc.data() as SiteSettings);
+          }
+        }
+        setLoading(false);
+      }, (error) => {
+        console.error("Error fetching site settings:", error);
+        setLoading(false);
+      });
+      return () => unsubscribe();
+    } catch (e) {
+      console.error(e);
+      setLoading(false);
+    }
+  }, []);
+
+  return { settings, loading };
+}
+
+export async function saveSiteSettings(settings: Partial<SiteSettings>) {
+  try {
+    await setDoc(doc(db, "settings", "global"), settings, { merge: true });
+  } catch (error: any) {
+    console.error("Error saving site settings:", error);
+    throw error;
+  }
+}
+
 // Custom hook to subscribe to media items
 export function useMediaData() {
   const [data, setData] = useState<MediaItem[]>([]);
