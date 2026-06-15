@@ -646,7 +646,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   <button
                     key={player.id}
                     onClick={() => {
-                      handleAdClick();
+                      if (player.label.includes('(Ads)')) {
+                        handleAdClick();
+                      }
                       setActiveServerUrl(player.url);
                     }}
                     className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border ${isActive ? 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}

@@ -216,8 +216,9 @@ export default function AdminSettings() {
                   try {
                     await saveSiteSettings({ adDirectLink });
                     toast.success('Ad Link saved successfully!');
-                  } catch (e) {
-                    toast.error('Failed to save Ad Link');
+                  } catch (e: any) {
+                    console.error("Save error: ", e);
+                    toast.error(`Failed to save Ad Link: ${e.message}`);
                   }
                 }}
                 className="bg-green-600 hover:bg-green-500 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-green-900/20 whitespace-nowrap"
