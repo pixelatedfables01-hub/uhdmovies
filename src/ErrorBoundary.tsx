@@ -7,26 +7,40 @@ interface Props {
 interface State {
   hasError: boolean;
   errorStr: string;
+  isChunkLoadError: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
-    errorStr: ""
+    errorStr: "",
+    isChunkLoadError: false
   };
 
   public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, errorStr: error.toString() + "\n" + error.stack };
+    const isChunkLoadError = error?.name === 'ChunkLoadError' || 
+                             error?.message?.includes('Failed to fetch dynamically imported module') || 
+                             error?.message?.includes('Importing a module script failed');
+    return { hasError: true, errorStr: error.toString() + "\n" + error.stack, isChunkLoadError };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Uncaught error:", error, errorInfo);
+    
     // Check for vite dynamic import failure
-    if (error.message?.includes('Failed to fetch dynamically imported module') || error.message?.includes('Importing a module script failed')) {
+    const isChunkLoadError = error?.name === 'ChunkLoadError' || 
+                             error?.message?.includes('Failed to fetch dynamically imported module') || 
+                             error?.message?.includes('Importing a module script failed');
+                             
+    if (isChunkLoadError) {
       const reloadKey = 'vite_dynamic_import_reload';
-      const reloaded = sessionStorage.getItem(reloadKey);
-      if (!reloaded) {
-        sessionStorage.setItem(reloadKey, 'true');
+      const lastReloadStr = sessionStorage.getItem(reloadKey);
+      const lastReload = parseInt(lastReloadStr || '0', 10);
+      const now = Date.now();
+      
+      // If we haven't reloaded recently, reload the page automatically once.
+      if (!lastReloadStr || (now - lastReload > 10000)) {
+        sessionStorage.setItem(reloadKey, now.toString());
         window.location.reload();
       }
     }
@@ -34,10 +48,33 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      if (this.state.isChunkLoadError) {
+        return (
+          <div className="flex flex-col items-center justify-center min-h-[50vh] text-center px-4 bg-[#111111] text-gray-200">
+            <h1 className="text-3xl font-bold mb-4 font-sans tracking-tight">App Update Available</h1>
+            <p className="text-gray-400 mb-8 max-w-md">
+              A new version of the app has been deployed. Please refresh the page to load the latest resources.
+            </p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="bg-red-700 hover:bg-red-600 text-white px-8 py-3 rounded-full font-bold text-lg transition-transform hover:scale-105"
+            >
+              Reload Page
+            </button>
+          </div>
+        );
+      }
+
       return (
         <div style={{ color: "red", padding: "20px", background: "black", zIndex: 9999, position: "fixed", inset: 0 }}>
           <h1>React Crashed</h1>
           <pre style={{ whiteSpace: "pre-wrap" }}>{this.state.errorStr}</pre>
+          <button 
+            onClick={() => window.location.reload()}
+            style={{ marginTop: "20px", padding: "10px 20px", background: "white", color: "black", border: "none", cursor: "pointer" }}
+          >
+            Reload App
+          </button>
         </div>
       );
     }

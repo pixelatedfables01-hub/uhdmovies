@@ -14,7 +14,7 @@ import { useMediaData, useAuth, useSiteSettings } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './ErrorBoundary';
 
-const HomeView = lazy(() => import('./views/HomeView'));
+import HomeView from './views/HomeView';
 const DiscoverView = lazy(() => import('./views/DiscoverView'));
 const MoviesView = lazy(() => import('./views/MoviesView'));
 const TvSeriesView = lazy(() => import('./views/TvSeriesView'));
