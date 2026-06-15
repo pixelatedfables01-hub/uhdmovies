@@ -334,6 +334,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   };
 
   const handlePlay = () => {
+    handleAdClick();
     setPlayingMode("video");
     if (videoUrls[selectedVideoIndex] || (isSeries && selectedEpisode?.videoUrl) || item?.videoUrl) {
       setIsPlaying(true);
@@ -801,6 +802,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
               <button 
                 onClick={() => {
+                  handleAdClick();
                   if (item.trailerUrl) {
                     setPlayingMode("trailer");
                     setIsPlaying(true);
@@ -928,6 +930,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                           <div
                             key={ep.episodeNumber}
                             onClick={() => {
+                              handleAdClick();
                               setSelectedSeason(season);
                               setSelectedEpisode(ep);
                               setIsPlaying(!!ep.videoUrl);
