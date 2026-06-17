@@ -13,6 +13,7 @@ import { ViewState, MediaItem } from './types';
 import { useMediaData, useAuth, useSiteSettings } from './firebase';
 import toast, { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './ErrorBoundary';
+import SEO from './components/SEO';
 
 import HomeView from './views/HomeView';
 const DiscoverView = lazy(() => import('./views/DiscoverView'));
@@ -141,7 +142,7 @@ export default function App() {
       
       <main className="flex-grow flex flex-col w-full">
         <ErrorBoundary>
-          <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div></div>}>
+          <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><SEO /><div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div></div>}>
             <Routes>
               <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />
               <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />

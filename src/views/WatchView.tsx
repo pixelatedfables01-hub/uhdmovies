@@ -415,6 +415,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   if (loading) {
     return (
       <div className="flex-grow flex items-center justify-center min-h-[50vh]">
+        <SEO />
         <div className="w-8 h-8 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
@@ -423,12 +424,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   if (!item) {
     return (
       <div className="flex-grow flex flex-col items-center justify-center text-center p-8 gap-4 min-h-[50vh]">
+        <SEO title="Media Not Found" />
         <h2 className="text-2xl font-bold text-white">Media Not Found</h2>
         <p className="text-gray-400">The requested movie or show could not be found.</p>
         <button onClick={() => navigate('/')} className="px-6 py-2 bg-red-700 text-white font-medium rounded">Return Home</button>
       </div>
     );
   }
+
 
   return (
     <>
