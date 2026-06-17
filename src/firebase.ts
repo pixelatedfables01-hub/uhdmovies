@@ -11,6 +11,11 @@ import {
   query,
   orderBy,
   deleteDoc,
+  limit,
+  getDocs,
+  startAfter,
+  QueryDocumentSnapshot,
+  DocumentData,
 } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useState, useEffect } from "react";
@@ -398,49 +403,85 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
   }
 }
 
-// Custom hook to subscribe to media items
-export function useMediaData() {
+// Custom hook to subscribe to media items with pagination
+export function useMediaData(pageSize = 24) {
   const [data, setData] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const fetchMedia = async (isLoadMore = false) => {
+    try {
+      if (isLoadMore) setLoadingMore(true);
+      else setLoading(true);
+
+      let q = query(collection(db, "media"), orderBy("createdAt", "desc"), limit(pageSize));
+      
+      if (isLoadMore && lastDoc) {
+        q = query(collection(db, "media"), orderBy("createdAt", "desc"), startAfter(lastDoc), limit(pageSize));
+      }
+
+      const snapshot = await getDocs(q);
+      
+      const items: MediaItem[] = [];
+      snapshot.forEach((doc) => {
+        const itemData = doc.data();
+        items.push({
+          id: doc.id,
+          title: itemData.title || "Untitled",
+          type: itemData.type || "MOVIE",
+          imageUrl: itemData.imageUrl || "",
+          rating: itemData.rating || "",
+          year: itemData.year || "",
+          quality: itemData.quality || "HD",
+          genre: itemData.genre || "",
+          country: itemData.country || "",
+          network: itemData.network || "",
+          description: itemData.description || "",
+          cast: itemData.cast || [],
+          seasons: itemData.seasons || [],
+          ...itemData,
+        } as MediaItem);
+      });
+
+      if (snapshot.docs.length > 0) {
+        setLastDoc(snapshot.docs[snapshot.docs.length - 1]);
+      }
+      
+      if (snapshot.docs.length < pageSize) {
+        setHasMore(false);
+      } else {
+        setHasMore(true);
+      }
+
+      if (isLoadMore) {
+        setData(prev => {
+          const newItems = items.filter(item => !prev.some(p => p.id === item.id));
+          return [...prev, ...newItems];
+        });
+      } else {
+        setData(items);
+      }
+    } catch (error) {
+       handleFirestoreError(error, OperationType.LIST, "media");
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
-    const q = query(collection(db, "media"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const items: MediaItem[] = [];
-        snapshot.forEach((doc) => {
-          const itemData = doc.data();
-          items.push({
-            id: doc.id,
-            title: itemData.title || "Untitled",
-            type: itemData.type || "MOVIE",
-            imageUrl: itemData.imageUrl || "",
-            rating: itemData.rating || "",
-            year: itemData.year || "",
-            quality: itemData.quality || "HD",
-            genre: itemData.genre || "",
-            country: itemData.country || "",
-            network: itemData.network || "",
-            description: itemData.description || "",
-            cast: itemData.cast || [],
-            seasons: itemData.seasons || [],
-            ...itemData,
-          } as MediaItem);
-        });
-        setData(items);
-        setLoading(false);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, "media");
-        setLoading(false);
-      },
-    );
-
-    return () => unsubscribe();
+    fetchMedia();
   }, []);
 
-  return { data, loading };
+  const loadMore = () => {
+    if (!loadingMore && hasMore) {
+      fetchMedia(true);
+    }
+  };
+
+  return { data, loading, loadingMore, hasMore, loadMore };
 }
 
 export function useBlogData() {

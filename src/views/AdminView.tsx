@@ -23,7 +23,7 @@ export default function AdminView() {
   const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null);
   const [isAddingBlog, setIsAddingBlog] = useState(false);
   
-  const { data: media, loading } = useMediaData();
+  const { data: media, loading, hasMore, loadMore, loadingMore } = useMediaData();
   const { data: blogs, loading: blogsLoading } = useBlogData();
 
   if (loading || blogsLoading) {
@@ -62,19 +62,41 @@ export default function AdminView() {
       case 'dashboard':
         return <DashboardOverview media={media} />;
       case 'movies':
-        return <MediaList 
-                 media={media} 
-                 typeFilter="MOVIE" 
-                 onEdit={(item) => setEditingItem(item)} 
-                 onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
-               />;
+        return (
+          <>
+            <MediaList 
+              media={media} 
+              typeFilter="MOVIE" 
+              onEdit={(item) => setEditingItem(item)} 
+              onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
+            />
+            {hasMore && loadMore && (
+              <div className="mt-8 flex justify-center pb-8">
+                <button onClick={loadMore} disabled={loadingMore} className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-6 py-2 rounded-lg font-bold text-sm disabled:opacity-50">
+                  {loadingMore ? "Loading..." : "Load More Database Results"}
+                </button>
+              </div>
+            )}
+          </>
+        );
       case 'tv':
-        return <MediaList 
-                 media={media} 
-                 typeFilter="TV" 
-                 onEdit={(item) => setEditingItem(item)} 
-                 onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
-               />;
+        return (
+          <>
+            <MediaList 
+              media={media} 
+              typeFilter="TV" 
+              onEdit={(item) => setEditingItem(item)} 
+              onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
+            />
+            {hasMore && loadMore && (
+              <div className="mt-8 flex justify-center pb-8">
+                <button onClick={loadMore} disabled={loadingMore} className="bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] text-white px-6 py-2 rounded-lg font-bold text-sm disabled:opacity-50">
+                  {loadingMore ? "Loading..." : "Load More Database Results"}
+                </button>
+              </div>
+            )}
+          </>
+        );
       case 'blog':
         return <BlogList
                  blogs={blogs}

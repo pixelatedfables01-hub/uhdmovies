@@ -66,7 +66,7 @@ export default function App() {
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   
-  const { data: customMedia } = useMediaData();
+  const { data: customMedia, hasMore, loadMore, loadingMore } = useMediaData();
   const { isAdmin, user, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -143,10 +143,10 @@ export default function App() {
         <ErrorBoundary>
           <Suspense fallback={<div className="flex-grow flex items-center justify-center min-h-[50vh]"><div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div></div>}>
             <Routes>
-              <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-              <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-              <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
-              <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/" element={<HomeView setCurrentView={(v) => navigate(v === 'home' ? '/' : `/${v}`)} onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />
+              <Route path="/discover" element={<DiscoverView onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />
+              <Route path="/movies" element={<MoviesView onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />
+              <Route path="/tv-series" element={<TvSeriesView onSelectMedia={handleSelectMedia} customMedia={customMedia} hasMore={hasMore} loadMore={loadMore} loadingMore={loadingMore} />} />
               <Route path="/admin" element={<AdminView />} />
               <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
               <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
