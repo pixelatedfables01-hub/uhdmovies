@@ -860,6 +860,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
       itemToSave.videoUrl = formData.videoUrl || "";
       itemToSave.subtitleUrl = formData.subtitleUrl || "";
       itemToSave.subtitle_vtt = formData.subtitle_vtt || "";
+      itemToSave.trailerUrl = formData.trailerUrl || "";
       itemToSave.slug = slug;
       
       const filteredGenres = formData.genres.map(g => g.trim()).filter(Boolean);

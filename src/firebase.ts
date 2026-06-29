@@ -108,7 +108,8 @@ export async function saveMediaItem(mediaData: any) {
     players: itemToSave.players,
     subtitles: {
       subtitleUrl: itemToSave.subtitleUrl,
-      subtitle_vtt: itemToSave.subtitle_vtt
+      subtitle_vtt: itemToSave.subtitle_vtt,
+      trailerUrl: itemToSave.trailerUrl
     }
   });
   if (error) throw error;
@@ -138,7 +139,8 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
     players: mediaData.players,
     subtitles: {
       subtitleUrl: mediaData.subtitleUrl,
-      subtitle_vtt: mediaData.subtitle_vtt
+      subtitle_vtt: mediaData.subtitle_vtt,
+      trailerUrl: mediaData.trailerUrl
     }
   }).eq('id', mediaId);
   if (error) throw error;
@@ -285,7 +287,8 @@ export const mapSupabaseMedia = (d: any): MediaItem => ({
   downloads: d.downloads || undefined,
   players: d.players || undefined,
   subtitleUrl: d.subtitles?.subtitleUrl || "",
-  subtitle_vtt: d.subtitles?.subtitle_vtt || ""
+  subtitle_vtt: d.subtitles?.subtitle_vtt || "",
+  trailerUrl: d.subtitles?.trailerUrl || ""
 });
 
 export function useMediaData(pageSize = 24) {
