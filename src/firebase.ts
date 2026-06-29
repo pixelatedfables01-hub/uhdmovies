@@ -1,6 +1,7 @@
 import { createClient, User } from '@supabase/supabase-js';
 import { useState, useEffect } from 'react';
 import { MediaItem, BlogPost } from './types';
+import { discoverMovies, latestMovies, latestTv } from './data';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://haeospomrrhjhkyxyfpq.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU';
@@ -85,7 +86,7 @@ export async function saveMediaItem(mediaData: any) {
     ...mediaData,
     id: mediaId,
   };
-  await supabase.from('media').insert({
+  const { error } = await supabase.from('media').insert({
     id: itemToSave.id,
     title: itemToSave.title,
     type: itemToSave.type,
@@ -105,11 +106,12 @@ export async function saveMediaItem(mediaData: any) {
     stream_url: itemToSave.streamUrl,
     subtitles: itemToSave.subtitles
   });
+  if (error) throw error;
   return itemToSave;
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
-  await supabase.from('media').update({
+  const { error } = await supabase.from('media').update({
     title: mediaData.title,
     type: mediaData.type,
     image_url: mediaData.imageUrl,
@@ -128,11 +130,13 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
     stream_url: mediaData.streamUrl,
     subtitles: mediaData.subtitles
   }).eq('id', mediaId);
+  if (error) throw error;
   return true;
 }
 
 export async function deleteMediaItem(mediaId: string) {
-  await supabase.from('media').delete().eq('id', mediaId);
+  const { error } = await supabase.from('media').delete().eq('id', mediaId);
+  if (error) throw error;
   return true;
 }
 
@@ -216,7 +220,9 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
 
 export async function getMediaById(id: string) {
   const { data } = await supabase.from('media').select('*').eq('id', id).single();
-  return data ? mapSupabaseMedia(data) : null;
+  if (data) return mapSupabaseMedia(data);
+  const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
+  return mockMedia.find(m => m.id === id) || null;
 }
 
 export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
@@ -226,7 +232,9 @@ export async function checkDuplicateMedia(type: string, title: string, year: str
 
 export async function getMediaBySlug(slug: string) {
   const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).single();
-  return data ? mapSupabaseMedia(data) : null;
+  if (data) return mapSupabaseMedia(data);
+  const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
+  return mockMedia.find(m => m.customSlug === slug) || null;
 }
 
 export async function getRelatedMedia(type: string, genre: string, excludeId: string) {
@@ -244,6 +252,20 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
       }
     }
   }
+
+  // Fallback to mock data if still lacking
+  if (related.length < 10) {
+    const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
+    const moreMock = mockMedia.filter(m => m.type === type && m.id !== excludeId);
+    const existingIds = new Set(related.map(r => r.id));
+    for (const m of moreMock) {
+      if (!existingIds.has(m.id)) {
+        related.push(m);
+        existingIds.add(m.id);
+      }
+    }
+  }
+
   return related.slice(0, 10);
 }
 
@@ -299,7 +321,11 @@ export function useMediaData(pageSize = 24) {
           });
           setPage(currentPage);
         } else {
-          setData(items);
+          const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
+          const existingIds = new Set(items.map(i => i.id));
+          const existingTitles = new Set(items.map(i => i.title));
+          const filteredMock = mockMedia.filter(m => !existingTitles.has(m.title) && !existingIds.has(m.id));
+          setData([...items, ...filteredMock]);
           setPage(0);
         }
       } else {
