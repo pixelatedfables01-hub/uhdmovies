@@ -22,10 +22,8 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
   useEffect(() => {
     let isMounted = true;
     const fetchFavoriteStatus = async () => {
-      if (auth.currentUser) {
-        const favorited = await checkIsFavorite(item.id);
-        if (isMounted) setIsFavorite(favorited);
-      }
+      const favorited = await checkIsFavorite(item.id);
+      if (isMounted) setIsFavorite(favorited);
     };
     
     fetchFavoriteStatus();

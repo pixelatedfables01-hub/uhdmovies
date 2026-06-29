@@ -523,9 +523,9 @@ export default function Navbar({
         {user ? (
           <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
             <div className="flex items-center gap-2 text-sm text-gray-300">
-              {user.photoURL ? (
+              {user.user_metadata?.avatar_url ? (
                 <img
-                  src={user.photoURL}
+                  src={user.user_metadata.avatar_url}
                   alt="User"
                   className="w-8 h-8 rounded-full border border-[#2a2a2a]"
                 />
@@ -535,7 +535,7 @@ export default function Navbar({
                 </div>
               )}
               <span className="max-w-[70px] md:max-w-[100px] truncate">
-                {user.displayName || user.email?.split("@")[0]}
+                {user.user_metadata?.full_name || user.user_metadata?.display_name || user.email?.split("@")[0]}
               </span>
             </div>
             <button

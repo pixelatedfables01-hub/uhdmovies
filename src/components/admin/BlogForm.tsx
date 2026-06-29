@@ -81,7 +81,7 @@ Please generate the content matching the requested JSON schema. Follow this stru
 3. seoTitle: SEO-optimized title tag (max 60 chars).
 4. metaDescription: Persuasive meta description (max 150 chars).
 5. keywords: 5-10 related keywords.
-6. content: The main blog content in Markdown format. Use H2/H3 tags. Write naturally, organically weaving in the keyword and related media. Make it engaging, informative, and authoritative but conversational. Must be at least 800 words. IMPORTANT: Use the literal string `[NEWLINE]` for paragraph breaks instead of standard newlines.`;
+6. content: The main blog content in Markdown format. Use H2/H3 tags. Write naturally, organically weaving in the keyword and related media. Make it engaging, informative, and authoritative but conversational. Must be at least 800 words. IMPORTANT: Use the literal string "[NEWLINE]" for paragraph breaks instead of standard newlines.`;
 
       const textResult = await callGeminiApi(prompt, {
         type: "OBJECT",

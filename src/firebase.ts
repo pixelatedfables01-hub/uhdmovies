@@ -263,9 +263,8 @@ export const mapSupabaseMedia = (d: any): MediaItem => ({
   seasons: d.seasons || [],
   featured: d.featured || false,
   trending: d.trending || false,
-  customSlug: d.custom_slug || "",
-  streamUrl: d.stream_url || "",
-  subtitles: d.subtitles || []
+  slug: d.custom_slug || "",
+  videoUrl: d.stream_url || ""
 });
 
 export function useMediaData(pageSize = 24) {
@@ -341,7 +340,8 @@ export function useBlogData() {
           imageUrl: d.image_url,
           author: d.author,
           publishedAt: d.published_at,
-          createdAt: d.created_at
+          createdAt: d.created_at,
+          status: "Published"
         } as BlogPost)));
       }
       setLoading(false);
