@@ -372,7 +372,7 @@ export function useAuth() {
   }, []);
 
   const checkAdmin = (email: string | null | undefined) => {
-    const adminEmails = ["moviesclip808@gmail.com"];
+    const adminEmails = ["moviesclip808@gmail.com", "admin@admin.com"];
     const adminEmailsConfig = import.meta.env.VITE_ADMIN_EMAILS;
     if (adminEmailsConfig) {
       adminEmails.push(...adminEmailsConfig.split(",").map((e: string) => e.trim()));
