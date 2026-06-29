@@ -217,6 +217,15 @@ export default function CustomVideoPlayer({
     }
   }, [speed]);
 
+  // Hide native text tracks so they don't double up with our custom overlay
+  useEffect(() => {
+    if (videoRef.current && videoRef.current.textTracks) {
+      for (let i = 0; i < videoRef.current.textTracks.length; i++) {
+        videoRef.current.textTracks[i].mode = "hidden";
+      }
+    }
+  }, [trackingSubtitleTrack]);
+
   // Timeout handler for controls visibility
   useEffect(() => {
     if (!isPlaying) {
@@ -603,6 +612,15 @@ export default function CustomVideoPlayer({
         playsInline
       >
         {videoUrl && !videoUrl.includes(".m3u8") && <source src={videoUrl} type="video/mp4" />}
+        {trackingSubtitleTrack && (
+          <track
+            label="English"
+            kind="subtitles"
+            srcLang="en"
+            src={trackingSubtitleTrack}
+            default
+          />
+        )}
       </video>
 
       {/* Big Clickable Action/Sensing Area */}

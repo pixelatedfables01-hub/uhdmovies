@@ -25,6 +25,8 @@ sql += `CREATE TABLE IF NOT EXISTS public.media (
   custom_slug TEXT,
   stream_url TEXT,
   banner_url TEXT,
+  downloads JSONB,
+  players JSONB,
   subtitles JSONB,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );\n\n`;
@@ -107,7 +109,7 @@ const generateInserts = (tableName, items, columns, mapping) => {
 
 if (data.media) {
   sql += generateInserts('media', data.media, 
-    ['id', 'title', 'type', 'image_url', 'rating', 'year', 'quality', 'genre', 'country', 'network', 'description', 'cast_list', 'seasons', 'featured', 'trending', 'custom_slug', 'stream_url', 'subtitles'],
+    ['id', 'title', 'type', 'image_url', 'rating', 'year', 'quality', 'genre', 'country', 'network', 'description', 'cast_list', 'seasons', 'featured', 'trending', 'custom_slug', 'stream_url', 'banner_url', 'downloads', 'players', 'subtitles'],
     (col, item) => {
       if (col === 'image_url') return item.imageUrl;
       if (col === 'cast_list') return item.cast || [];

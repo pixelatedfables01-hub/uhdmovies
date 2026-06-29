@@ -129,6 +129,7 @@ export default function App() {
       
       <PopUnder />
       <Toaster position="top-right" toastOptions={{
+        duration: 3000,
         style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
       }} />
       <Navbar 

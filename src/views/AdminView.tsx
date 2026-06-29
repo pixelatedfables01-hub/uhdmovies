@@ -3,7 +3,6 @@ import SectionHeader from '../components/SectionHeader';
 import { useMediaData, useBlogData, auth } from '../firebase';
 import { MediaItem, BlogPost } from '../types';
 import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert, Settings, FileText } from 'lucide-react';
-import { Toaster } from 'react-hot-toast';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
 import MediaList from '../components/admin/MediaList';
@@ -112,9 +111,6 @@ export default function AdminView() {
 
   return (
     <div className="flex-grow flex flex-col md:flex-row w-full bg-[#111111] min-h-[calc(100vh-80px)]">
-      <Toaster position="top-right" toastOptions={{
-        style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
-      }} />
       
       {/* Sidebar */}
       <aside className="w-full md:w-64 shrink-0 bg-[#111111] border-r border-[#2a2a2a] p-4 flex flex-col pt-8">

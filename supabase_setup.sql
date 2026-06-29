@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS public.media (
   custom_slug text,
   stream_url text,
   banner_url text,
+  downloads jsonb,
+  players jsonb,
   subtitles jsonb,
   created_at timestamptz DEFAULT now()
 );
