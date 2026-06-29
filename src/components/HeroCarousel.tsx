@@ -34,7 +34,7 @@ export default function HeroCarousel({
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden aspect-[16/9] sm:aspect-[21/9] lg:aspect-[21/9] min-h-[250px] sm:min-h-[300px] lg:min-h-[350px] bg-gray-900 group shadow-2xl"
+      className="relative rounded-2xl overflow-hidden aspect-video min-h-[200px] sm:min-h-[250px] bg-gray-900 group shadow-2xl"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -52,11 +52,11 @@ export default function HeroCarousel({
               className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
             >
               <img
-                src={item.heroUrl || item.imageUrl}
+                src={item.heroUrl || item.bannerUrl || item.imageUrl}
                 alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                 width="1920"
                 height="1080"
-                className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500"
+                className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500 lg:object-[center_20%]"
                 loading={index === 0 ? "eager" : "lazy"}
               />
             </div>

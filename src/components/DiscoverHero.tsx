@@ -56,18 +56,18 @@ export default function DiscoverHero({
               }`}
             >
               <div
-                className={`w-full h-full xl:w-[70%] xl:ml-auto transition-transform duration-[15000ms] ease-linear ${isActive ? "scale-110" : "scale-100"}`}
+                className={`w-full h-full transition-transform duration-[15000ms] ease-linear ${isActive ? "scale-110" : "scale-100"}`}
               >
                 <img
                   src={item.heroUrl || item.bannerUrl || item.imageUrl}
                   alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                  className="w-full h-full object-cover lg:object-[center_20%] opacity-70 xl:opacity-90"
+                  className="w-full h-full object-cover lg:object-[center_20%] opacity-70 md:opacity-90"
                   loading={index === 0 ? "eager" : "lazy"}
                 />
               </div>
 
               {/* Sophisticated Gradient Mask */}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/40 to-transparent xl:bg-gradient-to-r xl:from-[#111111] xl:via-[#111111] xl:via-40% xl:to-transparent"></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/40 to-transparent md:bg-gradient-to-r md:from-[#111111] md:via-[#111111]/80 md:via-30% md:to-transparent"></div>
               
               {/* Content with Entry Animations */}
               <div className="absolute inset-y-0 left-0 flex flex-col justify-end xl:justify-center px-6 pb-14 xl:pb-0 sm:px-10 lg:px-16 w-full xl:w-2/3 pointer-events-none">

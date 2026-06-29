@@ -111,8 +111,7 @@ export default function TvSeriesView({
 
   const carouselItems = heroItems.map((item) => ({
     ...item,
-    heroUrl:
-      item.bannerUrl || `https://picsum.photos/seed/herotv${item.id}/1200/500`,
+    heroUrl: item.bannerUrl || item.imageUrl,
   }));
 
   const leftItems = carouselItems.filter((_, i) => i % 2 === 0);

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.media (
   trending boolean DEFAULT false,
   custom_slug text,
   stream_url text,
+  banner_url text,
   subtitles jsonb,
   created_at timestamptz DEFAULT now()
 );
