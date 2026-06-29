@@ -45,7 +45,7 @@ export default function DiscoverHero({
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="relative aspect-[4/3] sm:aspect-[16/9] lg:aspect-[24/9] w-full overflow-hidden bg-black">
+      <div className="relative aspect-[4/3] sm:aspect-[16/9] lg:aspect-[24/9] min-h-[550px] sm:min-h-[600px] lg:min-h-[700px] w-full overflow-hidden bg-black">
         {items.map((item, index) => {
           const isActive = index === currentIndex;
           return (
@@ -211,12 +211,19 @@ export default function DiscoverHero({
         >
           {marqueeLogos.map((p, idx) => (
             <div key={`${p.name}-${idx}`} className="flex-shrink-0 flex items-center justify-center px-2">
-              <div className="relative group">
+              <div className="relative group flex items-center justify-center min-w-[100px]">
                 <img 
                   src={p.logoUrl} 
                   alt={p.name} 
                   className={`relative z-10 h-6 lg:h-8 w-auto object-contain transition-all duration-500 opacity-80 group-hover:opacity-100 group-hover:scale-110 drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)] ${p.invert ? 'brightness-0 invert' : ''}`} 
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    e.currentTarget.parentElement?.querySelector('span')?.classList.remove('hidden');
+                  }}
                 />
+                <span className="hidden relative z-10 text-white/80 font-black text-xl tracking-wider transition-all duration-500 group-hover:text-white group-hover:scale-110">
+                  {p.name}
+                </span>
               </div>
             </div>
           ))}

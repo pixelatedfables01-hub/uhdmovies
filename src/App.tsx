@@ -122,7 +122,7 @@ export default function App() {
                     : 'home';
 
   return (
-    <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50">
+    <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50 pb-16 lg:pb-0">
       <PopUnder />
       <Toaster position="top-right" toastOptions={{
         style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }
@@ -172,7 +172,7 @@ export default function App() {
       {showScrollTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-all duration-300 transform hover:scale-110 flex items-center justify-center"
+          className="fixed bottom-24 lg:bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-all duration-300 transform hover:scale-110 flex items-center justify-center"
           aria-label="Scroll to top"
         >
           <ChevronUp className="w-6 h-6" />

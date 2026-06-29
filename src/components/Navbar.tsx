@@ -10,6 +10,9 @@ import {
   Home,
   Crown,
   Sparkles,
+  Compass,
+  Film,
+  Tv,
 } from "lucide-react";
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -48,6 +51,26 @@ export default function Navbar({
   const searchRef = useRef<HTMLDivElement>(null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const [isMobileNavVisible, setIsMobileNavVisible] = useState(true);
+  const [lastScrollY, setLastScrollY] = useState(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      
+      if (currentScrollY > lastScrollY && currentScrollY > 100) {
+        setIsMobileNavVisible(false);
+      } else {
+        setIsMobileNavVisible(true);
+      }
+      
+      setLastScrollY(currentScrollY);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [lastScrollY]);
 
   // Trending dummy data for empty state
   const trendingSearches = [
@@ -231,7 +254,8 @@ export default function Navbar({
   }
 
   return (
-    <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#2a2a2a] gap-2 lg:gap-4">
+    <>
+      <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#2a2a2a] gap-2 lg:gap-4">
       <div className="flex items-center gap-3 lg:gap-6 xl:gap-12 w-[110px] sm:w-auto">
         <div
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
@@ -269,16 +293,7 @@ export default function Navbar({
           <Search className="w-5 h-5" />
         </button>
 
-        <button
-          className="lg:hidden text-white shrink-0 hover:bg-[#222222] p-1 rounded-md transition-colors"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        >
-          {isMobileMenuOpen ? (
-            <X className="w-6 h-6" />
-          ) : (
-            <Menu className="w-6 h-6" />
-          )}
-        </button>
+
 
         <div className="relative hidden md:flex shrink-0" ref={searchRef}>
           <div
@@ -788,5 +803,50 @@ export default function Navbar({
         document.body
       )}
     </nav>
+
+    {/* Mobile Bottom Navigation Bar */}
+    <div 
+      className={`lg:hidden fixed bottom-4 left-4 right-4 bg-[#111111]/95 backdrop-blur-md border border-[#2a2a2a] rounded-full z-40 px-4 py-2 flex items-center justify-between shadow-[0_8px_32px_rgba(0,0,0,0.8)] transition-transform duration-300 ${isMobileNavVisible ? 'translate-y-0' : 'translate-y-[150%]'}`}
+    >
+      <button 
+        onClick={() => setCurrentView('home')} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        {currentView === 'home' && <span className="text-[11px] font-bold tracking-wider">Home</span>}
+      </button>
+      
+      <button 
+        onClick={() => setCurrentView('discover')} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        {currentView === 'discover' && <span className="text-[11px] font-bold tracking-wider">Discover</span>}
+      </button>
+      
+      <button 
+        onClick={() => setCurrentView('movies')} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        {currentView === 'movies' && <span className="text-[11px] font-bold tracking-wider">Movies</span>}
+      </button>
+      
+      <button 
+        onClick={() => setCurrentView('tv-series')} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider">TV</span>}
+      </button>
+      
+      <button 
+        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <Menu className={`w-6 h-6 ${isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-2'}`} />
+      </button>
+    </div>
+  </>
   );
 }

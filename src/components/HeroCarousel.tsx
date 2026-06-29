@@ -34,7 +34,7 @@ export default function HeroCarousel({
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9] bg-gray-900 group shadow-2xl"
+      className="relative rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9] min-h-[450px] sm:min-h-[500px] lg:min-h-[600px] bg-gray-900 group shadow-2xl"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >

@@ -136,18 +136,18 @@ export const channelsData = [
   },
   {
     name: "Peacock",
-    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Peacock_Logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/d/d3/Peacock_%28streaming_service%29_logo.svg",
   },
   {
     name: "Paramount+",
-    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/1/18/Paramount_Plus_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a5/Paramount_Plus.svg",
   },
   {
     name: "iQIYI",
-    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/2/23/IQIYI_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/7/7b/IQIYI_logo.svg",
   },
   {
     name: "Tencent Video",
-    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/f/f6/Tencent_Video_logo.svg",
+    logoUrl: "https://upload.wikimedia.org/wikipedia/commons/9/91/Tencent_Video_logo.svg",
   },
 ];
