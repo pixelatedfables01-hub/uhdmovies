@@ -2,8 +2,8 @@ import { createClient, User } from '@supabase/supabase-js';
 import { useState, useEffect } from 'react';
 import { MediaItem, BlogPost } from './types';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder.supabase.co';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'placeholder';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -373,9 +373,9 @@ export function useAuth() {
 
   const checkAdmin = (email: string | null | undefined) => {
     const adminEmails = ["moviesclip808@gmail.com"];
-    const env = (import.meta as any).env;
-    if (env && env.VITE_ADMIN_EMAILS) {
-      adminEmails.push(...env.VITE_ADMIN_EMAILS.split(",").map((e: string) => e.trim()));
+    const adminEmailsConfig = import.meta.env.VITE_ADMIN_EMAILS;
+    if (adminEmailsConfig) {
+      adminEmails.push(...adminEmailsConfig.split(",").map((e: string) => e.trim()));
     }
     setIsAdmin(!!email && adminEmails.includes(email));
   };
