@@ -10,6 +10,7 @@ interface MediaListProps {
   typeFilter?: "MOVIE" | "TV";
   onEdit: (item: MediaItem) => void;
   onAddNew: () => void;
+  onRefresh?: () => void;
 }
 
 export default function MediaList({
@@ -17,6 +18,7 @@ export default function MediaList({
   typeFilter,
   onEdit,
   onAddNew,
+  onRefresh,
 }: MediaListProps) {
   const { i18n } = useTranslation();
   const [search, setSearch] = useState("");
@@ -59,8 +61,9 @@ export default function MediaList({
       try {
         await deleteMediaItem(id);
         toast.success(`"${title}" deleted successfully`);
+        if (onRefresh) onRefresh();
       } catch (error: any) {
-        toast.error(`Failed to delete: ${error.message}`);
+        toast.error(`Failed to delete: ${error.message || "Permission denied or item not found"}`);
       }
     }
   };

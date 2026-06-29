@@ -182,12 +182,14 @@ interface MediaFormProps {
   initialData?: MediaItem | null;
   onClose: () => void;
   defaultType?: "MOVIE" | "TV";
+  onRefresh?: () => void;
 }
 
 export default function MediaForm({
   initialData,
   onClose,
   defaultType = "MOVIE",
+  onRefresh,
 }: MediaFormProps) {
   const [formData, setFormData] = useState({
     title: "",
@@ -896,6 +898,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
         await saveMediaItem(itemToSave);
         toast.success("Media item added successfully!");
       }
+      if (onRefresh) onRefresh();
       onClose();
     } catch (error: any) {
       console.error(error);

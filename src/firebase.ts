@@ -1,7 +1,6 @@
 import { createClient, User } from '@supabase/supabase-js';
 import { useState, useEffect } from 'react';
 import { MediaItem, BlogPost } from './types';
-import { discoverMovies, latestMovies, latestTv } from './data';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://haeospomrrhjhkyxyfpq.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU';
@@ -220,9 +219,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
 
 export async function getMediaById(id: string) {
   const { data } = await supabase.from('media').select('*').eq('id', id).single();
-  if (data) return mapSupabaseMedia(data);
-  const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
-  return mockMedia.find(m => m.id === id) || null;
+  return data ? mapSupabaseMedia(data) : null;
 }
 
 export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
@@ -232,9 +229,7 @@ export async function checkDuplicateMedia(type: string, title: string, year: str
 
 export async function getMediaBySlug(slug: string) {
   const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).single();
-  if (data) return mapSupabaseMedia(data);
-  const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
-  return mockMedia.find(m => m.customSlug === slug) || null;
+  return data ? mapSupabaseMedia(data) : null;
 }
 
 export async function getRelatedMedia(type: string, genre: string, excludeId: string) {
@@ -246,19 +241,6 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
     const more = (q2 || []).map(mapSupabaseMedia);
     const existingIds = new Set(related.map(r => r.id));
     for (const m of more) {
-      if (!existingIds.has(m.id)) {
-        related.push(m);
-        existingIds.add(m.id);
-      }
-    }
-  }
-
-  // Fallback to mock data if still lacking
-  if (related.length < 10) {
-    const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
-    const moreMock = mockMedia.filter(m => m.type === type && m.id !== excludeId);
-    const existingIds = new Set(related.map(r => r.id));
-    for (const m of moreMock) {
       if (!existingIds.has(m.id)) {
         related.push(m);
         existingIds.add(m.id);
@@ -321,11 +303,7 @@ export function useMediaData(pageSize = 24) {
           });
           setPage(currentPage);
         } else {
-          const mockMedia = [...discoverMovies, ...latestMovies, ...latestTv];
-          const existingIds = new Set(items.map(i => i.id));
-          const existingTitles = new Set(items.map(i => i.title));
-          const filteredMock = mockMedia.filter(m => !existingTitles.has(m.title) && !existingIds.has(m.id));
-          setData([...items, ...filteredMock]);
+          setData(items);
           setPage(0);
         }
       } else {
@@ -347,14 +325,17 @@ export function useMediaData(pageSize = 24) {
     }
   };
 
-  return { data, loading, loadingMore, hasMore, loadMore };
+  const refresh = () => fetchMedia(false);
+
+  return { data, loading, loadingMore, hasMore, loadMore, refresh };
 }
 
 export function useBlogData() {
   const [data, setData] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchBlogs = () => {
+    setLoading(true);
     supabase.from('blogs').select('*').order('created_at', { ascending: false }).then(({ data }) => {
       if (data) {
         setData(data.map(d => ({
@@ -372,9 +353,13 @@ export function useBlogData() {
       }
       setLoading(false);
     });
+  };
+
+  useEffect(() => {
+    fetchBlogs();
   }, []);
 
-  return { data, loading };
+  return { data, loading, refresh: fetchBlogs };
 }
 
 export function useAuth() {

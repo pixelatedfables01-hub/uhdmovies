@@ -23,7 +23,7 @@ export default function AdminView() {
   const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null);
   const [isAddingBlog, setIsAddingBlog] = useState(false);
   
-  const { data: media, loading, hasMore, loadMore, loadingMore } = useMediaData();
+  const { data: media, loading, hasMore, loadMore, loadingMore, refresh } = useMediaData();
   const { data: blogs, loading: blogsLoading } = useBlogData();
 
   if (loading || blogsLoading) {
@@ -54,6 +54,7 @@ export default function AdminView() {
             setEditingItem(null);
             setIsAdding(false);
           }} 
+          onRefresh={refresh}
         />
       );
     }
@@ -69,6 +70,7 @@ export default function AdminView() {
               typeFilter="MOVIE" 
               onEdit={(item) => setEditingItem(item)} 
               onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
+              onRefresh={refresh}
             />
           </>
         );
@@ -80,6 +82,7 @@ export default function AdminView() {
               typeFilter="TV" 
               onEdit={(item) => setEditingItem(item)} 
               onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
+              onRefresh={refresh}
             />
           </>
         );

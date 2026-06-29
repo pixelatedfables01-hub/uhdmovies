@@ -76,8 +76,13 @@ ALTER TABLE public.watchlist ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 
 -- 2. Allow public read access to media, settings, and blog posts
+DROP POLICY IF EXISTS "Allow public read access to media" ON public.media;
 CREATE POLICY "Allow public read access to media" ON public.media FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow public read access to settings" ON public.settings;
 CREATE POLICY "Allow public read access to settings" ON public.settings FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow public read access to blog_posts" ON public.blog_posts;
 CREATE POLICY "Allow public read access to blog_posts" ON public.blog_posts FOR SELECT USING (true);
 
 -- 3. Allow Admin/authenticated users to insert, update, delete
