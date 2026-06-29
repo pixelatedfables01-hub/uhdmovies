@@ -248,6 +248,7 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
 }
 
 export const mapSupabaseMedia = (d: any): MediaItem => ({
+  id: d.id,
   title: d.title || "Untitled",
   type: d.type || "MOVIE",
   imageUrl: d.image_url || "",
