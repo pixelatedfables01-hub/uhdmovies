@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { BlogPost, MediaItem } from "../../types";
 import { Save, X, Sparkles, Loader, Search } from "lucide-react";
-import { doc, setDoc, addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "../../firebase";
+import { supabase } from "../../firebase";
 import toast from "react-hot-toast";
 import { callGeminiApi } from "./MediaForm";
 
@@ -82,7 +81,7 @@ Please generate the content matching the requested JSON schema. Follow this stru
 3. seoTitle: SEO-optimized title tag (max 60 chars).
 4. metaDescription: Persuasive meta description (max 150 chars).
 5. keywords: 5-10 related keywords.
-6. content: The main blog content in Markdown format. Use H2/H3 tags. Write naturally, organically weaving in the keyword and related media. Make it engaging, informative, and authoritative but conversational. Must be at least 800 words. IMPORTANT: Use the literal string \`[NEWLINE]\` for paragraph breaks instead of standard newlines.`;
+6. content: The main blog content in Markdown format. Use H2/H3 tags. Write naturally, organically weaving in the keyword and related media. Make it engaging, informative, and authoritative but conversational. Must be at least 800 words. IMPORTANT: Use the literal string `[NEWLINE]` for paragraph breaks instead of standard newlines.`;
 
       const textResult = await callGeminiApi(prompt, {
         type: "OBJECT",
@@ -141,27 +140,22 @@ Please generate the content matching the requested JSON schema. Follow this stru
     setIsSaving(true);
     try {
       const dataToSave: any = {
-        ...formData,
-        updatedAt: serverTimestamp(),
+        title: formData.title,
+        slug: formData.slug,
+        excerpt: formData.excerpt,
+        content: formData.content,
+        image_url: formData.imageUrl,
+        author: formData.author,
       };
-      
-      if (!initialData?.createdAt) {
-        dataToSave.createdAt = serverTimestamp();
-      }
-
-      // Remove undefined values and id
-      delete dataToSave.id;
-      Object.keys(dataToSave).forEach(key => {
-        if (dataToSave[key] === undefined) {
-          delete dataToSave[key];
-        }
-      });
 
       if (initialData?.id) {
-        await setDoc(doc(db, "blogs", initialData.id), dataToSave, { merge: true });
+        await supabase.from('blogs').update(dataToSave).eq('id', initialData.id);
         toast.success("Blog post updated successfully");
       } else {
-        await addDoc(collection(db, "blogs"), dataToSave);
+        await supabase.from('blogs').insert({
+          id: `blog_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+          ...dataToSave
+        });
         toast.success("Blog post created successfully");
       }
       onClose();

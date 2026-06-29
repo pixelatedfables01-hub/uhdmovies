@@ -122,7 +122,16 @@ export default function App() {
                     : 'home';
 
   return (
-    <div className="min-h-screen bg-[#111111] text-gray-200 flex flex-col font-sans selection:bg-red-700/50 pb-16 lg:pb-0">
+    <div className="min-h-screen text-gray-200 flex flex-col font-sans selection:bg-red-700/50 pb-16 lg:pb-0 relative">
+      {/* Background glass effect */}
+      <div className="fixed inset-0 z-[-2] bg-gradient-to-br from-[#111111] via-[#1a0b14] to-[#0a1128]"></div>
+      <div className="fixed inset-0 z-[-2] opacity-30">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-red-600/40 blur-[120px]"></div>
+        <div className="absolute top-[20%] right-[-10%] w-[30%] h-[50%] rounded-full bg-blue-600/20 blur-[120px]"></div>
+        <div className="absolute bottom-[-10%] left-[20%] w-[50%] h-[40%] rounded-full bg-purple-600/20 blur-[120px]"></div>
+      </div>
+      <div className="fixed inset-0 z-[-1] bg-black/40 backdrop-blur-[60px]"></div>
+      
       <PopUnder />
       <Toaster position="top-right" toastOptions={{
         style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }

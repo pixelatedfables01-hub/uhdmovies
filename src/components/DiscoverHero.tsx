@@ -45,7 +45,7 @@ export default function DiscoverHero({
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="relative aspect-[4/3] sm:aspect-[16/9] lg:aspect-[24/9] min-h-[550px] sm:min-h-[600px] lg:min-h-[700px] w-full overflow-hidden bg-black">
+      <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-[21/9] min-h-[350px] sm:min-h-[450px] lg:min-h-[500px] w-full overflow-hidden bg-black">
         {items.map((item, index) => {
           const isActive = index === currentIndex;
           return (
@@ -96,7 +96,7 @@ export default function DiscoverHero({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3, duration: 0.8 }}
-                        className="text-4xl sm:text-5xl lg:text-7xl font-black text-white mb-5 leading-[0.95] tracking-tighter drop-shadow-2xl italic"
+                        className="text-3xl sm:text-4xl lg:text-5xl font-black text-white mb-3 lg:mb-4 leading-[1.1] tracking-tighter drop-shadow-2xl line-clamp-2"
                       >
                         {item.title}
                       </motion.h2>
@@ -105,7 +105,7 @@ export default function DiscoverHero({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4 }}
-                        className="text-gray-300 text-sm lg:text-lg line-clamp-2 md:line-clamp-3 mb-6 lg:mb-10 font-medium leading-relaxed max-w-xl"
+                        className="text-gray-300 text-xs sm:text-sm lg:text-base line-clamp-2 md:line-clamp-3 mb-4 lg:mb-6 font-medium leading-relaxed max-w-2xl"
                       >
                         {item.description || "Experience the thrilling and compelling story. This critically acclaimed masterpiece brings unexpected twists, powerful drama, and unforgettable moments."}
                       </motion.p>
@@ -114,13 +114,13 @@ export default function DiscoverHero({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.5 }}
-                        className="flex items-center gap-4 text-sm font-bold text-gray-400 mb-8 lg:mb-12"
+                        className="flex items-center gap-3 text-xs sm:text-sm font-bold text-gray-400 mb-6 lg:mb-8"
                       >
                         <span className="text-white">{item.year || new Date().getFullYear()}</span>
                         <span className="w-1 h-1 rounded-full bg-gray-700"></span>
                         <span className="text-red-600">{item.genres?.[0] || (item.genre ? item.genre.split(',')[0] : "Action")}</span>
                         <span className="w-1 h-1 rounded-full bg-gray-700"></span>
-                        <span className="border border-white/20 text-white/60 text-[10px] px-2 py-0.5 rounded uppercase font-black">
+                        <span className="border border-white/20 text-white/60 text-[9px] px-1.5 py-0.5 rounded uppercase font-black">
                           {item.quality || "Ultra HD"}
                         </span>
                       </motion.div>
@@ -129,19 +129,19 @@ export default function DiscoverHero({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.6 }}
-                        className="flex flex-wrap gap-4"
+                        className="flex flex-wrap gap-3 sm:gap-4"
                       >
                         <button
                           onClick={() => navigate(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`)}
-                          className="bg-white hover:bg-[#222222] hover:text-white text-black px-8 py-4 rounded-full flex items-center justify-center gap-3 font-black transition-all duration-300 hover:scale-105 active:scale-95 shadow-xl w-full sm:w-auto"
+                          className="bg-white hover:bg-[#222222] hover:text-white text-black px-6 py-3 rounded-full flex items-center justify-center gap-2 font-black transition-all duration-300 hover:scale-105 active:scale-95 shadow-xl w-full sm:w-auto text-sm"
                         >
-                          <Play className="w-5 h-5 fill-current" /> WATCH NOW
+                          <Play className="w-4 h-4 fill-current" /> WATCH NOW
                         </button>
                         <button
-                          className="bg-white/5 hover:bg-white/10 border border-white/20 text-white px-8 py-4 rounded-full flex items-center justify-center gap-3 font-bold transition-all duration-300 hover:-translate-y-1 backdrop-blur-md w-full sm:w-auto overflow-hidden group/btn"
+                          className="bg-white/5 hover:bg-white/10 border border-white/20 text-white px-6 py-3 rounded-full flex items-center justify-center gap-2 font-bold transition-all duration-300 hover:-translate-y-1 backdrop-blur-md w-full sm:w-auto overflow-hidden group/btn text-sm"
                         >
                           <div className="absolute inset-0 bg-gradient-to-r from-red-600/0 via-red-600/10 to-red-600/0 translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700"></div>
-                          <Bookmark className="w-5 h-5" /> ADD TO LIST
+                          <Bookmark className="w-4 h-4" /> ADD TO LIST
                         </button>
                       </motion.div>
                     </motion.div>

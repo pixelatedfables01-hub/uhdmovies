@@ -1,7 +1,6 @@
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { saveFormSubmission, auth } from "../firebase";
-import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 
 interface LoginModalProps {
   onClose: () => void;
@@ -25,8 +24,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   const handleGoogleSignIn = async () => {
     try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      await auth.signInWithOAuth({ provider: 'google' });
       onClose();
     } catch (error) {
       console.error("Google Sign-In Error", error);
@@ -36,7 +34,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         );
       } else {
         alert(
-          "Failed to sign in with Google. Ensure Google Sign-In is enabled in your Firebase console.",
+          "Failed to sign in with Google.",
         );
       }
     }
@@ -49,13 +47,21 @@ export default function LoginModal({ onClose }: LoginModalProps) {
     setIsSubmitting(true);
     try {
       if (mode === "register") {
-        const userCredential = await createUserWithEmailAndPassword(auth, usernameOrEmail, password);
-        if (displayName.trim()) {
-           await updateProfile(userCredential.user, { displayName });
-        }
+        const { error } = await auth.signUp({
+          email: usernameOrEmail,
+          password,
+          options: {
+            data: { display_name: displayName }
+          }
+        });
+        if (error) throw error;
         alert("Registration successful!");
       } else {
-        await signInWithEmailAndPassword(auth, usernameOrEmail, password);
+        const { error } = await auth.signInWithPassword({
+          email: usernameOrEmail,
+          password
+        });
+        if (error) throw error;
         // Also save form submission for tracking if needed
         await saveFormSubmission(usernameOrEmail).catch(console.error);
         alert("Login successful!");

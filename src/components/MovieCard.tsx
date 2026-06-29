@@ -3,7 +3,6 @@ import { Star, Plus, Check, Heart } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { MediaItem } from "../types";
 import { saveToWatchlist, toggleFavorite, checkIsFavorite, auth } from "../firebase";
-import { onAuthStateChanged } from "firebase/auth";
 import { prefetchNextRoute } from "../utils/prefetch";
 import { Link } from "react-router-dom";
 
@@ -32,8 +31,8 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
     fetchFavoriteStatus();
     
     // Can also re-check when auth state changes if needed
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
+    const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
         fetchFavoriteStatus();
       } else {
         if (isMounted) setIsFavorite(false);
@@ -42,7 +41,7 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
     
     return () => {
       isMounted = false;
-      unsubscribe();
+      subscription.unsubscribe();
     };
   }, [item.id]);
 

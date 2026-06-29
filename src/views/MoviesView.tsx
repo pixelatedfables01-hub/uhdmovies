@@ -115,24 +115,21 @@ export default function MoviesView({
       />
       
       <div className="mb-6">
-        <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight">
-          Watch Free Movies Online
-        </h1>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 md:mb-12">
         <PageSearchBar 
           onSelectMedia={onSelectMedia} 
           placeholder={t("nav.search", "Search for movies...")}
           defaultLocalSearch={setSearchTerm}
         />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 mb-8 md:mb-12">
         {leftItems.length > 0 && (
-          <div className="hidden md:block">
+          <div className="block flex flex-col">
             <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
           </div>
         )}
         {rightItems.length > 0 && (
-          <div className="hidden md:block">
+          <div className="block flex flex-col">
             <HeroCarousel items={rightItems} onSelectMedia={onSelectMedia} interval={8500} />
           </div>
         )}
@@ -269,22 +266,6 @@ export default function MoviesView({
         </div>
       )}
 
-      {hasMore && loadMore && (
-        <div className="mt-8 flex justify-center">
-          <button
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="px-6 py-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold tracking-wider uppercase disabled:opacity-50 transition-colors shadow-[0_0_15px_rgba(220,38,38,0.3)] hover:shadow-[0_0_25px_rgba(220,38,38,0.5)] flex items-center gap-2"
-          >
-            {loadingMore ? (
-               <>
-                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                 Loading...
-               </>
-            ) : "Load More Database Results"}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

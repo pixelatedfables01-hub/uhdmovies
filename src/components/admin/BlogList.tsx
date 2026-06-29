@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { BlogPost } from "../../types";
 import { Edit2, Trash2, Search, Plus } from "lucide-react";
-import { deleteDoc, doc } from "firebase/firestore";
-import { db } from "../../firebase";
+import { supabase } from "../../firebase";
 import toast from "react-hot-toast";
 
 interface BlogListProps {
@@ -24,7 +23,7 @@ export default function BlogList({ blogs, onEdit, onAddNew }: BlogListProps) {
   const handleDelete = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete "${title}"?`)) {
       try {
-        await deleteDoc(doc(db, "blogs", id));
+        await supabase.from('blogs').delete().eq('id', id);
         toast.success("Blog post deleted successfully");
       } catch (error) {
         toast.error("Error deleting blog post");

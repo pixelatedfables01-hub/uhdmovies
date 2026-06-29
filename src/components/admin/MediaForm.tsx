@@ -5,9 +5,8 @@ import {
   updateMediaItem,
   uploadSubtitleFile,
   uploadImageFile,
-  db,
+  checkDuplicateMedia
 } from "../../firebase";
-import { collection, query, where, getDocs } from "firebase/firestore";
 import {
   ArrowLeft,
   Save,
@@ -836,14 +835,8 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
     try {
       if (!initialData?.id) {
         // Check for duplicate before adding
-        const duplicateQuery = query(
-          collection(db, "media"),
-          where("type", "==", formData.type),
-          where("title", "==", formData.title),
-          where("year", "==", formData.year)
-        );
-        const duplicateSnap = await getDocs(duplicateQuery);
-        if (!duplicateSnap.empty) {
+        const isDuplicate = await checkDuplicateMedia(formData.type!, formData.title!, formData.year!);
+        if (isDuplicate) {
           toast.error(`A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title and year already exists.`);
           setIsSubmitting(false);
           return;

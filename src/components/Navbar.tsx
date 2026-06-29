@@ -18,7 +18,7 @@ import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { User } from "firebase/auth";
+import { User } from "@supabase/supabase-js";
 import { auth } from "../firebase";
 import { useTranslation } from "react-i18next";
 
@@ -255,7 +255,7 @@ export default function Navbar({
 
   return (
     <>
-      <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/90 backdrop-blur-md sticky top-0 z-40 border-b border-[#2a2a2a] gap-2 lg:gap-4">
+      <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/40 backdrop-blur-xl sticky top-0 z-40 border-b border-white/10 gap-2 lg:gap-4 shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
       <div className="flex items-center gap-3 lg:gap-6 xl:gap-12 w-[110px] sm:w-auto">
         <div
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
@@ -806,7 +806,7 @@ export default function Navbar({
 
     {/* Mobile Bottom Navigation Bar */}
     <div 
-      className={`lg:hidden fixed bottom-4 left-4 right-4 bg-[#111111]/95 backdrop-blur-md border border-[#2a2a2a] rounded-full z-40 px-4 py-2 flex items-center justify-between shadow-[0_8px_32px_rgba(0,0,0,0.8)] transition-transform duration-300 ${isMobileNavVisible ? 'translate-y-0' : 'translate-y-[150%]'}`}
+      className={`lg:hidden fixed bottom-4 left-4 right-4 bg-[#111111]/40 backdrop-blur-xl border border-white/10 rounded-full z-40 px-4 py-2 flex items-center justify-between shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isMobileNavVisible ? 'translate-y-0' : 'translate-y-[150%]'}`}
     >
       <button 
         onClick={() => setCurrentView('home')} 

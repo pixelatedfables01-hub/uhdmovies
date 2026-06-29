@@ -34,7 +34,7 @@ export default function HeroCarousel({
 
   return (
     <div
-      className="relative rounded-2xl overflow-hidden aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9] min-h-[450px] sm:min-h-[500px] lg:min-h-[600px] bg-gray-900 group shadow-2xl"
+      className="relative rounded-2xl overflow-hidden aspect-[16/9] sm:aspect-[21/9] lg:aspect-[21/9] min-h-[250px] sm:min-h-[300px] lg:min-h-[350px] bg-gray-900 group shadow-2xl"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -49,105 +49,86 @@ export default function HeroCarousel({
           >
             {/* Background Image with subtle zoom */}
             <div
-              className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-110" : "scale-100"}`}
+              className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
             >
               <img
                 src={item.heroUrl || item.imageUrl}
                 alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                 width="1920"
                 height="1080"
-                className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-500"
+                className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500"
                 loading={index === 0 ? "eager" : "lazy"}
               />
             </div>
 
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent"></div>
 
-            <div className="absolute inset-x-4 md:inset-x-6 bottom-8 flex flex-col justify-end pointer-events-none">
-              <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2 drop-shadow-md">
+            <div className="absolute inset-x-4 md:inset-x-8 bottom-4 md:bottom-6 flex flex-col justify-end pointer-events-none">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-white mb-2 drop-shadow-lg tracking-tight line-clamp-1">
                 {item.title}
               </h2>
-              <div className="flex flex-wrap items-center gap-2 text-xs lg:text-sm text-gray-300 font-medium mb-3">
-                <span className="border border-gray-600 px-1 rounded text-[10px] lg:text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-xs text-gray-300 font-medium mb-2.5 drop-shadow-md">
+                <span className="border border-gray-400/60 px-1.5 py-0.5 rounded text-[9px] bg-black/20 font-bold">
                   IMDb
                 </span>{" "}
-                {item.rating || "N/A"}
-                <span>•</span>
+                <span className="text-white font-semibold">{item.rating || "N/A"}</span>
+                <span className="text-gray-500">•</span>
                 <span>
                   <span className="text-gray-400">Genre:</span>{" "}
-                  {item.genre || "Various"}
+                  <span className="text-white font-medium">{item.genre || "Various"}</span>
                 </span>
                 {item.duration && (
                   <>
-                    <span>•</span>
+                    <span className="text-gray-500">•</span>
                     <span>
                       <span className="text-gray-400">Duration:</span>{" "}
-                      {item.duration}
+                      <span className="text-white font-medium">{item.duration}</span>
                     </span>
                   </>
                 )}
               </div>
-              <p className="text-gray-400 text-xs lg:text-sm line-clamp-2 max-w-lg mb-4 pointer-events-auto">
-                {item.description ||
-                  "No description available for this content."}
-              </p>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectMedia(item);
-                }}
-                className="self-end bg-[#222222] hover:bg-[#222222] hover:shadow-[0_0_20px_rgba(220,38,38,0.5)] text-white px-6 py-3 rounded flex items-center gap-2 font-bold transition-all duration-300 pointer-events-auto hover:-translate-y-0.5"
-              >
-                <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>{" "}
-                Watch Now
-              </button>
+              <div className="flex flex-col mb-4">
+                <p className="text-gray-300 text-xs sm:text-sm line-clamp-2 max-w-xl pointer-events-auto leading-relaxed drop-shadow">
+                  {item.description ||
+                    "No description available for this content."}
+                </p>
+              </div>
+              
+              <div className="flex items-center justify-between pointer-events-auto mt-2">
+                <div className="flex gap-1.5 items-center">
+                  {items.map((_, idx) => (
+                    <button
+                      key={idx}
+                      aria-label={`Go to slide ${idx + 1}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCurrentIndex(idx);
+                      }}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        idx === currentIndex
+                          ? "bg-red-600 w-5"
+                          : "bg-gray-500 hover:bg-gray-400 w-1.5"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectMedia(item);
+                  }}
+                  className="bg-red-600 hover:bg-red-500 shadow-[0_4px_14px_rgba(220,38,38,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-300 hover:scale-105 text-sm"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>{" "}
+                  Watch Now
+                </button>
+              </div>
             </div>
           </div>
         );
       })}
-
-      {/* Navigation Arrows */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          prevSlide();
-        }}
-        aria-label="Previous Slide"
-        className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/90 backdrop-blur text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all z-20"
-      >
-        <ChevronLeft className="w-5 h-5" />
-      </button>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          nextSlide();
-        }}
-        aria-label="Next Slide"
-        className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/90 backdrop-blur text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all z-20"
-      >
-        <ChevronRight className="w-5 h-5" />
-      </button>
-
-      {/* Dot Indicators */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
-        {items.map((_, idx) => (
-          <button
-            key={idx}
-            aria-label={`Go to slide ${idx + 1}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setCurrentIndex(idx);
-            }}
-            className={`h-1.5 rounded-full transition-all duration-300 ${
-              idx === currentIndex
-                ? "bg-[#222222] w-5"
-                : "bg-white/40 hover:bg-white/80 w-1.5"
-            }`}
-          />
-        ))}
-      </div>
     </div>
   );
 }

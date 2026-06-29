@@ -8,8 +8,7 @@ import {
   Share2,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { saveToWatchlist, saveReport, db, useSiteSettings } from "../firebase";
-import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
+import { saveToWatchlist, saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia } from "../firebase";
 import Hls from "hls.js";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
@@ -48,19 +47,17 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       const fetchItem = async () => {
         try {
           if (id.length === 20) {
-            const docRef = doc(db, "media", id);
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-              setItem({ id: docSnap.id, ...docSnap.data() } as MediaItem);
+            const data = await getMediaById(id);
+            if (data) {
+              setItem(data);
               return;
             }
           }
           
           // Try fetching by slug
-          const slugQuery = query(collection(db, "media"), where("slug", "==", id), limit(1));
-          const slugSnap = await getDocs(slugQuery);
-          if (!slugSnap.empty) {
-            setItem({ id: slugSnap.docs[0].id, ...slugSnap.docs[0].data() } as MediaItem);
+          const slugData = await getMediaBySlug(id);
+          if (slugData) {
+            setItem(slugData);
           } else {
             console.error("No such document!");
           }
@@ -101,42 +98,8 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     if (item) {
       const fetchRelated = async () => {
         try {
-          // 1. Try fetching by genre and type
-          const q1 = query(
-            collection(db, "media"),
-            where("type", "==", item.type),
-            where("genre", "==", item.genre),
-            where("status", "==", "Published"),
-            limit(15)
-          );
-          const snap1 = await getDocs(q1);
-          let related = snap1.docs
-            .map((doc) => ({ id: doc.id, ...doc.data() } as MediaItem))
-            .filter((i) => i.id !== item.id);
-            
-          // 2. If not enough, fetch more by type
-          if (related.length < 5) {
-            const q2 = query(
-              collection(db, "media"),
-              where("type", "==", item.type),
-              where("status", "==", "Published"),
-              limit(15)
-            );
-            const snap2 = await getDocs(q2);
-            const more = snap2.docs
-              .map((doc) => ({ id: doc.id, ...doc.data() } as MediaItem))
-              .filter((i) => i.id !== item.id);
-              
-            const existingIds = new Set(related.map(r => r.id));
-            for (const m of more) {
-              if (!existingIds.has(m.id)) {
-                related.push(m);
-                existingIds.add(m.id);
-              }
-            }
-          }
-
-          setRelatedItems(related.slice(0, 10));
+          const related = await getRelatedMedia(item.type, item.genre || '', item.id);
+          setRelatedItems(related);
         } catch (error) {
           console.error("Error fetching related items:", error);
         }
