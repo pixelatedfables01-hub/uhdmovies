@@ -1,0 +1,80 @@
+import { MediaItem } from "../types";
+import { Link } from "react-router-dom";
+import { Star } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+interface PopularOfWeekProps {
+  items: MediaItem[];
+}
+
+export default function PopularOfWeek({ items }: PopularOfWeekProps) {
+  const { t } = useTranslation();
+
+  if (!items || items.length === 0) return null;
+
+  return (
+    <div className="mb-12 -mx-6 md:-mx-10 overflow-hidden pause-marquee">
+      <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight mb-6 px-6 md:px-10">
+        {t("discover.popular_of_week", "Popular Of The Week")}
+      </h2>
+      <div className="flex w-max animate-marquee gap-4 md:gap-6 pb-4 px-6 md:px-10">
+        {[...items, ...items].map((item, index) => {
+          const isDuplicate = index >= items.length;
+          const originalIndex = index % items.length;
+          const number = originalIndex + 1;
+          const displayGenres = item.genres && item.genres.length > 0 
+            ? item.genres 
+            : (item.genre ? item.genre.split(',').map(g => g.trim()) : []);
+
+          return (
+            <Link
+              key={`${item.id}-${index}`}
+              to={`/watch/${item.slug || item.id}`}
+              className="flex items-center flex-shrink-0 group w-[300px] md:w-[350px] pl-4 md:pl-0"
+              aria-hidden={isDuplicate}
+            >
+              {/* Number */}
+              <div className="text-[120px] md:text-[180px] font-black leading-none text-[#2a2a2a] select-none tracking-tighter w-[60px] md:w-[90px] flex-shrink-0 -mr-4 md:-mr-8 z-0 flex justify-end overflow-visible">
+                {number}
+              </div>
+              
+              {/* Poster */}
+              <div className="w-[100px] md:w-[120px] aspect-[2/3] rounded-lg overflow-hidden flex-shrink-0 shadow-[0_0_15px_rgba(0,0,0,0.5)] z-10 bg-[#1a1a1a]">
+                <img
+                  src={item.imageUrl}
+                  alt={item.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  loading="lazy"
+                />
+              </div>
+              
+              {/* Details */}
+              <div className="flex flex-col gap-1.5 ml-3 md:ml-4 flex-1 min-w-0 z-10">
+                <div>
+                  <span className="px-1.5 py-0.5 border border-gray-600 rounded text-[10px] font-bold text-gray-300 bg-[#111] bg-opacity-50">
+                    {item.quality || "HD"}
+                  </span>
+                </div>
+                <h3 className="text-white font-bold text-sm md:text-base truncate group-hover:text-yellow-500 transition-colors">
+                  {item.title}
+                </h3>
+                <div className="flex items-center gap-1.5 text-xs text-gray-400 truncate">
+                  <div className="w-1 h-1 bg-gray-500 flex-shrink-0" />
+                  <span className="truncate">{displayGenres.join(" • ")}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
+                  <div className="flex items-center text-yellow-500 font-medium">
+                    <Star className="w-3.5 h-3.5 fill-current mr-1" />
+                    {item.rating || "N/A"}
+                  </div>
+                  <span>|</span>
+                  <span>{item.type === "MOVIE" ? "Movie" : "TV"}</span>
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

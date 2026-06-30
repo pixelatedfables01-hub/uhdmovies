@@ -22,6 +22,7 @@ const genres = [
 ];
 const qualities = ["All", "HD", "CAM"];
 const sortOptions = ["Default", "Title", "Rating", "Year"];
+const languages = ["All", "English", "Hindi", "Korean", "Chinese", "Japanese", "Thai", "Telugu", "Tamil", "Kannada", "Malayalam"];
 
 const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
 
@@ -37,6 +38,7 @@ export default function MoviesView({
   const [genre, setGenre] = useState("All");
   const [quality, setQuality] = useState("All");
   const [sortBy, setSortBy] = useState("Default");
+  const [language, setLanguage] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 24;
 
@@ -58,6 +60,9 @@ export default function MoviesView({
     if (quality !== "All") {
       result = result.filter(m => m.quality === quality);
     }
+    if (language !== "All") {
+      result = result.filter(m => m.language === language);
+    }
 
     if (sortBy === "Title") {
       result.sort((a, b) => a.title.localeCompare(b.title));
@@ -77,7 +82,7 @@ export default function MoviesView({
   // Reset page when filters change
   useMemo(() => {
     setCurrentPage(1);
-  }, [searchTerm, genre, quality, sortBy]);
+  }, [searchTerm, genre, quality, sortBy, language]);
 
   const totalPages = Math.ceil(filteredMovies.length / itemsPerPage);
   const currentMovies = filteredMovies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -195,6 +200,22 @@ export default function MoviesView({
         </div>
       </div>
 
+      <div className="flex gap-3 overflow-x-auto scrollbar-hide mb-8 pb-2 mt-4 snap-x">
+        {languages.map((lang) => (
+          <button
+            key={lang}
+            onClick={() => setLanguage(lang)}
+            className={`px-5 py-2 rounded-full font-bold text-sm whitespace-nowrap transition-colors snap-start flex-shrink-0 ${
+              language === lang
+                ? "bg-[#e50914] text-white shadow-[0_0_15px_rgba(229,9,20,0.4)]"
+                : "bg-[#1a1a1a] text-gray-400 hover:bg-[#222222] hover:text-white"
+            }`}
+          >
+            {lang}
+          </button>
+        ))}
+      </div>
+
       <SectionHeader title={t("movies.latest", "Latest Movies")} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10" role="list" aria-label="Movies list">
@@ -224,7 +245,7 @@ export default function MoviesView({
             Previous
           </button>
           
-          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none no-scrollbar">
+          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
             {Array.from({ length: totalPages }).map((_, index) => {
               // Simple pagination logic to show limited page numbers
               if (

@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import SEO from "../components/SEO";
 
+import PopularOfWeek from "../components/PopularOfWeek";
+
 interface DiscoverViewProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
@@ -115,6 +117,12 @@ export default function DiscoverView({
     return [...customMedia]
       .filter((m) => m.heroUrl || m.bannerUrl || m.imageUrl)
       .slice(0, 5);
+  }, [customMedia]);
+
+  const popularItems = useMemo(() => {
+    return [...customMedia]
+      .sort((a, b) => parseFloat(b.rating || "0") - parseFloat(a.rating || "0"))
+      .slice(0, 10);
   }, [customMedia]);
 
   return (
@@ -290,6 +298,10 @@ export default function DiscoverView({
         </div>
       </div>
 
+      {!queryParam && popularItems.length > 0 && (
+        <PopularOfWeek items={popularItems} />
+      )}
+
       <SectionHeader title={queryParam ? `Search Results for "${queryParam}"` : t("discover.title", "Discover Movies")} />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
@@ -318,7 +330,7 @@ export default function DiscoverView({
             Previous
           </button>
           
-          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none no-scrollbar">
+          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
             {Array.from({ length: totalPages }).map((_, index) => {
               if (
                 totalPages > 7 &&

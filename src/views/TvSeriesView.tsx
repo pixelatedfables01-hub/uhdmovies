@@ -298,7 +298,7 @@ export default function TvSeriesView({
             Previous
           </button>
           
-          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none no-scrollbar">
+          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
             {Array.from({ length: totalPages }).map((_, index) => {
               if (
                 totalPages > 7 &&

@@ -198,6 +198,7 @@ export default function MediaForm({
     bannerUrl: "",
     videoUrl: "",
     trailerUrl: "",
+    language: "",
     subtitleUrl: "",
     subtitle_vtt: "",
     rating: "",
@@ -266,6 +267,7 @@ export default function MediaForm({
         bannerUrl: initialData.bannerUrl || "",
         videoUrl: initialData.videoUrl || "",
         trailerUrl: initialData.trailerUrl || "",
+        language: initialData.language || "",
         subtitleUrl: initialData.subtitleUrl || "",
         subtitle_vtt: initialData.subtitle_vtt || "",
         rating: initialData.rating || "",
@@ -861,6 +863,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
       itemToSave.subtitleUrl = formData.subtitleUrl || "";
       itemToSave.subtitle_vtt = formData.subtitle_vtt || "";
       itemToSave.trailerUrl = formData.trailerUrl || "";
+      itemToSave.language = formData.language || "";
       itemToSave.slug = slug;
       
       const filteredGenres = formData.genres.map(g => g.trim()).filter(Boolean);
@@ -1287,6 +1290,39 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                   ].map((n) => (
                     <option key={n} value={n}>
                       {n}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label className={labelClass}>Language</label>
+              <div className="relative">
+                <select
+                  name="language"
+                  value={formData.language}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="">Select Language...</option>
+                  {[
+                    "English",
+                    "Hindi",
+                    "Korean",
+                    "Chinese",
+                    "Japanese",
+                    "Thai",
+                    "Telugu",
+                    "Tamil",
+                    "Kannada",
+                    "Malayalam",
+                    "Sinhala",
+                    "Other",
+                  ].map((l) => (
+                    <option key={l} value={l}>
+                      {l}
                     </option>
                   ))}
                 </select>

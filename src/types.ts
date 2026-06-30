@@ -56,6 +56,7 @@ export interface MediaItem {
   articleBody?: string;
   schemaMarkup?: string;
   trailerUrl?: string;
+  language?: string;
   players?: {
     player1?: string;
     player2?: string;
