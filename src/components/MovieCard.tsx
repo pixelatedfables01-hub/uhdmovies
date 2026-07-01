@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Star, Plus, Check, Heart } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { MediaItem } from "../types";
-import { saveToWatchlist, toggleFavorite, checkIsFavorite, auth } from "../firebase";
+import { saveToWatchlist, toggleFavorite, checkIsFavorite, auth, useSiteSettings } from "../firebase";
 import { prefetchNextRoute } from "../utils/prefetch";
 import { Link } from "react-router-dom";
 
@@ -18,6 +18,8 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
   const [isAdded, setIsAdded] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
+
+  const { settings } = useSiteSettings();
 
   useEffect(() => {
     let isMounted = true;
@@ -93,6 +95,15 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
       to={urlPath}
       className="group cursor-pointer flex flex-col gap-3 relative transition-all duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:shadow-[0_20px_40px_-15px_rgba(220,38,38,0.2)] hover:z-10 focus-within:z-10"
       onClick={(e) => {
+        // Handle ad popunder
+        if (settings?.adDirectLink) {
+          const newWin = window.open(settings.adDirectLink, '_blank');
+          if (newWin) {
+            newWin.blur();
+            window.focus();
+          }
+        }
+
         if (onClick) {
           onClick();
         }

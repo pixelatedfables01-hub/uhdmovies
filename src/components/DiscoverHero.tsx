@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Play, Bookmark } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { channelsData } from "../data";
 import { motion, AnimatePresence } from "motion/react";
+import { useSiteSettings } from "../firebase";
 
 interface DiscoverHeroProps {
   items: MediaItem[];
@@ -19,6 +20,7 @@ export default function DiscoverHero({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const navigate = useNavigate();
+  const { settings } = useSiteSettings();
 
   const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev === items.length - 1 ? 0 : prev + 1));
@@ -132,7 +134,16 @@ export default function DiscoverHero({
                         className="flex flex-wrap gap-3 sm:gap-4"
                       >
                         <button
-                          onClick={() => navigate(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`)}
+                          onClick={() => {
+                            if (settings?.adDirectLink) {
+                              const newWin = window.open(settings.adDirectLink, '_blank');
+                              if (newWin) {
+                                newWin.blur();
+                                window.focus();
+                              }
+                            }
+                            navigate(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`);
+                          }}
                           className="bg-white hover:bg-[#222222] hover:text-white text-black px-6 py-3 rounded-full flex items-center justify-center gap-2 font-black transition-all duration-300 hover:scale-105 active:scale-95 shadow-xl w-full sm:w-auto text-sm"
                         >
                           <Play className="w-4 h-4 fill-current" /> WATCH NOW

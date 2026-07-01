@@ -18,6 +18,7 @@ import {
   Smartphone
 } from "lucide-react";
 import Hls from "hls.js";
+import { useSiteSettings } from "../firebase";
 
 interface CustomVideoPlayerProps {
   videoUrl: string | null;
@@ -60,6 +61,8 @@ export default function CustomVideoPlayer({
   subtitleColor,
   setSubtitleColor,
 }: CustomVideoPlayerProps) {
+  const { settings } = useSiteSettings();
+  
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -344,6 +347,14 @@ export default function CustomVideoPlayer({
 
   // Video Actions
   const togglePlay = () => {
+    if (!isPlaying && settings?.adDirectLink) {
+      const newWin = window.open(settings.adDirectLink, '_blank');
+      if (newWin) {
+        newWin.blur();
+        window.focus();
+      }
+    }
+
     const video = videoRef.current;
     if (!video) return;
 

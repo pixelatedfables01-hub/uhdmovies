@@ -28,40 +28,6 @@ const BlogListView = lazy(() => import('./views/BlogListView'));
 const BlogPostView = lazy(() => import('./views/BlogPostView'));
 const LoginModal = lazy(() => import('./components/LoginModal'));
 
-function PopUnder() {
-  const { settings } = useSiteSettings();
-  const location = useLocation();
-
-  useEffect(() => {
-    if (!settings.adDirectLink) return;
-
-    const handleClick = () => {
-      // Don't trigger inside admin panel
-      if (location.pathname.startsWith('/admin')) return;
-
-      // Check if we popped recently (limit frequency to once per session to avoid extreme annoyance)
-      const hasPopped = sessionStorage.getItem('ad_popunder_fired');
-      if (hasPopped) return;
-
-      sessionStorage.setItem('ad_popunder_fired', 'true');
-      
-      const newWin = window.open(settings.adDirectLink, '_blank');
-      if (newWin) {
-        // Try to push it back
-        newWin.blur();
-        window.focus();
-      }
-    };
-
-    document.addEventListener('click', handleClick);
-    return () => {
-      document.removeEventListener('click', handleClick);
-    };
-  }, [settings.adDirectLink, location.pathname]);
-
-  return null;
-}
-
 export default function App() {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
@@ -127,7 +93,6 @@ export default function App() {
       </div>
       <div className="fixed inset-0 z-[-1] bg-black/40 backdrop-blur-[60px]"></div>
       
-      <PopUnder />
       <Toaster position="top-right" toastOptions={{
         duration: 3000,
         style: { background: '#2a2a2a', color: '#fff', border: '1px solid #444' }

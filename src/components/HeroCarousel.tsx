@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { MediaItem } from "../types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useSiteSettings } from "../firebase";
 
 interface HeroCarouselProps {
   items: (MediaItem & { heroUrl?: string })[];
@@ -15,6 +16,7 @@ export default function HeroCarousel({
 }: HeroCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const { settings } = useSiteSettings();
 
   const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % items.length);
@@ -115,6 +117,13 @@ export default function HeroCarousel({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (settings?.adDirectLink) {
+                      const newWin = window.open(settings.adDirectLink, '_blank');
+                      if (newWin) {
+                        newWin.blur();
+                        window.focus();
+                      }
+                    }
                     onSelectMedia(item);
                   }}
                   className="bg-red-600 hover:bg-red-500 shadow-[0_4px_14px_rgba(220,38,38,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-300 hover:scale-105 text-sm"

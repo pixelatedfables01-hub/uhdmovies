@@ -2,6 +2,7 @@ import { MediaItem } from "../types";
 import { Link } from "react-router-dom";
 import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useSiteSettings } from "../firebase";
 
 interface PopularOfWeekProps {
   items: MediaItem[];
@@ -9,6 +10,7 @@ interface PopularOfWeekProps {
 
 export default function PopularOfWeek({ items }: PopularOfWeekProps) {
   const { t } = useTranslation();
+  const { settings } = useSiteSettings();
 
   if (!items || items.length === 0) return null;
 
@@ -30,6 +32,15 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
             <Link
               key={`${item.id}-${index}`}
               to={`/watch/${item.slug || item.id}`}
+              onClick={(e) => {
+                if (settings?.adDirectLink) {
+                  const newWin = window.open(settings.adDirectLink, '_blank');
+                  if (newWin) {
+                    newWin.blur();
+                    window.focus();
+                  }
+                }
+              }}
               className="flex items-center flex-shrink-0 group w-[300px] md:w-[350px] pl-4 md:pl-0"
               aria-hidden={isDuplicate}
             >
