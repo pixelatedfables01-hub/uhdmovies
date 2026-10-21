@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Star, Plus, Check, Heart } from "lucide-react";
+import { Star, Plus, Check, Heart, Bookmark } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { MediaItem } from "../types";
-import { saveToWatchlist, toggleFavorite, checkIsFavorite, auth, useSiteSettings } from "../firebase";
+import { toggleFavorite, checkIsFavorite, auth, useSiteSettings, useAuth } from "../firebase";
+import { useWatchlist } from "../services/watchlist";
 import { prefetchNextRoute } from "../utils/prefetch";
 import { Link } from "react-router-dom";
 
@@ -15,9 +16,12 @@ interface MovieCardProps {
 
 export default function MovieCard({ item, onClick, priority = false }: MovieCardProps) {
   const [isAdding, setIsAdding] = useState(false);
-  const [isAdded, setIsAdded] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
+
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist(user);
+  const isAdded = isInWatchlist(item.id);
 
   const { settings } = useSiteSettings();
 
@@ -30,7 +34,6 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
     
     fetchFavoriteStatus();
     
-    // Can also re-check when auth state changes if needed
     const { data: { subscription } } = auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         fetchFavoriteStatus();
@@ -66,18 +69,23 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
     }
   };
 
-  const handleAddToWatchlist = async (e: React.MouseEvent) => {
+  const handleToggleWatchlist = async (e: React.MouseEvent) => {
     e.preventDefault();
-    e.stopPropagation(); // prevent card click
+    e.stopPropagation(); // prevent card navigation click
 
     setIsAdding(true);
     try {
-      await saveToWatchlist(item.id);
-      setIsAdded(true);
-      toast.success("Added to watchlist!");
+      const added = await toggleWatchlist(item);
+      if (added) {
+        toast.success(`Saved "${item.title}" to My List!`, {
+          icon: '🔖'
+        });
+      } else {
+        toast.success(`Removed "${item.title}" from My List`);
+      }
     } catch (error: any) {
       console.error(error);
-      toast.error(error.message || "Failed to add to watchlist. Are you logged in?");
+      toast.error(error.message || "Please sign in to save titles to your personal Watchlist.");
     } finally {
       setIsAdding(false);
     }
@@ -178,17 +186,17 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
               <Heart className={`w-4 h-4 ${isFavorite ? "fill-current" : ""}`} />
             </button>
             <button
-              onClick={handleAddToWatchlist}
-              disabled={isAdding || isAdded}
+              onClick={handleToggleWatchlist}
+              disabled={isAdding}
               className={`p-1.5 rounded-md flex items-center justify-center transition-all ${
                 isAdded
-                  ? "bg-[#222222]/90 text-white hover:bg-[#222222]"
+                  ? "bg-red-600/90 text-white hover:bg-red-700 shadow-md shadow-red-950/50 border border-transparent scale-105"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
-              title="Add to Watchlist"
+              title={isAdded ? "Remove from My List" : "Add to My List"}
             >
               {isAdded ? (
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 stroke-[2.5]" />
               ) : (
                 <Plus className="w-4 h-4" />
               )}

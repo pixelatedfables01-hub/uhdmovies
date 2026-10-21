@@ -18,6 +18,18 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   public static getDerivedStateFromError(error: Error): State {
+    const errorStr = (error?.message || error?.toString() || "");
+    const stackStr = error?.stack || "";
+    const isExtensionError = errorStr.includes('Cannot set property fetch') ||
+                             errorStr.includes('chrome-extension://') ||
+                             stackStr.includes('chrome-extension://') ||
+                             errorStr.includes('eppiocemhmnlbhjplcgkofciiegomcon');
+
+    if (isExtensionError) {
+      // Do not crash UI for 3rd-party extension errors
+      return { hasError: false, errorStr: "", isChunkLoadError: false };
+    }
+
     const isChunkLoadError = error?.name === 'ChunkLoadError' || 
                              error?.message?.includes('Failed to fetch dynamically imported module') || 
                              error?.message?.includes('Importing a module script failed');
@@ -25,6 +37,17 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    const errorStr = (error?.message || error?.toString() || "");
+    const stackStr = error?.stack || "";
+    if (
+      errorStr.includes('Cannot set property fetch') ||
+      errorStr.includes('chrome-extension://') ||
+      stackStr.includes('chrome-extension://') ||
+      errorStr.includes('eppiocemhmnlbhjplcgkofciiegomcon')
+    ) {
+      return;
+    }
+
     console.error("Uncaught error:", error, errorInfo);
     
     // Check for vite dynamic import failure

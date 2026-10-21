@@ -1,45 +1,46 @@
-import React, { useState, useEffect } from 'react';
-import SectionHeader from '../components/SectionHeader';
-import { useMediaData, useBlogData, auth } from '../firebase';
-import { MediaItem, BlogPost } from '../types';
-import { LayoutDashboard, Film, Tv, Users, LogOut, ShieldAlert, Settings, FileText } from 'lucide-react';
+import React, { useState } from 'react';
+import { useMediaData, auth } from '../firebase';
+import { useCollections } from '../services/collections';
+import { MediaItem, MediaCollection } from '../types';
+import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers } from 'lucide-react';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
 import MediaList from '../components/admin/MediaList';
 import MediaForm from '../components/admin/MediaForm';
 import ReportList from '../components/admin/ReportList';
 import AdminSettings from '../components/admin/AdminSettings';
-import BlogList from '../components/admin/BlogList';
-import BlogForm from '../components/admin/BlogForm';
+import CollectionList from '../components/admin/CollectionList';
+import CollectionForm from '../components/admin/CollectionForm';
 
-type AdminTab = 'dashboard' | 'movies' | 'tv' | 'reports' | 'settings' | 'blog';
+type AdminTab = 'dashboard' | 'movies' | 'tv' | 'collections' | 'reports' | 'settings';
 
 export default function AdminView() {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [addingType, setAddingType] = useState<'MOVIE' | 'TV'>('MOVIE');
-  const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null);
-  const [isAddingBlog, setIsAddingBlog] = useState(false);
+  const [editingCollection, setEditingCollection] = useState<MediaCollection | null>(null);
+  const [isAddingCollection, setIsAddingCollection] = useState(false);
   
-  const { data: media, loading, hasMore, loadMore, loadingMore, refresh } = useMediaData();
-  const { data: blogs, loading: blogsLoading } = useBlogData();
+  const { data: media, loading, refresh } = useMediaData();
+  const { collections, loading: collectionsLoading, saveCollection, deleteCollection } = useCollections();
 
-  if (loading || blogsLoading) {
+  if (loading || collectionsLoading) {
     return <div className="flex-grow flex items-center justify-center p-8 text-white font-bold text-xl">Loading Dashboard...</div>;
   }
 
   // Determine what main content to render based on state
   const renderContent = () => {
-    if (editingBlog || isAddingBlog) {
+    if (editingCollection || isAddingCollection) {
       return (
-        <BlogForm
-          initialData={editingBlog}
+        <CollectionForm
+          initialData={editingCollection}
           onClose={() => {
-            setEditingBlog(null);
-            setIsAddingBlog(false);
+            setEditingCollection(null);
+            setIsAddingCollection(false);
           }}
           mediaItems={media}
+          onSave={saveCollection}
         />
       );
     }
@@ -63,34 +64,33 @@ export default function AdminView() {
         return <DashboardOverview media={media} />;
       case 'movies':
         return (
-          <>
-            <MediaList 
-              media={media} 
-              typeFilter="MOVIE" 
-              onEdit={(item) => setEditingItem(item)} 
-              onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
-              onRefresh={refresh}
-            />
-          </>
+          <MediaList 
+            media={media} 
+            typeFilter="MOVIE" 
+            onEdit={(item) => setEditingItem(item)} 
+            onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
+            onRefresh={refresh}
+          />
         );
       case 'tv':
         return (
-          <>
-            <MediaList 
-              media={media} 
-              typeFilter="TV" 
-              onEdit={(item) => setEditingItem(item)} 
-              onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
-              onRefresh={refresh}
-            />
-          </>
+          <MediaList 
+            media={media} 
+            typeFilter="TV" 
+            onEdit={(item) => setEditingItem(item)} 
+            onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
+            onRefresh={refresh}
+          />
         );
-      case 'blog':
-        return <BlogList
-                 blogs={blogs}
-                 onEdit={(item) => setEditingBlog(item)}
-                 onAddNew={() => setIsAddingBlog(true)}
-               />;
+      case 'collections':
+        return (
+          <CollectionList
+            collections={collections}
+            onEdit={(item) => setEditingCollection(item)}
+            onAddNew={() => setIsAddingCollection(true)}
+            onDelete={deleteCollection}
+          />
+        );
       case 'reports':
         return <ReportList />;
       case 'settings':
@@ -104,7 +104,7 @@ export default function AdminView() {
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'movies' as AdminTab, label: 'Movies', icon: <Film className="w-5 h-5" /> },
     { id: 'tv' as AdminTab, label: 'TV Shows', icon: <Tv className="w-5 h-5" /> },
-    { id: 'blog' as AdminTab, label: 'Blog', icon: <FileText className="w-5 h-5" /> },
+    { id: 'collections' as AdminTab, label: 'Collections', icon: <Layers className="w-5 h-5" /> },
     { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> },
     { id: 'settings' as AdminTab, label: 'Settings', icon: <Settings className="w-5 h-5" /> }
   ];
@@ -122,8 +122,14 @@ export default function AdminView() {
           {menuItems.map(item => (
             <button
               key={item.id}
-              onClick={() => { setActiveTab(item.id); setEditingItem(null); setIsAdding(false); setEditingBlog(null); setIsAddingBlog(false); }}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding ? 'bg-[#222222]/10 text-red-600' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+              onClick={() => {
+                setActiveTab(item.id);
+                setEditingItem(null);
+                setIsAdding(false);
+                setEditingCollection(null);
+                setIsAddingCollection(false);
+              }}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding && !editingCollection && !isAddingCollection ? 'bg-[#222222]/10 text-red-600' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
             >
               {item.icon}
               {item.label}

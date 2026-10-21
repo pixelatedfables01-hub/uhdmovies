@@ -43,7 +43,7 @@ export default function Footer() {
                <Link to="/discover" className="text-sm hover:text-white transition-colors">Discover</Link>
              </li>
              <li>
-               <Link to="/blog" className="text-sm hover:text-white transition-colors">Blog & News</Link>
+               <Link to="/collections" className="text-sm hover:text-white transition-colors">Collections</Link>
              </li>
            </ul>
         </div>

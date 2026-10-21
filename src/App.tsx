@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { ChevronUp, ShieldAlert } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -24,8 +24,9 @@ const AdminView = lazy(() => import('./views/AdminView'));
 const DmcaView = lazy(() => import('./views/DmcaView'));
 const DisclaimerView = lazy(() => import('./views/DisclaimerView'));
 const NotFoundView = lazy(() => import('./views/NotFoundView'));
-const BlogListView = lazy(() => import('./views/BlogListView'));
-const BlogPostView = lazy(() => import('./views/BlogPostView'));
+const CollectionsListView = lazy(() => import('./views/CollectionsListView'));
+const CollectionDetailView = lazy(() => import('./views/CollectionDetailView'));
+const WatchlistView = lazy(() => import('./views/WatchlistView'));
 const LoginModal = lazy(() => import('./components/LoginModal'));
 
 export default function App() {
@@ -77,8 +78,9 @@ export default function App() {
                     : location.pathname.startsWith('/discover') ? 'discover'
                     : location.pathname.startsWith('/movies') ? 'movies'
                     : location.pathname.startsWith('/tv-series') ? 'tv-series'
+                    : location.pathname.startsWith('/watchlist') || location.pathname.startsWith('/my-list') ? 'watchlist'
                     : location.pathname.startsWith('/admin') ? 'admin'
-                    : location.pathname.startsWith('/blog') ? 'blog'
+                    : location.pathname.startsWith('/collections') ? 'collections'
                     : location.pathname.startsWith('/movie') || location.pathname.startsWith('/tv') ? 'watch'
                     : 'home';
 
@@ -153,10 +155,15 @@ export default function App() {
                   <AdminView />
                 )
               } />
+              <Route path="/watchlist" element={<WatchlistView onSelectMedia={handleSelectMedia} onLoginClick={() => setLoginModalOpen(true)} />} />
+              <Route path="/my-list" element={<WatchlistView onSelectMedia={handleSelectMedia} onLoginClick={() => setLoginModalOpen(true)} />} />
               <Route path="/movie/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
               <Route path="/tv/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
-              <Route path="/blog" element={<BlogListView />} />
-              <Route path="/blog/:slug" element={<BlogPostView />} />
+              <Route path="/watch/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
+              <Route path="/collections" element={<CollectionsListView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/collections/:slug" element={<CollectionDetailView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/blog" element={<Navigate to="/collections" replace />} />
+              <Route path="/blog/:slug" element={<Navigate to="/collections" replace />} />
               <Route path="/dmca" element={<DmcaView />} />
               <Route path="/disclaimer" element={<DisclaimerView />} />
               <Route path="*" element={<NotFoundView />} />

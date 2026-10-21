@@ -1,6 +1,7 @@
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { saveFormSubmission, auth } from "../firebase";
+import { saveFormSubmission, auth, firebaseAuth } from "../firebase";
+import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 
 interface LoginModalProps {
   onClose: () => void;
@@ -24,18 +25,25 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   const handleGoogleSignIn = async () => {
     try {
-      await auth.signInWithOAuth({ provider: 'google' });
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(firebaseAuth, provider);
       onClose();
-    } catch (error) {
-      console.error("Google Sign-In Error", error);
-      if (window.self !== window.top) {
-        alert(
-          'Login failed. Because you are viewing this app inside the AI Studio editor iframe, popups might be blocked. Please click the "Open in new tab" icon (top right arrow) to open the app in a real tab and try logging in again.',
-        );
-      } else {
-        alert(
-          "Failed to sign in with Google.",
-        );
+    } catch (error: any) {
+      console.warn("Firebase Google Sign-In attempt:", error);
+      try {
+        await auth.signInWithOAuth({ provider: 'google' });
+        onClose();
+      } catch (err: any) {
+        console.error("Google Sign-In Error", err);
+        if (window.self !== window.top) {
+          alert(
+            'Login popup may be blocked inside iframe. Please open the app in a new tab to sign in with Google.',
+          );
+        } else {
+          alert(
+            error.message || "Failed to sign in with Google.",
+          );
+        }
       }
     }
   };

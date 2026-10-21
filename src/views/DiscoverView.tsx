@@ -1,13 +1,12 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RotateCcw, Filter, X } from "lucide-react";
 import { useState, useMemo } from "react";
 import MovieCard from "../components/MovieCard";
 import SectionHeader from "../components/SectionHeader";
 import DiscoverHero from "../components/DiscoverHero";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import SEO from "../components/SEO";
-
 import PopularOfWeek from "../components/PopularOfWeek";
 
 interface DiscoverViewProps {
@@ -27,9 +26,11 @@ export default function DiscoverView({
 }: DiscoverViewProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const searchParams = new URLSearchParams(location.search);
   const queryParam = searchParams.get('q') || "";
   
+  const [mediaType, setMediaType] = useState<string>("All");
   const [quality, setQuality] = useState("All");
   const [genre, setGenre] = useState(location.state?.genre || "All");
   const [year, setYear] = useState(location.state?.year || "All");
@@ -42,22 +43,34 @@ export default function DiscoverView({
   const genres = [
     "All",
     "Action",
+    "Adventure",
+    "Animation",
     "Comedy",
+    "Crime",
+    "Documentary",
     "Drama",
+    "Family",
+    "Fantasy",
+    "Horror",
+    "Mystery",
     "Romance",
     "Sci-Fi",
-    "Horror",
     "Thriller",
+    "War",
+    "Western"
   ];
-  const years = ["All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2005"];
+  
+  const years = ["All", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2015", "2010"];
   const countries = [
     "All",
     "USA",
     "UK",
     "Japan",
+    "South Korea",
     "France",
     "Germany",
-    "South Korea",
+    "India",
+    "Canada"
   ];
   const networks = [
     "All",
@@ -67,40 +80,79 @@ export default function DiscoverView({
     "HBO Max",
     "Apple TV",
     "Hulu",
+    "Paramount"
   ];
-  const qualities = ["All", "HD", "CAM"];
+  const qualities = ["All", "Ultra HD", "HD", "CAM"];
+  const mediaTypes = ["All", "Movies", "TV Series"];
+
+  const hasActiveFilters = 
+    mediaType !== "All" ||
+    quality !== "All" || 
+    genre !== "All" || 
+    year !== "All" || 
+    rating > 0 || 
+    country !== "All" || 
+    network !== "All" || 
+    Boolean(queryParam);
+
+  const handleResetFilters = () => {
+    setMediaType("All");
+    setQuality("All");
+    setGenre("All");
+    setYear("All");
+    setRating(0);
+    setCountry("All");
+    setNetwork("All");
+    if (queryParam) {
+      navigate('/discover');
+    }
+  };
 
   const filteredMovies = useMemo(() => {
-    // Only search through all customMedia (both movie and tv-series) when there's a search term
-    const combined = queryParam ? [...customMedia] : [...customMedia.filter((m) => m.type === "MOVIE")];
-    
-    return combined.filter((movie) => {
-      if (quality !== "All" && movie.quality !== quality) return false;
+    return customMedia.filter((item) => {
+      // Type filter
+      if (mediaType === "Movies" && item.type !== "MOVIE") return false;
+      if (mediaType === "TV Series" && item.type === "MOVIE") return false;
+
+      // Quality filter
+      if (quality !== "All" && item.quality !== quality) return false;
+
+      // Genre filter
       if (genre !== "All") {
-        const itemGenres = movie.genres && movie.genres.length > 0 
-          ? movie.genres 
-          : (movie.genre ? movie.genre.split(',').map(g => g.trim()) : []);
-        if (!itemGenres.includes(genre)) return false;
+        const itemGenres = item.genres && item.genres.length > 0 
+          ? item.genres 
+          : (item.genre ? item.genre.split(',').map(g => g.trim()) : []);
+        if (!itemGenres.some(g => g.toLowerCase() === genre.toLowerCase())) return false;
       }
-      if (year !== "All" && movie.year !== year) return false;
-      if (country !== "All" && movie.country !== country) return false;
-      if (network !== "All" && movie.network !== network) return false;
-      if (parseFloat(movie.rating as string) < rating) return false;
+
+      // Year filter
+      if (year !== "All" && String(item.year) !== year) return false;
+
+      // Country filter
+      if (country !== "All" && item.country !== country) return false;
+
+      // Network filter
+      if (network !== "All" && item.network !== network) return false;
+
+      // IMDb Rating filter
+      if (parseFloat(String(item.rating) || "0") < rating) return false;
       
+      // Search query filter
       if (queryParam) {
-        const titleMatch = movie.title?.toLowerCase().includes(queryParam.toLowerCase());
-        const descMatch = movie.description?.toLowerCase().includes(queryParam.toLowerCase());
+        const q = queryParam.toLowerCase();
+        const titleMatch = item.title?.toLowerCase().includes(q);
+        const descMatch = item.description?.toLowerCase().includes(q);
         if (!titleMatch && !descMatch) return false;
       }
       
       return true;
     });
-  }, [quality, genre, year, rating, country, network, customMedia, queryParam]);
+  }, [mediaType, quality, genre, year, rating, country, network, customMedia, queryParam]);
 
-  // Reset page when filters change
+  // Reset page when any filter changes
   useMemo(() => {
     setCurrentPage(1);
-  }, [quality, genre, year, rating, country, network, queryParam]);
+  }, [mediaType, quality, genre, year, rating, country, network, queryParam]);
 
   const totalPages = Math.ceil(filteredMovies.length / itemsPerPage);
   const currentMovies = filteredMovies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -111,7 +163,7 @@ export default function DiscoverView({
   };
 
   const selectClassName =
-    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 font-medium hover:border-gray-600 focus:outline-none focus:border-red-600/60 appearance-none cursor-pointer transition-colors shadow-inner";
 
   const heroItems = useMemo(() => {
     return [...customMedia]
@@ -121,190 +173,212 @@ export default function DiscoverView({
 
   const popularItems = useMemo(() => {
     return [...customMedia]
-      .sort((a, b) => parseFloat(b.rating || "0") - parseFloat(a.rating || "0"))
+      .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
       .slice(0, 10);
   }, [customMedia]);
 
   return (
-    <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1600px] mx-auto w-full animate-in fade-in duration-500">
       <SEO 
         title="Discover Free Movie Streaming Websites & Collections" 
         description="Explore the best free online movie streaming sites collections. MovieZen is one of the top free sites to watch movies, offering personalized recommendations."
         keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "discover movies", "trending movies", "top rated tv series", "moviezen discover"]}
       />
+
+      {/* 1. DISCOVER HERO CAROUSEL */}
       {!queryParam && heroItems.length > 0 && (
-        <DiscoverHero items={heroItems} onSelectMedia={onSelectMedia} />
+        <div className="mb-10">
+          <DiscoverHero items={heroItems} onSelectMedia={onSelectMedia} />
+        </div>
       )}
+
+      {/* Search Header if active */}
       {queryParam && (
-        <div className="mb-6">
-          <h1 className="text-3xl lg:text-4xl font-black text-white tracking-tight">
-            Search Results for "{queryParam}"
-          </h1>
+        <div className="mb-8 flex items-center justify-between flex-wrap gap-4 bg-[#1a1a1a]/60 border border-white/5 rounded-2xl p-6">
+          <div>
+            <span className="text-xs uppercase font-bold tracking-widest text-red-500">Search Results</span>
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-1">
+              "{queryParam}"
+            </h1>
+            <p className="text-sm text-gray-400 mt-1">
+              Found {filteredMovies.length} matching movies and TV shows
+            </p>
+          </div>
+          <button
+            onClick={() => navigate('/discover')}
+            className="px-4 py-2 bg-[#222222] hover:bg-[#333333] text-gray-300 hover:text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-2 border border-white/10"
+          >
+            <X className="w-4 h-4" /> Clear Search
+          </button>
         </div>
       )}
-      <div className="flex flex-wrap gap-4 mb-8">
-        <div className="relative w-full sm:w-auto flex-1 sm:flex-none">
-          <select
-            value={genre}
-            onChange={(e) => setGenre(e.target.value)}
-            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer"
-          >
-            {genres.map((g) => (
-              <option key={g} value={g}>
-                {g === "All" ? t("discover.genre", "Genres") : g}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
-        </div>
-        <div className="relative w-full sm:w-auto flex-1 sm:flex-none">
-          <select
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md pl-4 pr-8 py-2 text-sm text-gray-300 font-medium hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y === "All" ? t("discover.year", "Years") : y}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
-        </div>
-      </div>
 
-      <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.all", "ALL")}
-          </span>
-          <div className="relative">
-            <select
-              value={quality}
-              onChange={(e) => setQuality(e.target.value)}
-              className={selectClassName}
-            >
-              {qualities.map((q) => (
-                <option key={q} value={q}>
-                  {q}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.genre", "GENRE")}
-          </span>
-          <div className="relative">
-            <select
-              value={genre}
-              onChange={(e) => setGenre(e.target.value)}
-              className={selectClassName}
-            >
-              {genres.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.year", "BY YEAR")}
-          </span>
-          <div className="relative">
-            <select
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-              className={selectClassName}
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.rating", "IMDB RATING")}
-          </span>
-          <div className="h-[42px] flex items-center gap-4 bg-transparent px-2">
-            <input
-              type="range"
-              min="0"
-              max="10"
-              step="1"
-              value={rating}
-              onChange={(e) => setRating(Number(e.target.value))}
-              className="w-full accent-yellow-500 h-1 bg-[#222222] rounded-full appearance-none cursor-pointer"
-              style={{
-                background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
-              }}
-            />
-            <span className="text-sm font-bold text-yellow-500 w-6">
-              {rating}+
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.country", "COUNTRY")}
-          </span>
-          <div className="relative">
-            <select
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className={selectClassName}
-            >
-              {countries.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
-            {t("discover.network", "NETWORK")}
-          </span>
-          <div className="relative">
-            <select
-              value={network}
-              onChange={(e) => setNetwork(e.target.value)}
-              className={selectClassName}
-            >
-              {networks.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-      </div>
-
+      {/* 2. POPULAR OF THE WEEK (Shown on standard discover mode) */}
       {!queryParam && popularItems.length > 0 && (
-        <PopularOfWeek items={popularItems} />
+        <div className="mb-10">
+          <PopularOfWeek items={popularItems} />
+        </div>
       )}
 
-      <SectionHeader title={queryParam ? `Search Results for "${queryParam}"` : t("discover.title", "Discover Movies")} />
+      {/* 3. UNIFIED INTERACTIVE FILTER BAR */}
+      <div className="bg-[#141414] border border-[#262626] rounded-2xl p-4 sm:p-6 mb-10 shadow-2xl">
+        <div className="flex items-center justify-between mb-5 pb-3 border-b border-white/5">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-red-600" />
+            <span className="text-sm font-black uppercase tracking-wider text-white">Filter & Explore</span>
+            <span className="text-xs text-gray-500 font-semibold">({filteredMovies.length} Available)</span>
+          </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+          {hasActiveFilters && (
+            <button
+              onClick={handleResetFilters}
+              className="text-xs text-red-500 hover:text-red-400 font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          {/* Type Filter */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+              TYPE
+            </span>
+            <div className="relative">
+              <select
+                value={mediaType}
+                onChange={(e) => setMediaType(e.target.value)}
+                className={selectClassName}
+              >
+                {mediaTypes.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Quality Filter */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+              QUALITY
+            </span>
+            <div className="relative">
+              <select
+                value={quality}
+                onChange={(e) => setQuality(e.target.value)}
+                className={selectClassName}
+              >
+                {qualities.map((q) => (
+                  <option key={q} value={q}>{q === "All" ? "All Qualities" : q}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Genre Filter */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+              GENRE
+            </span>
+            <div className="relative">
+              <select
+                value={genre}
+                onChange={(e) => setGenre(e.target.value)}
+                className={selectClassName}
+              >
+                {genres.map((g) => (
+                  <option key={g} value={g}>{g === "All" ? "All Genres" : g}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Year Filter */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+              BY YEAR
+            </span>
+            <div className="relative">
+              <select
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                className={selectClassName}
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>{y === "All" ? "All Years" : y}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* IMDb Rating Slider */}
+          <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase flex justify-between">
+              <span>IMDB RATING</span>
+              <span className="text-yellow-500 font-bold">{rating > 0 ? `${rating}+` : "Any"}</span>
+            </span>
+            <div className="h-[42px] flex items-center gap-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3">
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.5"
+                value={rating}
+                onChange={(e) => setRating(Number(e.target.value))}
+                className="w-full accent-yellow-500 h-1.5 bg-[#2a2a2a] rounded-full appearance-none cursor-pointer"
+                style={{
+                  background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Network Filter */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+              NETWORK
+            </span>
+            <div className="relative">
+              <select
+                value={network}
+                onChange={(e) => setNetwork(e.target.value)}
+                className={selectClassName}
+              >
+                {networks.map((n) => (
+                  <option key={n} value={n}>{n === "All" ? "All Networks" : n}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. DISCOVER CATALOG SECTION */}
+      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+        <SectionHeader 
+          title={
+            queryParam 
+              ? `Results for "${queryParam}"`
+              : genre !== "All"
+              ? `${genre} Titles`
+              : mediaType !== "All"
+              ? `${mediaType}`
+              : t("discover.title", "Explore Catalog")
+          } 
+        />
+        <div className="text-xs text-gray-400 font-medium">
+          Showing <span className="text-white font-bold">{currentMovies.length}</span> of <span className="text-white font-bold">{filteredMovies.length}</span> titles
+        </div>
+      </div>
+
+      {/* 5. MEDIA GRID */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
         {currentMovies.length > 0 ? (
           currentMovies.map((movie) => (
             <MovieCard
@@ -314,46 +388,58 @@ export default function DiscoverView({
             />
           ))
         ) : (
-          <div className="col-span-full flex justify-center py-20 text-gray-500">
-            {t("discover.no_movies", "No movies match the selected filters.")}
+          <div className="col-span-full flex flex-col items-center justify-center py-24 text-center px-4 bg-[#141414] rounded-2xl border border-white/5 my-4">
+            <Filter className="w-12 h-12 text-gray-600 mb-4 stroke-1" />
+            <h3 className="text-lg font-bold text-white mb-2">No matching movies or series found</h3>
+            <p className="text-sm text-gray-400 max-w-md mb-6">
+              We couldn't find any titles that match your active filter selections. Try broadening your criteria or resetting filters.
+            </p>
+            <button
+              onClick={handleResetFilters}
+              className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-red-600/20"
+            >
+              Reset All Filters
+            </button>
           </div>
         )}
       </div>
 
+      {/* 6. NUMBERED PAGINATION */}
       {totalPages > 1 && (
-        <div className="mt-12 flex justify-center items-center gap-2">
+        <div className="mt-14 flex justify-center items-center gap-2">
           <button
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"
           >
             Previous
           </button>
           
-          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
+          <div className="flex gap-1.5 overflow-x-auto max-w-[280px] sm:max-w-none scrollbar-hide py-1">
             {Array.from({ length: totalPages }).map((_, index) => {
+              const pageNum = index + 1;
               if (
                 totalPages > 7 &&
-                index !== 0 &&
-                index !== totalPages - 1 &&
-                Math.abs(currentPage - 1 - index) > 1
+                pageNum !== 1 &&
+                pageNum !== totalPages &&
+                Math.abs(currentPage - pageNum) > 1
               ) {
-                if (Math.abs(currentPage - 1 - index) === 2) {
-                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-500">...</span>;
+                if (Math.abs(currentPage - pageNum) === 2) {
+                  return <span key={pageNum} className="w-9 h-9 flex items-center justify-center text-gray-600 text-xs">...</span>;
                 }
                 return null;
               }
               return (
                 <button
-                  key={index}
-                  onClick={() => paginate(index + 1)}
-                  className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
-                    currentPage === index + 1
-                      ? 'bg-[#222222] border-[#2a2a2a] text-white'
-                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
-                  } transition-colors flex items-center justify-center`}
+                  key={pageNum}
+                  onClick={() => paginate(pageNum)}
+                  className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg border text-xs sm:text-sm font-bold transition-all ${
+                    currentPage === pageNum
+                      ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-600/30'
+                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#252525] hover:text-white'
+                  } flex items-center justify-center`}
                 >
-                  {index + 1}
+                  {pageNum}
                 </button>
               );
             })}
@@ -362,7 +448,7 @@ export default function DiscoverView({
           <button
             onClick={() => paginate(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
+            className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"
           >
             Next
           </button>

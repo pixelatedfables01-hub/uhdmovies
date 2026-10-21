@@ -3,3 +3,4 @@ Allow: /
 Disallow: /admin/
 
 Sitemap: https://moviezen.me/sitemap.xml
+Sitemap: https://moviezen.me/sitemap_index.xml

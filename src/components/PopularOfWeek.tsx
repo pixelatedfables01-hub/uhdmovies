@@ -28,10 +28,14 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
             ? item.genres 
             : (item.genre ? item.genre.split(',').map(g => g.trim()) : []);
 
+          const watchPath = item.type?.toLowerCase() === "tv" || item.type?.toLowerCase() === "series" || item.type?.toLowerCase() === "tv_show"
+            ? `/tv/${item.slug || item.id}`
+            : `/movie/${item.slug || item.id}`;
+
           return (
             <Link
               key={`${item.id}-${index}`}
-              to={`/watch/${item.slug || item.id}`}
+              to={watchPath}
               onClick={(e) => {
                 if (settings?.adDirectLink) {
                   const newWin = window.open(settings.adDirectLink, '_blank');

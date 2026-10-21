@@ -221,10 +221,16 @@ async function startServer() {
     
     res.type("text/plain");
     res.setHeader("Cache-Control", "public, max-age=86400");
-    res.send(`User-agent: *\nAllow: /\n\nSitemap: ${canonicalDomain}/sitemap.xml`);
+    res.send(`User-agent: *
+Allow: /
+Disallow: /admin/
+
+Sitemap: ${canonicalDomain}/sitemap.xml
+Sitemap: ${canonicalDomain}/sitemap_index.xml
+`);
   });
 
-  app.get("/sitemap.xml", async (req, res) => {
+  app.get(["/sitemap.xml", "/sitemap_index.xml"], async (req, res) => {
     res.header("Content-Type", "application/xml");
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     try {
@@ -263,7 +269,7 @@ async function startServer() {
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>${canonicalDomain}/blog</loc>
+    <loc>${canonicalDomain}/collections</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>`;
@@ -281,15 +287,13 @@ async function startServer() {
   </url>`;
       });
 
-      const blogSnapshot = await getDocs(
-        query(collection(db, "blogs"), where("status", "==", "Published"))
-      );
-      blogSnapshot.forEach((docSnapshot) => {
+      const collectionsSnapshot = await getDocs(collection(db, "collections"));
+      collectionsSnapshot.forEach((docSnapshot) => {
         const item = docSnapshot.data();
         xml += `
   <url>
-    <loc>${canonicalDomain}/blog/${item.slug || docSnapshot.id}</loc>
-    <lastmod>${item.updatedAt?.toDate ? item.updatedAt.toDate().toISOString() : (item.createdAt?.toDate ? item.createdAt.toDate().toISOString() : new Date().toISOString())}</lastmod>
+    <loc>${canonicalDomain}/collections/${item.slug || docSnapshot.id}</loc>
+    <lastmod>${item.updatedAt?.toDate ? item.updatedAt.toDate().toISOString() : new Date().toISOString()}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`;
@@ -419,78 +423,56 @@ async function startServer() {
       } catch (err) {
         console.error("Error applying SEO metadata:", err);
       }
-    } else if (req.originalUrl.startsWith("/blog/") && db) {
+    } else if (req.originalUrl.startsWith("/collections/") && db) {
       try {
         const id = req.originalUrl.split("/").pop();
         if (id) {
           const pathId = id.split("?")[0];
-          let blogItem = null;
+          let colItem = null;
 
           const slugQuery = query(
-            collection(db, "blogs"),
+            collection(db, "collections"),
             where("slug", "==", pathId),
             limit(1)
           );
           const slugSnap = await getDocs(slugQuery);
           if (!slugSnap.empty) {
-            blogItem = slugSnap.docs[0].data();
+            colItem = slugSnap.docs[0].data();
           }
 
-          if (blogItem) {
-            const definitivePath = `/blog/${blogItem.slug || pathId}`;
-            const blogCanonicalUrl = `${canonicalDomain}${definitivePath}`;
-            const bTitle = blogItem.seoTitle || blogItem.title;
-            const bDesc = blogItem.metaDescription || blogItem.excerpt || "";
-            const bKeywords = blogItem.keywords ? blogItem.keywords.join(", ") : "";
-            const bImg = blogItem.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
-            
-            const schemaOrg = {
-              "@context": "https://schema.org",
-              "@type": "BlogPosting",
-              "headline": bTitle,
-              "image": bImg,
-              "author": {
-                "@type": "Person",
-                "name": blogItem.author || "MovieZen Admin"
-              },
-              "description": bDesc,
-              "datePublished": blogItem.createdAt?.toDate ? blogItem.createdAt.toDate().toISOString() : new Date().toISOString()
-            };
+          if (colItem) {
+            const definitivePath = `/collections/${colItem.slug || pathId}`;
+            const colCanonicalUrl = `${canonicalDomain}${definitivePath}`;
+            const cTitle = `${colItem.title} - Complete Movie Collection | MovieZen`;
+            const cDesc = colItem.description || `Explore ${colItem.title} in HD on MovieZen.`;
+            const cImg = colItem.backdropUrl || colItem.posterUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
 
             const meta = `
-              <title data-rh="true">${bTitle}</title>
-              <link rel="canonical" href="${blogCanonicalUrl}" data-rh="true" />
-              <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true" />
-              <meta name="description" content="${bDesc}" data-rh="true" />
-              <meta name="keywords" content="${bKeywords}" data-rh="true" />
-              <meta property="og:title" content="${bTitle}" data-rh="true" />
-              <meta property="og:description" content="${bDesc}" data-rh="true" />
-              <meta property="og:image" content="${bImg}" data-rh="true" />
-              <meta property="og:url" content="${blogCanonicalUrl}" data-rh="true" />
-              <meta property="og:type" content="article" data-rh="true" />
-              <meta property="og:logo" content="https://moviezen.me/logo.png" data-rh="true" />
+              <title data-rh="true">${cTitle}</title>
+              <link rel="canonical" href="${colCanonicalUrl}" data-rh="true" />
+              <meta name="description" content="${cDesc}" data-rh="true" />
+              <meta property="og:title" content="${cTitle}" data-rh="true" />
+              <meta property="og:description" content="${cDesc}" data-rh="true" />
+              <meta property="og:image" content="${cImg}" data-rh="true" />
+              <meta property="og:url" content="${colCanonicalUrl}" data-rh="true" />
+              <meta property="og:type" content="video.other" data-rh="true" />
               <meta name="twitter:card" content="summary_large_image" data-rh="true" />
-              <meta name="twitter:title" content="${bTitle}" data-rh="true" />
-              <meta name="twitter:description" content="${bDesc}" data-rh="true" />
-              <meta name="twitter:image" content="${bImg}" data-rh="true" />
-              <script type="application/ld+json" data-rh="true">
-                ${JSON.stringify(schemaOrg)}
-              </script>
+              <meta name="twitter:title" content="${cTitle}" data-rh="true" />
+              <meta name="twitter:description" content="${cDesc}" data-rh="true" />
+              <meta name="twitter:image" content="${cImg}" data-rh="true" />
             `;
-            
-            // Remove original static tags to prevent duplicates
+
             resultHtml = resultHtml.replace(/<title>.*?<\/title>/, '');
             resultHtml = resultHtml.replace(/<meta name="description" content="[^"]*"\s*\/?>/, '');
-            
             resultHtml = resultHtml.replace("</head>", `${meta}\n</head>`);
             resultHtml = resultHtml.replace(
               "<body>",
-              `<body>\n<noscript id="ssr-content" data-rh="true"><h1>${blogItem.title}</h1><p>${blogItem.content}</p></noscript>`,
+              `<body>\n<noscript id="ssr-content" data-rh="true"><h1>${colItem.title}</h1><p>${colItem.description}</p></noscript>`,
             );
           }
         }
       } catch (err) {
-        console.error("Error applying blog SEO metadata:", err);
+        console.error("Error applying collections SEO metadata:", err);
       }
     } else {
       let title = "Watch Free Movies Online HD | Moviezen Streaming TV Shows";
@@ -558,11 +540,13 @@ async function startServer() {
       /^\/movies\/?$/,
       /^\/tv-series\/?$/,
       /^\/channels\/?$/,
+      /^\/watchlist\/?$/,
+      /^\/my-list\/?$/,
       /^\/admin\/?$/,
       /^\/movie\/[^\/]+$/,
       /^\/tv\/[^\/]+$/,
-      /^\/blog\/?$/,
-      /^\/blog\/[^\/]+$/,
+      /^\/collections\/?$/,
+      /^\/collections\/[^\/]+$/,
       /^\/dmca\/?$/,
       /^\/disclaimer\/?$/
     ];

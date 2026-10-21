@@ -13,13 +13,17 @@ import {
   Compass,
   Film,
   Tv,
+  Bookmark,
+  ArrowUpLeft,
+  ArrowRight,
+  Layers,
 } from "lucide-react";
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { User } from "@supabase/supabase-js";
-import { auth } from "../firebase";
+import { auth, signOutUser } from "../firebase";
+import { useWatchlist } from "../services/watchlist";
 import { useTranslation } from "react-i18next";
 
 interface NavbarProps {
@@ -29,7 +33,7 @@ interface NavbarProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
   isAdmin?: boolean;
-  user?: User | null;
+  user?: any;
 }
 
 export default function Navbar({
@@ -145,36 +149,67 @@ export default function Navbar({
     navigate(`/discover?q=${encodeURIComponent(q)}`);
   };
 
+  // Real-time movie title suggestions computed synchronously on every keystroke
+  const titleSuggestions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !customMedia || customMedia.length === 0) return [];
+
+    const matches = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(q));
+
+    matches.sort((a, b) => {
+      const aTitle = a.title.toLowerCase();
+      const bTitle = b.title.toLowerCase();
+
+      const aStarts = aTitle.startsWith(q);
+      const bStarts = bTitle.startsWith(q);
+
+      if (aStarts && !bStarts) return -1;
+      if (!aStarts && bStarts) return 1;
+
+      const aWord = aTitle.includes(" " + q);
+      const bWord = bTitle.includes(" " + q);
+      if (aWord && !bWord) return -1;
+      if (!aWord && bWord) return 1;
+
+      const aRating = parseFloat(String(a.rating || 0)) || 0;
+      const bRating = parseFloat(String(b.rating || 0)) || 0;
+      return bRating - aRating || aTitle.localeCompare(bTitle);
+    });
+
+    return matches.slice(0, 8);
+  }, [searchQuery, customMedia]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
-    }, 300);
+    }, 150);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
   useEffect(() => {
-    if (debouncedQuery.trim().length >= 3) {
+    const q = debouncedQuery.trim().toLowerCase();
+    if (q.length >= 1) {
       setIsSearching(true);
       try {
-        if (customMedia) {
-          const queryLower = debouncedQuery.toLowerCase();
-          const filteredResults = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(queryLower));
+        if (customMedia && customMedia.length > 0) {
+          const filteredResults = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(q));
           
           filteredResults.sort((a, b) => {
             const aTitle = a.title.toLowerCase();
             const bTitle = b.title.toLowerCase();
             
-            const aStarts = aTitle.startsWith(queryLower);
-            const bStarts = bTitle.startsWith(queryLower);
+            const aStarts = aTitle.startsWith(q);
+            const bStarts = bTitle.startsWith(q);
             
             if (aStarts && !bStarts) return -1;
             if (!aStarts && bStarts) return 1;
             
-            return aTitle.localeCompare(bTitle);
+            const aRating = parseFloat(String(a.rating || 0)) || 0;
+            const bRating = parseFloat(String(b.rating || 0)) || 0;
+            return bRating - aRating || aTitle.localeCompare(bTitle);
           });
           
-          const results = filteredResults.slice(0, 10);
-          setApiResults(results);
+          setApiResults(filteredResults.slice(0, 10));
         } else {
           setApiResults([]);
         }
@@ -194,7 +229,7 @@ export default function Navbar({
 
   useEffect(() => {
     if (selectedIndex >= 0) {
-      const el = document.getElementById(`search-result-${selectedIndex}`);
+      const el = document.getElementById(`search-sug-${selectedIndex}`);
       if (el) {
         el.scrollIntoView({ block: "nearest" });
       }
@@ -203,6 +238,8 @@ export default function Navbar({
 
   const searchResults = apiResults;
 
+  const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
   const HighlightMatch = ({
     text,
     highlight,
@@ -210,22 +247,26 @@ export default function Navbar({
     text: string;
     highlight: string;
   }) => {
-    if (!highlight.trim() || highlight.length < 3) return <span>{text}</span>;
-    const regex = new RegExp(`(${highlight})`, "gi");
-    const parts = text.split(regex);
-    return (
-      <span>
-        {parts.map((part, i) =>
-          regex.test(part) ? (
-            <span key={i} className="text-red-600 bg-[#222222]/10 rounded px-0.5">
-              {part}
-            </span>
-          ) : (
-            <span key={i}>{part}</span>
-          ),
-        )}
-      </span>
-    );
+    if (!highlight.trim()) return <span>{text}</span>;
+    try {
+      const regex = new RegExp(`(${escapeRegex(highlight.trim())})`, "gi");
+      const parts = text.split(regex);
+      return (
+        <span>
+          {parts.map((part, i) =>
+            regex.test(part) ? (
+              <span key={i} className="text-red-400 font-extrabold bg-red-950/40 px-0.5 rounded">
+                {part}
+              </span>
+            ) : (
+              <span key={i}>{part}</span>
+            ),
+          )}
+        </span>
+      );
+    } catch {
+      return <span>{text}</span>;
+    }
   };
 
   useEffect(() => {
@@ -241,12 +282,15 @@ export default function Navbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const navItems: { label: string; view: ViewState | "blog" }[] = [
+  const { count: watchlistCount } = useWatchlist(user);
+
+  const navItems: { label: string; view: ViewState; badge?: number }[] = [
     { label: t("nav.home", "Home"), view: "home" },
     { label: t("nav.discover", "Discover"), view: "discover" },
     { label: t("nav.movies", "Movies"), view: "movies" },
     { label: t("nav.tv_series", "TV Series"), view: "tv-series" },
-    { label: t("nav.blog", "Blog"), view: "blog" },
+    { label: t("nav.collections", "Collections"), view: "collections" },
+    { label: t("nav.watchlist", "My List"), view: "watchlist", badge: watchlistCount },
   ];
 
   if (isAdmin) {
@@ -274,12 +318,20 @@ export default function Navbar({
             <button
               key={item.view}
               onClick={() => setCurrentView(item.view)}
-              className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 overflow-hidden group ${
-                currentView === item.view ? "text-white" : "text-gray-400"
+              className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 overflow-hidden group flex items-center gap-1.5 py-1 ${
+                currentView === item.view ? "text-white font-bold" : "text-gray-400"
               }`}
             >
-              {item.label}
-              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-[#222222] transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
+              {item.view === "watchlist" && (
+                <Bookmark className={`w-3.5 h-3.5 transition-colors ${currentView === "watchlist" ? "text-red-500 fill-red-500" : "text-gray-400 group-hover:text-white"}`} />
+              )}
+              <span>{item.label}</span>
+              {typeof item.badge === "number" && item.badge > 0 && (
+                <span className="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow-sm shadow-red-900/50">
+                  {item.badge}
+                </span>
+              )}
+              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-red-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
             </button>
           ))}
         </div>
@@ -311,10 +363,10 @@ export default function Navbar({
                 if (e.key === "Enter") {
                   if (
                     selectedIndex >= 0 &&
-                    selectedIndex < searchResults.length
+                    selectedIndex < titleSuggestions.length
                   ) {
-                    const item = searchResults[selectedIndex];
-                    handleSearchCommit(searchQuery);
+                    const item = titleSuggestions[selectedIndex];
+                    handleSearchCommit(item.title);
                     onSelectMedia(item);
                     setIsSearchOpen(false);
                     setSearchQuery("");
@@ -324,11 +376,13 @@ export default function Navbar({
                 } else if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setSelectedIndex((prev) =>
-                    Math.min(prev + 1, searchResults.length - 1),
+                    Math.min(prev + 1, titleSuggestions.length - 1),
                   );
                 } else if (e.key === "ArrowUp") {
                   e.preventDefault();
                   setSelectedIndex((prev) => Math.max(prev - 1, -1));
+                } else if (e.key === "Escape") {
+                  setIsSearchOpen(false);
                 }
               }}
               onFocus={() => setIsSearchOpen(true)}
@@ -354,79 +408,140 @@ export default function Navbar({
           </div>
 
           {isSearchOpen && (
-            <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[300px] sm:w-[500px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
-              <div className="p-4 max-h-[70vh] overflow-y-auto" id="search-results-container">
-                {searchQuery.trim().length >= 3 ? (
-                  <>
-                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
-                      Search Results for "{searchQuery}"
-                    </h3>
-                    {isSearching ? (
-                      <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
-                        Searching...
+            <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[340px] sm:w-[540px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#161618] border border-[#2e2e32] rounded-2xl shadow-2xl overflow-hidden z-50">
+              <div className="p-4 max-h-[75vh] overflow-y-auto custom-scrollbar" id="search-results-container">
+                {searchQuery.trim().length > 0 ? (
+                  <div className="flex flex-col gap-3">
+                    {/* Autocomplete Title Suggestions Header */}
+                    <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
+                      <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
+                        <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                        <span>Movie Title Suggestions</span>
                       </div>
-                    ) : searchResults.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                        {searchResults.map((item, index) => (
-                          <div
-                            key={item.id}
-                            id={`search-result-${index}`}
-                            className={`group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors ${selectedIndex === index ? "bg-[#222222] border border-gray-600 ring-2 ring-red-500" : "hover:bg-[#222222] border border-transparent"}`}
-                            onClick={() => {
-                              handleSearchCommit(searchQuery);
-                              onSelectMedia(item);
-                              setIsSearchOpen(false);
-                              setSearchQuery("");
-                            }}
-                          >
-                            <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
-                              <img
-                                src={item.imageUrl}
-                                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                              />
-                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
-                                <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
-                                {item.rating}
-                              </div>
-                            </div>
-                            <div>
-                              <h4 className="text-xs font-bold text-white truncate">
-                                <HighlightMatch
-                                  text={item.title}
-                                  highlight={debouncedQuery}
-                                />
-                              </h4>
-                              <div className="flex items-center gap-1.5 mt-1">
-                                <span
-                                  className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}
+                      {titleSuggestions.length > 0 && (
+                        <span className="text-[10px] text-gray-500 font-medium">
+                          {titleSuggestions.length} suggestions • Use ↑↓ to navigate
+                        </span>
+                      )}
+                    </div>
+
+                    {titleSuggestions.length > 0 ? (
+                      <>
+                        {/* Real-time title suggestions list */}
+                        <div className="flex flex-col gap-1 max-h-56 overflow-y-auto custom-scrollbar">
+                          {titleSuggestions.map((item, index) => {
+                            const isSelected = selectedIndex === index;
+                            return (
+                              <div
+                                key={`sug-${item.id}`}
+                                id={`search-sug-${index}`}
+                                className={`group flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-all ${
+                                  isSelected
+                                    ? "bg-red-600/20 text-white border-l-4 border-red-500 pl-2.5"
+                                    : "hover:bg-[#222222] text-gray-300 hover:text-white"
+                                }`}
+                                onClick={() => {
+                                  handleSearchCommit(item.title);
+                                  onSelectMedia(item);
+                                  setIsSearchOpen(false);
+                                  setSearchQuery("");
+                                }}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                  <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-red-500 group-hover:bg-red-500/10 transition-colors">
+                                    {item.type === "MOVIE" ? <Film className="w-3.5 h-3.5" /> : <Tv className="w-3.5 h-3.5" />}
+                                  </div>
+                                  <div className="truncate min-w-0 flex-1">
+                                    <span className="text-sm font-semibold truncate block">
+                                      <HighlightMatch text={item.title} highlight={searchQuery} />
+                                    </span>
+                                    <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
+                                      <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-red-400 bg-red-400/10"}`}>
+                                        {item.type}
+                                      </span>
+                                      {item.year && <span>{item.year}</span>}
+                                      {item.rating && (
+                                        <span className="flex items-center gap-0.5 text-yellow-500 font-semibold">
+                                          <Star className="w-2.5 h-2.5 fill-yellow-500" />
+                                          {item.rating}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  title="Fill title into search box"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSearchQuery(item.title);
+                                  }}
+                                  className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white shrink-0 ml-2 transition-colors"
                                 >
-                                  {item.type}
-                                </span>
-                                {item.quality && (
-                                  <span className="text-[8px] font-bold px-1 py-0.5 rounded-sm bg-gray-700 text-white">
-                                    {item.quality}
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-gray-400 ml-auto">
-                                  {item.year}
+                                  <ArrowUpLeft className="w-4 h-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Top Matches Visual Cards */}
+                        <div className="pt-2.5 border-t border-[#2a2a2a]">
+                          <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-2">
+                            Quick Poster Previews
+                          </span>
+                          <div className="grid grid-cols-3 gap-2.5">
+                            {titleSuggestions.slice(0, 3).map((item) => (
+                              <div
+                                key={`thumb-${item.id}`}
+                                className="group cursor-pointer flex flex-col gap-1.5 p-1.5 rounded-xl hover:bg-[#222222] transition-colors"
+                                onClick={() => {
+                                  handleSearchCommit(item.title);
+                                  onSelectMedia(item);
+                                  setIsSearchOpen(false);
+                                  setSearchQuery("");
+                                }}
+                              >
+                                <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                  <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
+                                    <Star className="w-2 h-2 fill-yellow-500 text-yellow-500" />
+                                    {item.rating}
+                                  </div>
+                                </div>
+                                <span className="text-xs font-medium text-white truncate group-hover:text-red-400">
+                                  {item.title}
                                 </span>
                               </div>
-                            </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
+                        </div>
+
+                        {/* See all results action */}
+                        <button
+                          onClick={() => handleSearchCommit(searchQuery)}
+                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-300 text-xs font-bold rounded-xl flex items-center justify-between transition-all mt-1"
+                        >
+                          <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </>
                     ) : (
-                      <div className="text-center py-8 text-gray-500 text-sm">
-                        No results found for "{searchQuery}"
+                      <div className="text-center py-6 text-gray-400 text-sm">
+                        <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
+                        <button
+                          onClick={() => handleSearchCommit(searchQuery)}
+                          className="text-xs text-red-500 hover:text-red-400 underline font-semibold"
+                        >
+                          Search everywhere on Discover &rarr;
+                        </button>
                       </div>
                     )}
-                  </>
-                ) : searchQuery.trim().length > 0 &&
-                  searchQuery.trim().length < 3 ? (
-                  <div className="text-center py-8 text-gray-500 text-sm">
-                    Type at least 3 characters to search...
                   </div>
                 ) : (
                    <div className="flex gap-6 relative">
@@ -521,7 +636,24 @@ export default function Navbar({
         </div>
 
         {user ? (
-          <div className="flex items-center gap-2 sm:gap-4 ml-1 md:ml-2">
+          <div className="flex items-center gap-2 sm:gap-3 ml-1 md:ml-2">
+            <button
+              onClick={() => setCurrentView("watchlist")}
+              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-2 text-xs font-bold ${
+                currentView === "watchlist"
+                  ? "bg-red-700/80 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
+                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
+              }`}
+              title="My Watchlist"
+            >
+              <Bookmark className="w-4 h-4 text-red-500 fill-red-500/30" />
+              <span className="hidden sm:inline">My List</span>
+              {watchlistCount > 0 && (
+                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                  {watchlistCount}
+                </span>
+              )}
+            </button>
             <div className="flex items-center gap-2 text-sm text-gray-300">
               {user.user_metadata?.avatar_url ? (
                 <img
@@ -534,12 +666,12 @@ export default function Navbar({
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
-              <span className="max-w-[70px] md:max-w-[100px] truncate">
+              <span className="max-w-[70px] md:max-w-[100px] truncate hidden md:inline">
                 {user.user_metadata?.full_name || user.user_metadata?.display_name || user.email?.split("@")[0]}
               </span>
             </div>
             <button
-              onClick={() => auth.signOut()}
+              onClick={() => signOutUser()}
               className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
               title={t("nav.sign_out", "Sign Out")}
             >
@@ -547,12 +679,31 @@ export default function Navbar({
             </button>
           </div>
         ) : (
-          <button
-            onClick={onLoginClick}
-            className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
-          >
-            {t("nav.sign_in", "Sign In")}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentView("watchlist")}
+              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-semibold ${
+                currentView === "watchlist"
+                  ? "bg-red-700/80 border-red-500 text-white"
+                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
+              }`}
+              title="My Watchlist"
+            >
+              <Bookmark className="w-4 h-4 text-red-500" />
+              <span className="hidden sm:inline">My List</span>
+              {watchlistCount > 0 && (
+                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                  {watchlistCount}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={onLoginClick}
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
+            >
+              {t("nav.sign_in", "Sign In")}
+            </button>
+          </div>
         )}
       </div>
 
@@ -605,8 +756,20 @@ export default function Navbar({
                       : "text-gray-300 hover:text-white border-l-[3px] border-transparent"
                   }`}
                 >
-                  {item.view === "home" && <Home className="w-5 h-5 mr-3" />}
-                  <span className={item.view === "home" ? "" : "ml-8"}>{item.label}</span>
+                  {item.view === "home" && <Home className="w-5 h-5 mr-3 shrink-0" />}
+                  {item.view === "discover" && <Compass className="w-5 h-5 mr-3 shrink-0" />}
+                  {item.view === "movies" && <Film className="w-5 h-5 mr-3 shrink-0" />}
+                  {item.view === "tv-series" && <Tv className="w-5 h-5 mr-3 shrink-0" />}
+                  {item.view === "collections" && <Layers className="w-5 h-5 mr-3 shrink-0" />}
+                  {item.view === "watchlist" && <Bookmark className="w-5 h-5 mr-3 text-red-500 fill-red-500/20 shrink-0" />}
+                  <span className={["home", "discover", "movies", "tv-series", "collections", "watchlist"].includes(item.view) ? "" : "ml-8"}>
+                    {item.label}
+                  </span>
+                  {typeof item.badge === "number" && item.badge > 0 && (
+                    <span className="ml-auto bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               ))}
 
@@ -620,7 +783,7 @@ export default function Navbar({
               <div className="px-6 mt-6 mb-8">
                 {user ? (
                    <button 
-                     onClick={() => { auth.signOut(); setIsMobileMenuOpen(false); }}
+                     onClick={() => { signOutUser(); setIsMobileMenuOpen(false); }}
                      className="w-full bg-[#222222] hover:bg-[#1a1a1a] text-white py-3 rounded-md font-semibold transition-colors flex items-center justify-center gap-2 text-[15px]"
                    >
                      <LogOut className="w-4 h-4" /> {t("nav.sign_out", "Sign Out")}
@@ -682,68 +845,130 @@ export default function Navbar({
           </div>
           
           <div className="flex-1 overflow-y-auto p-4 max-h-[calc(100svh-65px)] custom-scrollbar">
-            {searchQuery.trim().length >= 3 ? (
-              <>
-                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
-                  Search Results for "{searchQuery}"
-                </h3>
-                {isSearching ? (
-                  <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
-                    <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
-                    Searching...
+            {searchQuery.trim().length > 0 ? (
+              <div className="flex flex-col gap-4">
+                {/* Autocomplete Title Suggestions Header */}
+                <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
+                  <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
+                    <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                    <span>Movie Title Suggestions</span>
                   </div>
-                ) : searchResults.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-4">
-                    {searchResults.map((item, index) => (
-                      <div
-                        key={item.id}
-                        className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222222]"
-                        onClick={() => {
-                          handleSearchCommit(searchQuery);
-                          onSelectMedia(item);
-                          setIsMobileSearchOpen(false);
-                          setSearchQuery("");
-                        }}
-                      >
-                        <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
-                          <img
-                            src={item.imageUrl}
-                            alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
-                            <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
-                            {item.rating}
+                  {titleSuggestions.length > 0 && (
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      {titleSuggestions.length} found
+                    </span>
+                  )}
+                </div>
+
+                {titleSuggestions.length > 0 ? (
+                  <>
+                    {/* List of matching titles */}
+                    <div className="flex flex-col gap-1.5">
+                      {titleSuggestions.map((item) => (
+                        <div
+                          key={`mob-sug-${item.id}`}
+                          className="flex items-center justify-between p-2.5 bg-[#18181b] hover:bg-[#222222] rounded-xl cursor-pointer transition-colors border border-white/5 active:scale-[0.99]"
+                          onClick={() => {
+                            handleSearchCommit(item.title);
+                            onSelectMedia(item);
+                            setIsMobileSearchOpen(false);
+                            setSearchQuery("");
+                          }}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#252528] shrink-0 text-red-400">
+                              {item.type === "MOVIE" ? <Film className="w-4 h-4" /> : <Tv className="w-4 h-4" />}
+                            </div>
+                            <div className="truncate min-w-0 flex-1">
+                              <span className="text-sm font-semibold text-white truncate block">
+                                <HighlightMatch text={item.title} highlight={searchQuery} />
+                              </span>
+                              <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
+                                <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-red-400 bg-red-400/10"}`}>
+                                  {item.type}
+                                </span>
+                                {item.year && <span>{item.year}</span>}
+                                {item.rating && (
+                                  <span className="flex items-center gap-0.5 text-yellow-500 font-semibold">
+                                    <Star className="w-2.5 h-2.5 fill-yellow-500" />
+                                    {item.rating}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
+
+                          <button
+                            type="button"
+                            title="Auto-fill into search"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSearchQuery(item.title);
+                            }}
+                            className="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white shrink-0 ml-2"
+                          >
+                            <ArrowUpLeft className="w-4 h-4" />
+                          </button>
                         </div>
-                        <div>
-                          <h4 className="text-xs font-bold text-white truncate">
-                            <HighlightMatch
-                              text={item.title}
-                              highlight={debouncedQuery}
-                            />
-                          </h4>
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}>
-                              {item.type}
-                            </span>
-                            <span className="text-[10px] text-gray-400 ml-auto">
-                              {item.year}
+                      ))}
+                    </div>
+
+                    {/* Quick Poster Cards */}
+                    <div className="pt-2">
+                      <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-3">
+                        Quick Posters
+                      </span>
+                      <div className="grid grid-cols-2 gap-3">
+                        {titleSuggestions.slice(0, 4).map((item) => (
+                          <div
+                            key={`mob-poster-${item.id}`}
+                            className="group cursor-pointer flex flex-col gap-1.5 p-1.5 rounded-xl bg-[#18181b] border border-white/5"
+                            onClick={() => {
+                              handleSearchCommit(item.title);
+                              onSelectMedia(item);
+                              setIsMobileSearchOpen(false);
+                              setSearchQuery("");
+                            }}
+                          >
+                            <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
+                                <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />
+                                {item.rating}
+                              </div>
+                            </div>
+                            <span className="text-xs font-semibold text-white truncate">
+                              {item.title}
                             </span>
                           </div>
-                        </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+
+                    {/* View All Button */}
+                    <button
+                      onClick={() => handleSearchCommit(searchQuery)}
+                      className="w-full py-3 px-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-red-600/30 transition-all mt-2"
+                    >
+                      <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </>
                 ) : (
-                  <div className="text-center py-8 text-gray-500 text-sm">
-                    No results found for "{searchQuery}"
+                  <div className="text-center py-8 text-gray-400 text-sm">
+                    <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
+                    <button
+                      onClick={() => handleSearchCommit(searchQuery)}
+                      className="text-sm text-red-500 underline font-semibold"
+                    >
+                      Search everywhere &rarr;
+                    </button>
                   </div>
                 )}
-              </>
-            ) : searchQuery.trim().length > 0 && searchQuery.trim().length < 3 ? (
-              <div className="text-center py-8 text-gray-500 text-sm">
-                Type at least 3 characters to search...
               </div>
             ) : (
               <div className="flex flex-col gap-8">
@@ -838,6 +1063,21 @@ export default function Navbar({
       >
         <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
         {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider">TV</span>}
+      </button>
+
+      <button 
+        onClick={() => setCurrentView('watchlist')} 
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+      >
+        <div className="relative">
+          <Bookmark className={`w-6 h-6 ${currentView === 'watchlist' ? 'mb-1 stroke-[2.5] fill-red-600/30' : 'stroke-2'}`} />
+          {watchlistCount > 0 && (
+            <span className="absolute -top-1 -right-2 bg-red-600 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              {watchlistCount}
+            </span>
+          )}
+        </div>
+        {currentView === 'watchlist' && <span className="text-[11px] font-bold tracking-wider">My List</span>}
       </button>
       
       <button 

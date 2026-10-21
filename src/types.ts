@@ -53,6 +53,8 @@ export interface MediaItem {
   seoTitle?: string;
   metaDescription?: string;
   keywords?: string[];
+  canonicalUrl?: string;
+  robots?: string;
   articleBody?: string;
   schemaMarkup?: string;
   trailerUrl?: string;
@@ -70,20 +72,18 @@ export interface MediaItem {
   };
 }
 
-export interface BlogPost {
+export interface MediaCollection {
   id: string;
   title: string;
   slug: string;
-  content: string; // Markdown content
-  excerpt?: string;
-  imageUrl?: string;
-  author: string;
+  description: string;
+  backdropUrl?: string;
+  posterUrl?: string;
+  featured?: boolean;
+  category?: string; // e.g. "Franchise", "Universe", "Director Spotlight", "Genre Essentials", "Binge-Worthy"
+  itemIds: string[]; // List of media IDs or titles
   createdAt?: any;
-  seoTitle?: string;
-  metaDescription?: string;
-  keywords?: string[];
-  status: "Published" | "Draft";
-  relatedMediaIds?: string[];
+  updatedAt?: any;
 }
 
 export type ViewState =
@@ -93,4 +93,5 @@ export type ViewState =
   | "tv-series"
   | "watch"
   | "admin"
-  | "blog";
+  | "collections"
+  | "watchlist";

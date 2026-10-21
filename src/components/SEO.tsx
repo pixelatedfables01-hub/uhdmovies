@@ -180,8 +180,8 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta name="title" content={formattedTitle} />
       <meta name="description" content={formattedDescription} />
       <meta name="keywords" content={formattedKeywords.join(', ')} />
-      <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-      {currentUrl && <link rel="canonical" href={currentUrl} />}
+      <meta name="robots" content={item?.robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
+      {(item?.canonicalUrl || currentUrl) && <link rel="canonical" href={item?.canonicalUrl || currentUrl} />}
 
       {/* Open Graph / Facebook */}
       <meta property="og:type" content={type} />

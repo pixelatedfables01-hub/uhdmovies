@@ -8,7 +8,8 @@ import {
   Share2,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { saveToWatchlist, saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia } from "../firebase";
+import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, useAuth } from "../firebase";
+import { useWatchlist } from "../services/watchlist";
 import Hls from "hls.js";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
@@ -46,10 +47,10 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       setLoading(true);
       const fetchItem = async () => {
         try {
-          if (id.length === 20) {
-            const data = await getMediaById(id);
-            if (data) {
-              setItem(data);
+          if (id.startsWith('wp_') || id.length === 20) {
+            const byId = await getMediaById(id);
+            if (byId) {
+              setItem(byId);
               return;
             }
           }
@@ -59,7 +60,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           if (slugData) {
             setItem(slugData);
           } else {
-            console.error("No such document!");
+            const fallbackById = await getMediaById(id);
+            if (fallbackById) {
+              setItem(fallbackById);
+            } else {
+              console.error("No such document!");
+            }
           }
         } catch (error) {
           console.error("Error fetching media:", error);
@@ -72,8 +78,10 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     }
   }, [propItem, id]);
 
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist(user);
+  const isAdded = item ? isInWatchlist(item.id) : false;
   const [isAdding, setIsAdding] = useState(false);
-  const [isAdded, setIsAdded] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
@@ -307,14 +315,18 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   };
 
   const handleAddToWatchlist = async () => {
+    if (!item) return;
     setIsAdding(true);
     try {
-      await saveToWatchlist(item.id);
-      setIsAdded(true);
-      alert("Added to watchlist!");
+      const added = await toggleWatchlist(item);
+      if (added) {
+        toast.success(`Saved "${item.title}" to My List!`, { icon: '🔖' });
+      } else {
+        toast.success(`Removed "${item.title}" from My List`);
+      }
     } catch (error: any) {
       console.error(error);
-      alert(error.message || "Failed to add to watchlist. Are you logged in?");
+      toast.error(error.message || "Please sign in to save titles to your personal Watchlist.");
     } finally {
       setIsAdding(false);
     }
@@ -792,15 +804,20 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               </button>
               <button
                 onClick={handleAddToWatchlist}
-                disabled={isAdding || isAdded}
-                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-[#2a2a2a]/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 disabled:opacity-75 hover:scale-[1.05]"
+                disabled={isAdding}
+                className={`border text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] ${
+                  isAdded
+                    ? "bg-red-700 hover:bg-red-600 border-red-600 shadow-[0_0_15px_rgba(220,38,38,0.4)]"
+                    : "bg-[#1a1a1a] hover:bg-black border-[#2a2a2a] hover:border-red-500/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)]"
+                }`}
+                title={isAdded ? "Remove from My List" : "Add to My List"}
               >
                 {isAdded ? (
-                  <Check className="w-4 h-4 text-red-600" />
+                  <Check className="w-4 h-4 text-white stroke-[2.5]" />
                 ) : (
-                  <Plus className="w-4 h-4 items-center" />
+                  <Plus className="w-4 h-4" />
                 )}
-                {isAdded ? "Added" : "Add"}
+                {isAdded ? "In Watchlist" : "Watchlist"}
               </button>
               <button
                 onClick={handleShare}

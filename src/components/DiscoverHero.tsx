@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { MediaItem } from "../types";
-import { ChevronLeft, ChevronRight, Play, Bookmark } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Bookmark, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { channelsData } from "../data";
 import { motion, AnimatePresence } from "motion/react";
-import { useSiteSettings } from "../firebase";
+import { useSiteSettings, useAuth } from "../firebase";
+import { useWatchlist } from "../services/watchlist";
+import { toast } from "react-hot-toast";
 
 interface DiscoverHeroProps {
   items: MediaItem[];
@@ -21,6 +23,8 @@ export default function DiscoverHero({
   const [isPaused, setIsPaused] = useState(false);
   const navigate = useNavigate();
   const { settings } = useSiteSettings();
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist(user);
 
   const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev === items.length - 1 ? 0 : prev + 1));
@@ -149,10 +153,37 @@ export default function DiscoverHero({
                           <Play className="w-4 h-4 fill-current" /> WATCH NOW
                         </button>
                         <button
-                          className="bg-white/5 hover:bg-white/10 border border-white/20 text-white px-6 py-3 rounded-full flex items-center justify-center gap-2 font-bold transition-all duration-300 hover:-translate-y-1 backdrop-blur-md w-full sm:w-auto overflow-hidden group/btn text-sm"
+                          onClick={async (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            try {
+                              const added = await toggleWatchlist(item);
+                              if (added) {
+                                toast.success(`Saved "${item.title}" to My List!`, { icon: '🔖' });
+                              } else {
+                                toast.success(`Removed "${item.title}" from My List`);
+                              }
+                            } catch (err: any) {
+                              toast.error(err.message || "Please sign in to save titles to your personal Watchlist.");
+                            }
+                          }}
+                          className={`border px-6 py-3 rounded-full flex items-center justify-center gap-2 font-bold transition-all duration-300 hover:-translate-y-1 backdrop-blur-md w-full sm:w-auto overflow-hidden group/btn text-sm cursor-pointer ${
+                            isInWatchlist(item.id)
+                              ? "bg-red-700/80 border-red-500 text-white shadow-lg shadow-red-950/40"
+                              : "bg-white/5 hover:bg-white/10 border-white/20 text-white"
+                          }`}
+                          title={isInWatchlist(item.id) ? "Remove from My List" : "Add to My List"}
                         >
                           <div className="absolute inset-0 bg-gradient-to-r from-red-600/0 via-red-600/10 to-red-600/0 translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700"></div>
-                          <Bookmark className="w-4 h-4" /> ADD TO LIST
+                          {isInWatchlist(item.id) ? (
+                            <>
+                              <Check className="w-4 h-4 text-white stroke-[2.5]" /> IN LIST
+                            </>
+                          ) : (
+                            <>
+                              <Bookmark className="w-4 h-4" /> ADD TO LIST
+                            </>
+                          )}
                         </button>
                       </motion.div>
                     </motion.div>
@@ -226,7 +257,7 @@ export default function DiscoverHero({
                 <img 
                   src={p.logoUrl} 
                   alt={p.name} 
-                  className={`relative z-10 h-6 lg:h-8 w-auto object-contain transition-all duration-500 opacity-80 group-hover:opacity-100 group-hover:scale-110 drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)] ${p.invert ? 'brightness-0 invert' : ''}`} 
+                  className={`relative z-10 h-6 lg:h-8 w-auto object-contain transition-all duration-500 opacity-80 group-hover:opacity-100 group-hover:scale-110 drop-shadow-[0_2px_10px_rgba(255,255,255,0.15)] ${(p as any).invert ? 'brightness-0 invert' : ''}`} 
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     e.currentTarget.parentElement?.querySelector('span')?.classList.remove('hidden');

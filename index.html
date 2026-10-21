@@ -3,6 +3,75 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function() {
+        try {
+          var originalFetch = typeof window !== 'undefined' && window.fetch ? window.fetch.bind(window) : undefined;
+          var activeFetch = originalFetch;
+
+          // Provide writable getter/setter on window so extension scripts (e.g. Urban VPN requests.js)
+          // that attempt to assign `window.fetch = ...` won't throw "Cannot set property fetch of #<Window> which has only a getter"
+          Object.defineProperty(window, 'fetch', {
+            configurable: true,
+            enumerable: true,
+            get: function() {
+              return activeFetch || originalFetch;
+            },
+            set: function(fn) {
+              activeFetch = fn;
+            }
+          });
+
+          if (typeof Window !== 'undefined' && Window.prototype) {
+            try {
+              Object.defineProperty(Window.prototype, 'fetch', {
+                configurable: true,
+                enumerable: true,
+                get: function() {
+                  return activeFetch || originalFetch;
+                },
+                set: function(fn) {
+                  activeFetch = fn;
+                }
+              });
+            } catch (_) {}
+          }
+        } catch (_) {}
+
+        // Suppress browser extension unhandled exceptions from breaking the app
+        window.addEventListener('error', function(event) {
+          var msg = event && event.message ? String(event.message) : '';
+          var src = event && event.filename ? String(event.filename) : '';
+          var stack = event && event.error && event.error.stack ? String(event.error.stack) : '';
+          if (
+            msg.indexOf('Cannot set property fetch') !== -1 ||
+            msg.indexOf('chrome-extension://') !== -1 ||
+            src.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('chrome-extension://') !== -1 ||
+            msg.indexOf('eppiocemhmnlbhjplcgkofciiegomcon') !== -1
+          ) {
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            if (event.preventDefault) event.preventDefault();
+            return true;
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function(event) {
+          var reason = event && event.reason;
+          var msg = reason && reason.message ? String(reason.message) : String(reason || '');
+          var stack = reason && reason.stack ? String(reason.stack) : '';
+          if (
+            msg.indexOf('Cannot set property fetch') !== -1 ||
+            msg.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('chrome-extension://') !== -1 ||
+            msg.indexOf('eppiocemhmnlbhjplcgkofciiegomcon') !== -1
+          ) {
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+            if (event.preventDefault) event.preventDefault();
+          }
+        }, true);
+      })();
+    </script>
     <meta name="theme-color" content="#141414" />
     <meta name="google-site-verification" content="lA274MyMvk4fECrwcKC5MNLHaR6wyU8q-gmazToz3R4" />
     <meta name="p:domain_verify" content="a484d331e656f83d1438c2508b493705"/>
