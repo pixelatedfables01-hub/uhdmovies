@@ -1,7 +1,9 @@
+'use client';
+
 import { ViewState, MediaItem } from '../types';
 import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
@@ -49,7 +51,7 @@ export default function HomeView({
     }
   }, []);
 
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleSearchCommit = (query: string) => {
     if (!query.trim()) return;
@@ -57,7 +59,7 @@ export default function HomeView({
     const updatedSearches = [q, ...recentSearches.filter((s) => s !== q)].slice(0, 5);
     setRecentSearches(updatedSearches);
     localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
-    navigate(`/discover?q=${encodeURIComponent(q)}`);
+    router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
   // Real-time movie title suggestions computed synchronously on every keystroke

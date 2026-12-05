@@ -1,3 +1,5 @@
+'use client';
+
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
@@ -9,23 +11,23 @@ import de from './locales/de.json';
 
 const resources = {
   US: { translation: en },
-  GB: { translation: en }, // UK English uses the same base translation
+  GB: { translation: en },
   LK: { translation: si },
   ES: { translation: es },
-  DE: { translation: de }
-  // We can add FR, IT, PT, NL, SE json files later, 
-  // for now they will fallback to US English.
+  DE: { translation: de },
 };
 
-i18n
-  .use(LanguageDetector)
-  .use(initReactI18next)
-  .init({
+if (!i18n.isInitialized) {
+  if (typeof window !== 'undefined') {
+    i18n.use(LanguageDetector);
+  }
+  i18n.use(initReactI18next).init({
     resources,
-    fallbackLng: 'US', // default language
+    fallbackLng: 'US',
     interpolation: {
-      escapeValue: false, // react already safes from xss
+      escapeValue: false,
     },
   });
+}
 
 export default i18n;

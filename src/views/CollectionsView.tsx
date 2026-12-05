@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useCollectionsData, useMediaData } from '../firebase';
 import { MovieCollection, MediaItem } from '../types';
 import { Layers, Sparkles, Film, Search, ArrowRight, Star, Clapperboard, ChevronRight } from 'lucide-react';
@@ -131,7 +133,7 @@ export default function CollectionsView({ onSelectMedia }: CollectionsViewProps)
                 return (
                   <Link
                     key={col.id}
-                    to={`/collection/${col.slug}`}
+                    href={`/collections/${col.slug}`}
                     className="group relative rounded-2xl overflow-hidden border border-white/10 bg-[#161618] hover:border-red-500/50 transition-all duration-300 hover:shadow-2xl hover:shadow-red-600/10 flex flex-col"
                   >
                     {/* Backdrop Image Banner */}
@@ -202,7 +204,7 @@ export default function CollectionsView({ onSelectMedia }: CollectionsViewProps)
                 return (
                   <Link
                     key={col.id}
-                    to={`/collection/${col.slug}`}
+                    href={`/collections/${col.slug}`}
                     className="group flex flex-col rounded-2xl overflow-hidden bg-[#161618] border border-white/10 hover:border-red-500/40 transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
                   >
                     <div className="relative aspect-[16/10] overflow-hidden bg-[#1f1f23]">

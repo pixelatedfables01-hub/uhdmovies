@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from "react";
 import { MediaItem } from "../../types";
 import {
@@ -726,7 +728,7 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
         setFormData((prev) => ({ ...prev, [field]: url }));
         toast.success("Image auto-compressed and uploaded in WebP format!", { id: toastId });
       } catch (err: any) {
-        toast.error("Failed to upload image.", { id: toastId });
+        toast.error(err?.message || "Failed to upload image.", { id: toastId });
       } finally {
         setUploadingImage(null);
         e.target.value = "";

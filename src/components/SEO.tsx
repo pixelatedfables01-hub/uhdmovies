@@ -1,4 +1,6 @@
-import { Helmet } from 'react-helmet-async';
+'use client';
+
+import { useEffect } from 'react';
 import { MediaItem } from '../types';
 
 interface SEOProps {
@@ -174,39 +176,20 @@ export default function SEO({ title, description, type = 'website', item, url, k
     };
   }
 
+  useEffect(() => {
+    if (formattedTitle) {
+      document.title = formattedTitle;
+    }
+  }, [formattedTitle]);
+
   return (
-    <Helmet>
-      {/* Primary Meta Tags */}
-      <title>{formattedTitle}</title>
-      <meta name="title" content={formattedTitle} />
-      <meta name="description" content={formattedDescription} />
-      <meta name="keywords" content={formattedKeywords.join(', ')} />
-      <meta name="robots" content={item?.robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
-      {(item?.canonicalUrl || currentUrl) && <link rel="canonical" href={item?.canonicalUrl || currentUrl} />}
-
-      {/* Open Graph / Facebook */}
-      <meta property="og:type" content={type} />
-      <meta property="og:title" content={formattedTitle} />
-      <meta property="og:description" content={formattedDescription} />
-      <meta property="og:site_name" content={siteName} />
-      {currentUrl && <meta property="og:url" content={currentUrl} />}
-      <meta property="og:image" content={image || item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
-      <meta property="og:logo" content="https://moviezen.me/logo.png" />
-
-      {/* Twitter */}
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={formattedTitle} />
-      <meta name="twitter:description" content={formattedDescription} />
-      {currentUrl && <meta name="twitter:url" content={currentUrl} />}
-      <meta name="twitter:image" content={image || item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
-
-      {/* JSON-LD Schema */}
+    <>
       {schemaData && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }} />
       )}
       {breadcrumbSchema && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       )}
-    </Helmet>
+    </>
   );
 }

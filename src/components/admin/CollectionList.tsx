@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { MediaCollection } from '../../types';
 import { Layers, Plus, Search, Edit2, Trash2, ExternalLink, Sparkles, Film } from 'lucide-react';

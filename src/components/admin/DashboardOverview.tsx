@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useMemo } from "react";
 import { MediaItem } from "../../types";
 import { Film, Tv, PlayCircle, TrendingUp } from "lucide-react";

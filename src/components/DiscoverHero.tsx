@@ -1,7 +1,9 @@
+'use client';
+
 import { useState, useEffect, useCallback } from "react";
 import { MediaItem } from "../types";
 import { ChevronLeft, ChevronRight, Play, Bookmark, Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import { channelsData } from "../data";
 import { motion, AnimatePresence } from "motion/react";
 import { useSiteSettings, useAuth } from "../firebase";
@@ -21,7 +23,7 @@ export default function DiscoverHero({
 }: DiscoverHeroProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const navigate = useNavigate();
+  const router = useRouter();
   const { settings } = useSiteSettings();
   const { user } = useAuth();
   const { isInWatchlist, toggleWatchlist } = useWatchlist(user);
@@ -146,7 +148,7 @@ export default function DiscoverHero({
                                 window.focus();
                               }
                             }
-                            navigate(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`);
+                            router.push(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`);
                           }}
                           className="bg-white hover:bg-[#222222] hover:text-white text-black px-6 py-3 rounded-full flex items-center justify-center gap-2 font-black transition-all duration-300 hover:scale-105 active:scale-95 shadow-xl w-full sm:w-auto text-sm"
                         >

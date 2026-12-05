@@ -1,5 +1,7 @@
+'use client';
+
 import { ChevronDown } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import SectionHeader from "../components/SectionHeader";
 import MovieCard from "../components/MovieCard";
 import HeroCarousel from "../components/HeroCarousel";
@@ -85,7 +87,7 @@ export default function TvSeriesView({
   }, [combined, searchTerm, quality, genre, year, rating, country, network]);
 
   // Reset page when filters change
-  useMemo(() => {
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, quality, genre, year, rating, country, network]);
 

@@ -1,7 +1,8 @@
+'use client';
+
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ChevronRight, Home } from 'lucide-react';
-import { Helmet } from 'react-helmet-async';
 
 interface BreadcrumbsProps {
   items: {
@@ -26,15 +27,14 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
 
   return (
     <>
-      <Helmet>
-        <script type="application/ld+json">
-          {JSON.stringify(schemaOrg)}
-        </script>
-      </Helmet>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }}
+      />
       <nav className="flex items-center text-sm text-gray-500 mb-6 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide" aria-label="Breadcrumb">
         <ol className="flex items-center space-x-2">
           <li>
-            <Link to="/" className="hover:text-red-600 transition-colors flex items-center">
+            <Link href="/" className="hover:text-red-600 transition-colors flex items-center">
               <Home className="w-4 h-4" />
               <span className="sr-only">Home</span>
             </Link>
@@ -44,7 +44,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
             <li key={index} className="flex items-center">
               <ChevronRight className="w-4 h-4 mx-1 flex-shrink-0" />
               {item.path && index !== items.length - 1 ? (
-                <Link to={item.path} className="hover:text-red-600 transition-colors">
+                <Link href={item.path} className="hover:text-red-600 transition-colors">
                   {item.label}
                 </Link>
               ) : (

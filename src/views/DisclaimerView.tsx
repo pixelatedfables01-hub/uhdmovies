@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import SEO from '../components/SEO';
 import ObfuscatedEmail from '../components/ObfuscatedEmail';

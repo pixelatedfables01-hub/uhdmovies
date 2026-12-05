@@ -1,3 +1,6 @@
+'use client';
+
+import toast from "react-hot-toast";
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { saveFormSubmission, auth, firebaseAuth } from "../firebase";
@@ -27,6 +30,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(firebaseAuth, provider);
+      toast.success("Signed in with Google!");
       onClose();
     } catch (error: any) {
       console.warn("Firebase Google Sign-In attempt:", error);
@@ -36,11 +40,11 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       } catch (err: any) {
         console.error("Google Sign-In Error", err);
         if (window.self !== window.top) {
-          alert(
+          toast.error(
             'Login popup may be blocked inside iframe. Please open the app in a new tab to sign in with Google.',
           );
         } else {
-          alert(
+          toast.error(
             error.message || "Failed to sign in with Google.",
           );
         }
@@ -63,7 +67,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           }
         });
         if (error) throw error;
-        alert("Registration successful!");
+        toast.success("Registration successful!");
       } else {
         const { error } = await auth.signInWithPassword({
           email: usernameOrEmail,
@@ -72,12 +76,12 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         if (error) throw error;
         // Also save form submission for tracking if needed
         await saveFormSubmission(usernameOrEmail).catch(console.error);
-        alert("Login successful!");
+        toast.success("Login successful!");
       }
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err.message || "Failed to authenticate");
+      toast.error(err.message || "Failed to authenticate");
     } finally {
       setIsSubmitting(false);
     }

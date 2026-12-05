@@ -1,11 +1,13 @@
+'use client';
+
 import { ChevronDown, RotateCcw, Filter, X } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import MovieCard from "../components/MovieCard";
 import SectionHeader from "../components/SectionHeader";
 import DiscoverHero from "../components/DiscoverHero";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useSearchParams, useRouter } from "next/navigation";
 import SEO from "../components/SEO";
 import PopularOfWeek from "../components/PopularOfWeek";
 
@@ -25,15 +27,16 @@ export default function DiscoverView({
   loadingMore,
 }: DiscoverViewProps) {
   const { t } = useTranslation();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const searchParams = new URLSearchParams(location.search);
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const queryParam = searchParams.get('q') || "";
+  const genreParam = searchParams.get('genre') || "All";
+  const yearParam = searchParams.get('year') || "All";
   
   const [mediaType, setMediaType] = useState<string>("All");
   const [quality, setQuality] = useState("All");
-  const [genre, setGenre] = useState(location.state?.genre || "All");
-  const [year, setYear] = useState(location.state?.year || "All");
+  const [genre, setGenre] = useState(genreParam);
+  const [year, setYear] = useState(yearParam);
   const [rating, setRating] = useState(0);
   const [country, setCountry] = useState("All");
   const [network, setNetwork] = useState("All");
@@ -103,8 +106,8 @@ export default function DiscoverView({
     setRating(0);
     setCountry("All");
     setNetwork("All");
-    if (queryParam) {
-      navigate('/discover');
+    if (queryParam || genreParam !== "All" || yearParam !== "All") {
+      router.push('/discover');
     }
   };
 
@@ -150,7 +153,7 @@ export default function DiscoverView({
   }, [mediaType, quality, genre, year, rating, country, network, customMedia, queryParam]);
 
   // Reset page when any filter changes
-  useMemo(() => {
+  useEffect(() => {
     setCurrentPage(1);
   }, [mediaType, quality, genre, year, rating, country, network, queryParam]);
 
@@ -205,7 +208,7 @@ export default function DiscoverView({
             </p>
           </div>
           <button
-            onClick={() => navigate('/discover')}
+            onClick={() => router.push('/discover')}
             className="px-4 py-2 bg-[#222222] hover:bg-[#333333] text-gray-300 hover:text-white rounded-lg text-xs font-bold transition-colors flex items-center gap-2 border border-white/10"
           >
             <X className="w-4 h-4" /> Clear Search

@@ -1,15 +1,122 @@
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { Key, Save, Sparkles, AlertCircle, Film, Link as LinkIcon } from 'lucide-react';
-import { useSiteSettings, saveSiteSettings } from '../../firebase';
+import {
+  Key,
+  Save,
+  Sparkles,
+  AlertCircle,
+  Film,
+  Link as LinkIcon,
+  Database,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import {
+  useSiteSettings,
+  saveSiteSettings,
+  testSupabaseConnection,
+  SupabaseDiagnostics,
+  supabaseProjectHost,
+  isUsingCustomSupabaseEnv,
+} from '../../firebase';
+
+const SUPABASE_ADMIN_SQL = `-- Run in Supabase Dashboard -> SQL Editor
+CREATE TABLE IF NOT EXISTS public.media (
+  id text PRIMARY KEY, title text NOT NULL, type text NOT NULL,
+  image_url text, rating text, year text, quality text, genre text,
+  country text, network text, description text, cast_list jsonb,
+  seasons jsonb, featured boolean DEFAULT false, trending boolean DEFAULT false,
+  custom_slug text, stream_url text, banner_url text, downloads jsonb,
+  players jsonb, subtitles jsonb, created_at timestamptz DEFAULT now()
+);
+ALTER TABLE public.media ADD COLUMN IF NOT EXISTS banner_url text;
+ALTER TABLE public.media ADD COLUMN IF NOT EXISTS downloads jsonb;
+ALTER TABLE public.media ADD COLUMN IF NOT EXISTS players jsonb;
+ALTER TABLE public.media ADD COLUMN IF NOT EXISTS subtitles jsonb;
+
+CREATE TABLE IF NOT EXISTS public.collections (
+  id text PRIMARY KEY, title text NOT NULL, slug text NOT NULL,
+  description text DEFAULT '', backdrop_url text DEFAULT '', poster_url text DEFAULT '',
+  category text DEFAULT 'Curated', featured boolean DEFAULT false,
+  item_ids jsonb DEFAULT '[]'::jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.settings (
+  id text PRIMARY KEY, ad_direct_link text, created_at timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.reports (
+  id text PRIMARY KEY, user_id text, media_item_id text, reason text,
+  details text, status text DEFAULT 'pending', created_at timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.submissions (
+  id text PRIMARY KEY, username_or_email text, user_id text, created_at timestamptz DEFAULT now()
+);
+
+ALTER TABLE public.media ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.collections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow all actions on media" ON public.media;
+CREATE POLICY "Allow all actions on media" ON public.media FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on collections" ON public.collections;
+CREATE POLICY "Allow all actions on collections" ON public.collections FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on settings" ON public.settings;
+CREATE POLICY "Allow all actions on settings" ON public.settings FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on reports" ON public.reports;
+CREATE POLICY "Allow all actions on reports" ON public.reports FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on submissions" ON public.submissions;
+CREATE POLICY "Allow all actions on submissions" ON public.submissions FOR ALL USING (true) WITH CHECK (true);
+
+INSERT INTO storage.buckets (id, name, public) VALUES ('files', 'files', true) ON CONFLICT (id) DO NOTHING;
+DROP POLICY IF EXISTS "Public read access for files" ON storage.objects;
+CREATE POLICY "Public read access for files" ON storage.objects FOR SELECT USING (bucket_id = 'files');
+DROP POLICY IF EXISTS "Allow upload to files bucket" ON storage.objects;
+CREATE POLICY "Allow upload to files bucket" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'files');`;
 
 export default function AdminSettings() {
   const [aiApiKeys, setAiApiKeys] = useState('');
   const [aiModel, setAiModel] = useState('gemini-2.5-flash');
   const [tmdbApiKey, setTmdbApiKey] = useState('');
-  
-  const { settings, loading: settingsLoading } = useSiteSettings();
+
+  const { settings, loading: settingsLoading, refresh: refreshSettings } = useSiteSettings();
   const [adDirectLink, setAdDirectLink] = useState('');
+
+  const [diagnostics, setDiagnostics] = useState<SupabaseDiagnostics | null>(null);
+  const [checkingSupabase, setCheckingSupabase] = useState(false);
+  const [showSql, setShowSql] = useState(false);
+
+  const runSupabaseCheck = useCallback(async (showToast = false) => {
+    setCheckingSupabase(true);
+    try {
+      const result = await testSupabaseConnection();
+      setDiagnostics(result);
+      if (showToast) {
+        if (result.connected) {
+          toast.success('All Supabase tables and storage are connected!');
+        } else {
+          toast.error('Some Supabase tables or storage need setup.');
+        }
+      }
+    } catch (err: any) {
+      if (showToast) {
+        toast.error(err?.message || 'Supabase connection test failed');
+      }
+    } finally {
+      setCheckingSupabase(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    runSupabaseCheck(false);
+  }, [runSupabaseCheck]);
 
   useEffect(() => {
     if (!settingsLoading) {
@@ -22,7 +129,6 @@ export default function AdminSettings() {
     if (keys) {
       setAiApiKeys(keys);
     } else {
-      // Migrate old keys
       const oldOpenRouter = localStorage.getItem('OPENROUTER_API_KEY');
       const oldGemini = localStorage.getItem('GEMINI_API_KEY');
       if (oldGemini) setAiApiKeys(oldGemini);
@@ -44,14 +150,14 @@ export default function AdminSettings() {
   }, []);
 
   const handleSaveToken = () => {
-    const keysToSave = aiApiKeys.split(',').map(k => k.trim()).filter(k => k);
+    const keysToSave = aiApiKeys.split(',').map((k) => k.trim()).filter((k) => k);
     if (keysToSave.length === 0) {
       localStorage.removeItem('AI_API_KEYS');
       localStorage.removeItem('AI_MODEL');
       toast.success('AI API Keys removed.');
       return;
     }
-    
+
     localStorage.setItem('AI_API_KEYS', keysToSave.join(','));
     localStorage.setItem('AI_MODEL', aiModel.trim() || 'gemini-2.5-flash');
     toast.success('AI API Keys & Model saved successfully!');
@@ -67,10 +173,113 @@ export default function AdminSettings() {
     toast.success('TMDB API Key saved successfully!');
   };
 
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_ADMIN_SQL);
+      toast.success('Supabase Setup SQL copied to clipboard!');
+    } catch {
+      toast.error('Unable to copy automatically — select the SQL block manually.');
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-black text-white uppercase tracking-tight">System Settings</h2>
+      </div>
+
+      {/* Supabase Connection & Schema Diagnostics Card */}
+      <div className="bg-[#111111] border border-[#2a2a2a] rounded-2xl p-6 md:p-8">
+        <div className="flex flex-col gap-5 max-w-3xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Database className="w-5 h-5 text-emerald-400" />
+                Supabase Database &amp; Storage Connection
+              </h3>
+              <p className="text-sm text-gray-400 mt-1">
+                Active project: <span className="text-gray-200 font-mono">{supabaseProjectHost}</span>{' '}
+                <span className="text-xs text-gray-500">
+                  ({isUsingCustomSupabaseEnv ? 'Environment Variable Config' : 'Default Project Config'})
+                </span>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => runSupabaseCheck(true)}
+              disabled={checkingSupabase}
+              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-2 whitespace-nowrap self-start sm:self-auto"
+            >
+              <RefreshCw className={`w-4 h-4 ${checkingSupabase ? 'animate-spin' : ''}`} />
+              {checkingSupabase ? 'Testing...' : 'Test Connection'}
+            </button>
+          </div>
+
+          {diagnostics && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {diagnostics.resources.map((res) => (
+                <div
+                  key={res.name}
+                  className={`p-3 rounded-xl border text-xs flex flex-col gap-1 ${
+                    res.ok
+                      ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-300'
+                      : 'bg-red-500/5 border-red-500/25 text-red-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span className="font-mono">{res.name}</span>
+                    {res.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    )}
+                  </div>
+                  <div className="text-[11px] opacity-80 truncate" title={res.error || undefined}>
+                    {res.ok
+                      ? res.name.startsWith('storage:')
+                        ? 'Bucket ready'
+                        : `${res.count ?? 0} records`
+                      : res.error || 'Unavailable'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="bg-[#18181b] border border-[#2a2a2a] rounded-xl p-4 text-xs text-gray-300 space-y-2">
+            <p>
+              To connect your own Supabase project, set{' '}
+              <code className="text-emerald-300 font-mono">NEXT_PUBLIC_SUPABASE_URL</code>,{' '}
+              <code className="text-emerald-300 font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and{' '}
+              <code className="text-emerald-300 font-mono">NEXT_PUBLIC_ADMIN_EMAILS</code> in your
+              environment secrets, then run the setup SQL in your Supabase SQL Editor.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSql((prev) => !prev)}
+                className="px-3 py-1.5 bg-[#222222] hover:bg-[#2a2a2a] rounded-lg font-semibold text-white flex items-center gap-1.5 transition-colors"
+              >
+                {showSql ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {showSql ? 'Hide Setup SQL' : 'View Setup SQL'}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopySql}
+                className="px-3 py-1.5 bg-[#222222] hover:bg-[#2a2a2a] rounded-lg font-semibold text-emerald-300 flex items-center gap-1.5 transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy Setup SQL
+              </button>
+            </div>
+            {showSql && (
+              <pre className="mt-3 p-3 bg-black/70 border border-[#2a2a2a] rounded-lg text-[11px] text-gray-300 font-mono overflow-x-auto max-h-64">
+                {SUPABASE_ADMIN_SQL}
+              </pre>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="bg-[#111111] border border-[#2a2a2a] rounded-2xl p-6 md:p-8">
@@ -81,7 +290,9 @@ export default function AdminSettings() {
               AI Integration
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Provide AI API keys (Google Gemini or OpenRouter) to enable automatic SEO content generation. For Gemini free tier, you can provide multiple keys separated by commas, and the system will automatically rotate them if one runs out of credits/quota.
+              Provide AI API keys (Google Gemini or OpenRouter) to enable automatic SEO content generation. For Gemini
+              free tier, you can provide multiple keys separated by commas, and the system will automatically rotate
+              them if one runs out of credits/quota.
             </p>
           </div>
 
@@ -89,7 +300,8 @@ export default function AdminSettings() {
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="text-sm">
               <strong className="font-bold block mb-1">Important Note:</strong>
-              Your API keys are stored securely in your browser's local storage and sent directly to Google or OpenRouter endpoints.
+              Your API keys are stored in your browser&apos;s local storage and sent directly to Google or OpenRouter
+              endpoints.
             </div>
           </div>
 
@@ -111,10 +323,8 @@ export default function AdminSettings() {
                 />
               </div>
             </div>
-            
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mt-4">
-              AI Model
-            </label>
+
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mt-4">AI Model</label>
             <div className="flex gap-4">
               <div className="relative flex-grow">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -137,10 +347,29 @@ export default function AdminSettings() {
               </button>
             </div>
             <p className="text-xs text-gray-500">
-              Get an API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Google AI Studio</a> or <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">OpenRouter</a>.
+              Get an API key from{' '}
+              <a
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-400 hover:underline"
+              >
+                Google AI Studio
+              </a>{' '}
+              or{' '}
+              <a
+                href="https://openrouter.ai/keys"
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-400 hover:underline"
+              >
+                OpenRouter
+              </a>
+              .
             </p>
           </div>
         </div>
+
         <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -148,14 +377,13 @@ export default function AdminSettings() {
               TMDB API Integration
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Set your TMDB API Key to automatically fetch movie and TV show titles, descriptions, cast, posters, and background images directly from The Movie Database (TMDB).
+              Set your TMDB API Key to automatically fetch movie and TV show titles, descriptions, cast, posters, and
+              background images directly from The Movie Database (TMDB).
             </p>
           </div>
 
           <div className="space-y-4">
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">
-              TMDB API Key
-            </label>
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block">TMDB API Key</label>
             <div className="flex gap-4">
               <div className="relative flex-grow">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -178,11 +406,20 @@ export default function AdminSettings() {
               </button>
             </div>
             <p className="text-xs text-gray-500">
-              Get an API key for free from <a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">TMDB Developers</a>.
+              Get an API key for free from{' '}
+              <a
+                href="https://developer.themoviedb.org/docs/getting-started"
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-400 hover:underline"
+              >
+                TMDB Developers
+              </a>
+              .
             </p>
           </div>
         </div>
-        
+
         <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
@@ -190,7 +427,8 @@ export default function AdminSettings() {
               Ad Monetization (Pop-Under)
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Configure a direct link (e.g., from Monetag) to open automatically in a new tab when users first click anywhere on the page (Pop-under).
+              Configure a direct link (e.g., from Monetag) to open automatically in a new tab when users first click
+              anywhere on the page (Pop-under). Saved directly to Supabase settings.
             </p>
           </div>
 
@@ -215,9 +453,10 @@ export default function AdminSettings() {
                 onClick={async () => {
                   try {
                     await saveSiteSettings({ adDirectLink });
-                    toast.success('Ad Link saved successfully!');
+                    await refreshSettings();
+                    toast.success('Ad Link saved to Supabase!');
                   } catch (e: any) {
-                    console.error("Save error: ", e);
+                    console.error('Save error: ', e);
                     toast.error(`Failed to save Ad Link: ${e.message}`);
                   }
                 }}

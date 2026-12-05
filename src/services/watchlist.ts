@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, useEffect, useCallback } from "react";
 import { MediaItem } from "../types";
 import { 
@@ -33,6 +35,7 @@ function getStorageKey(userId?: string | null): string {
 }
 
 export function getLocalWatchlist(userId?: string | null): MediaItem[] {
+  if (typeof window === 'undefined') return [];
   try {
     const key = getStorageKey(userId);
     const data = localStorage.getItem(key);

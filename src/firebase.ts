@@ -1,17 +1,19 @@
-import { createClient, User } from '@supabase/supabase-js';
-import { useState, useEffect } from 'react';
+'use client';
+
+import { createClient } from '@supabase/supabase-js';
+import { useState, useEffect, useCallback } from 'react';
 import { MediaItem, BlogPost, MovieCollection } from './types';
 import { defaultCollections } from './data/defaultCollections';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { 
-  getFirestore, 
-  doc, 
-  getDocFromServer 
+import {
+  getFirestore,
+  doc,
+  getDocFromServer,
 } from 'firebase/firestore';
-import { 
-  getAuth, 
-  onAuthStateChanged, 
-  signOut as firebaseSignOut 
+import {
+  getAuth,
+  onAuthStateChanged,
+  signOut as firebaseSignOut,
 } from 'firebase/auth';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -55,32 +57,47 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
       emailVerified: firebaseAuth.currentUser?.emailVerified,
       isAnonymous: firebaseAuth.currentUser?.isAnonymous,
       tenantId: firebaseAuth.currentUser?.tenantId,
-      providerInfo: firebaseAuth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
+      providerInfo:
+        firebaseAuth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
     },
     operationType,
-    path
+    path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate connection to Firestore on boot
+// Validate connection to Firestore on boot (browser only)
 async function testFirestoreConnection() {
+  if (typeof window === 'undefined') return;
   try {
     await getDocFromServer(doc(firestoreDb, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn("Firestore connection notice: client appears offline.");
+      console.warn('Firestore connection notice: client appears offline.');
     }
   }
 }
 testFirestoreConnection();
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://haeospomrrhjhkyxyfpq.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU';
+const envSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const envSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseUrl = envSupabaseUrl || 'https://haeospomrrhjhkyxyfpq.supabase.co';
+const supabaseAnonKey =
+  envSupabaseAnonKey ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU';
+
+export const isUsingCustomSupabaseEnv = Boolean(envSupabaseUrl && envSupabaseAnonKey);
+export const supabaseProjectHost = (() => {
+  try {
+    return new URL(supabaseUrl).host;
+  } catch {
+    return supabaseUrl;
+  }
+})();
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -88,140 +105,227 @@ export const auth = supabase.auth;
 export const db = supabase; // Exported for compatibility
 export const storage = supabase.storage;
 
+export interface SupabaseResourceStatus {
+  name: string;
+  ok: boolean;
+  count?: number;
+  error?: string;
+}
+
+export interface SupabaseDiagnostics {
+  connected: boolean;
+  host: string;
+  usingCustomEnv: boolean;
+  checkedAt: string;
+  resources: SupabaseResourceStatus[];
+}
+
+export async function testSupabaseConnection(): Promise<SupabaseDiagnostics> {
+  const tables = ['media', 'collections', 'reports', 'settings'] as const;
+  const resources: SupabaseResourceStatus[] = [];
+
+  for (const table of tables) {
+    try {
+      const { count, error } = await supabase
+        .from(table)
+        .select('id', { count: 'exact', head: true });
+      if (error) {
+        resources.push({
+          name: table,
+          ok: false,
+          error: error.message || 'Table unavailable or permission denied',
+        });
+      } else {
+        resources.push({
+          name: table,
+          ok: true,
+          count: count ?? 0,
+        });
+      }
+    } catch (err: any) {
+      resources.push({
+        name: table,
+        ok: false,
+        error: err?.message || 'Network request failed',
+      });
+    }
+  }
+
+  try {
+    const { data, error } = await supabase.storage.from('files').list('', { limit: 1 });
+    if (error) {
+      resources.push({
+        name: 'storage:files',
+        ok: false,
+        error: error.message || 'Bucket "files" not accessible',
+      });
+    } else {
+      resources.push({
+        name: 'storage:files',
+        ok: true,
+        count: data?.length ?? 0,
+      });
+    }
+  } catch (err: any) {
+    resources.push({
+      name: 'storage:files',
+      ok: false,
+      error: err?.message || 'Storage check failed',
+    });
+  }
+
+  return {
+    connected: resources.every((r) => r.ok),
+    host: supabaseProjectHost,
+    usingCustomEnv: isUsingCustomSupabaseEnv,
+    checkedAt: new Date().toISOString(),
+    resources,
+  };
+}
+
 export async function saveFormSubmission(usernameOrEmail: string) {
-  const { data: { session } } = await supabase.auth.getSession();
-  await supabase.from('submissions').insert({
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const { error } = await supabase.from('submissions').insert({
     id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     username_or_email: usernameOrEmail,
-    user_id: session?.user?.id || null
+    user_id: session?.user?.id || null,
   });
+  if (error) {
+    console.warn('Supabase saveFormSubmission warning:', error.message);
+  }
   return true;
 }
 
 export async function saveReport(mediaItemId: string, reason: string, details?: string) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id || "anonymous";
-  
-  await supabase.from('reports').insert({
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const userId = session?.user?.id || firebaseAuth.currentUser?.uid || 'anonymous';
+
+  const { error } = await supabase.from('reports').insert({
     id: `report_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     user_id: userId,
     media_item_id: mediaItemId,
     reason,
-    details: details || "",
-    status: "pending"
+    details: details || '',
+    status: 'pending',
   });
+  if (error) throw error;
   return true;
 }
 
 export async function saveToWatchlist(mediaItemId: string) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) throw new Error("User must be authenticated to add to watchlist");
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
+  if (!userId) throw new Error('User must be authenticated to add to watchlist');
 
-  await supabase.from('watchlist').insert({
+  const { error } = await supabase.from('watchlist').upsert({
     id: `wl_${userId}_${mediaItemId}`,
     user_id: userId,
-    media_item_id: mediaItemId
+    media_item_id: mediaItemId,
   });
+  if (error) throw error;
   return true;
 }
 
 export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
-  if (!userId) throw new Error("User must be authenticated to favorite an item");
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
+  if (!userId) throw new Error('User must be authenticated to favorite an item');
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
-  
+
   if (isFavorited) {
-    await supabase.from('favorites').delete().eq('id', favoriteId);
+    const { error } = await supabase.from('favorites').delete().eq('id', favoriteId);
+    if (error) throw error;
     return false;
   } else {
-    await supabase.from('favorites').insert({
+    const { error } = await supabase.from('favorites').upsert({
       id: favoriteId,
       user_id: userId,
-      media_item_id: mediaItemId
+      media_item_id: mediaItemId,
     });
+    if (error) throw error;
     return true;
   }
 }
 
 export async function checkIsFavorite(mediaItemId: string) {
-  const { data: { session } } = await supabase.auth.getSession();
-  const userId = session?.user?.id;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
   if (!userId) return false;
-  
+
   const favoriteId = `fav_${userId}_${mediaItemId}`;
-  const { data } = await supabase.from('favorites').select('id').eq('id', favoriteId).single();
+  const { data } = await supabase.from('favorites').select('id').eq('id', favoriteId).maybeSingle();
   return !!data;
+}
+
+function buildSupabaseMediaPayload(mediaData: any) {
+  return {
+    title: mediaData.title,
+    type: mediaData.type || 'MOVIE',
+    image_url: mediaData.imageUrl || '',
+    rating: mediaData.rating || '',
+    year: mediaData.year || '',
+    quality: mediaData.quality || 'HD',
+    genre: mediaData.genre || (Array.isArray(mediaData.genres) ? mediaData.genres[0] || '' : ''),
+    country: mediaData.country || '',
+    network: mediaData.network || '',
+    description: mediaData.description || '',
+    cast_list: Array.isArray(mediaData.cast) ? mediaData.cast : [],
+    seasons: Array.isArray(mediaData.seasons) ? mediaData.seasons : [],
+    featured: Boolean(mediaData.featured),
+    trending: Boolean(mediaData.trending),
+    custom_slug: mediaData.slug || '',
+    stream_url: mediaData.videoUrl || '',
+    banner_url: mediaData.bannerUrl || '',
+    downloads: mediaData.downloads || null,
+    players: mediaData.players || null,
+    // Store extended form fields inside the existing `subtitles` JSONB column so both legacy and upgraded schemas persist everything
+    subtitles: {
+      subtitleUrl: mediaData.subtitleUrl || '',
+      subtitle_vtt: mediaData.subtitle_vtt || '',
+      trailerUrl: mediaData.trailerUrl || '',
+      language: mediaData.language || '',
+      duration: mediaData.duration || '',
+      genres: Array.isArray(mediaData.genres) ? mediaData.genres : [],
+      isUpcoming: Boolean(mediaData.isUpcoming),
+      status: mediaData.status || 'Published',
+      seoTitle: mediaData.seoTitle || '',
+      metaDescription: mediaData.metaDescription || '',
+      keywords: Array.isArray(mediaData.keywords) ? mediaData.keywords : [],
+      articleBody: mediaData.articleBody || '',
+      schemaMarkup: mediaData.schemaMarkup || '',
+    },
+  };
 }
 
 export async function saveMediaItem(mediaData: any) {
   const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-  const itemToSave = {
-    ...mediaData,
-    id: mediaId,
-  };
-  const { error } = await supabase.from('media').insert({
-    id: itemToSave.id,
-    title: itemToSave.title,
-    type: itemToSave.type,
-    image_url: itemToSave.imageUrl,
-    rating: itemToSave.rating,
-    year: itemToSave.year,
-    quality: itemToSave.quality,
-    genre: itemToSave.genre,
-    country: itemToSave.country,
-    network: itemToSave.network,
-    description: itemToSave.description,
-    cast_list: itemToSave.cast,
-    seasons: itemToSave.seasons,
-    featured: itemToSave.featured,
-    trending: itemToSave.trending,
-    custom_slug: itemToSave.slug,
-    stream_url: itemToSave.videoUrl,
-    banner_url: itemToSave.bannerUrl,
-    downloads: itemToSave.downloads,
-    players: itemToSave.players,
-    subtitles: {
-      subtitleUrl: itemToSave.subtitleUrl,
-      subtitle_vtt: itemToSave.subtitle_vtt,
-      trailerUrl: itemToSave.trailerUrl,
-      language: itemToSave.language
-    }
-  });
+  const payload = buildSupabaseMediaPayload(mediaData);
+  const { data, error } = await supabase
+    .from('media')
+    .insert({
+      id: mediaId,
+      ...payload,
+    })
+    .select()
+    .single();
   if (error) throw error;
-  return itemToSave;
+  return data ? mapSupabaseMedia(data) : { ...mediaData, id: mediaId };
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
-  const { error } = await supabase.from('media').update({
-    title: mediaData.title,
-    type: mediaData.type,
-    image_url: mediaData.imageUrl,
-    rating: mediaData.rating,
-    year: mediaData.year,
-    quality: mediaData.quality,
-    genre: mediaData.genre,
-    country: mediaData.country,
-    network: mediaData.network,
-    description: mediaData.description,
-    cast_list: mediaData.cast,
-    seasons: mediaData.seasons,
-    featured: mediaData.featured,
-    trending: mediaData.trending,
-    custom_slug: mediaData.slug,
-    stream_url: mediaData.videoUrl,
-    banner_url: mediaData.bannerUrl,
-    downloads: mediaData.downloads,
-    players: mediaData.players,
-    subtitles: {
-      subtitleUrl: mediaData.subtitleUrl,
-      subtitle_vtt: mediaData.subtitle_vtt,
-      trailerUrl: mediaData.trailerUrl,
-      language: mediaData.language
-    }
-  }).eq('id', mediaId);
+  const payload = buildSupabaseMediaPayload(mediaData);
+  const { error } = await supabase.from('media').update(payload).eq('id', mediaId);
   if (error) throw error;
   return true;
 }
@@ -233,16 +337,23 @@ export async function deleteMediaItem(mediaId: string) {
 }
 
 export async function uploadSubtitleFile(file: File): Promise<string> {
-  const filePath = `subtitles/${Date.now()}_${file.name}`;
-  const { data, error } = await supabase.storage.from('files').upload(filePath, file);
-  if (error) throw error;
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const filePath = `subtitles/${Date.now()}_${safeName}`;
+  const { error } = await supabase.storage.from('files').upload(filePath, file, { upsert: true });
+  if (error) {
+    throw new Error(`Supabase storage upload failed: ${error.message}`);
+  }
   return supabase.storage.from('files').getPublicUrl(filePath).data.publicUrl;
 }
 
 export async function uploadImageFile(file: File): Promise<string> {
-  const filePath = `images/${Date.now()}_${file.name.replace(/\\.[^/.]+$/, "")}.webp`;
-  const { data, error } = await supabase.storage.from('files').upload(filePath, file);
-  if (error) throw error;
+  const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'image';
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
+  const filePath = `images/${Date.now()}_${baseName}.${ext}`;
+  const { error } = await supabase.storage.from('files').upload(filePath, file, { upsert: true });
+  if (error) {
+    throw new Error(`Supabase image upload failed: ${error.message}`);
+  }
   return supabase.storage.from('files').getPublicUrl(filePath).data.publicUrl;
 }
 
@@ -252,36 +363,58 @@ export interface Report {
   mediaItemId: string;
   reason: string;
   details: string;
-  status: "pending" | "reviewed" | "resolved";
+  status: 'pending' | 'reviewed' | 'resolved';
   createdAt: any;
 }
 
 export function useReportsData() {
   const [data, setData] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.from('reports').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-      if (data) {
-        setData(data.map(d => ({
-          id: d.id,
-          userId: d.user_id,
-          mediaItemId: d.media_item_id,
-          reason: d.reason,
-          details: d.details,
-          status: d.status,
-          createdAt: d.created_at
-        } as Report)));
+  const fetchReports = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: rows, error: sbError } = await supabase
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (sbError) {
+        setError(sbError.message);
+      } else if (rows) {
+        setData(
+          rows.map(
+            (d) =>
+              ({
+                id: d.id,
+                userId: d.user_id,
+                mediaItemId: d.media_item_id,
+                reason: d.reason,
+                details: d.details,
+                status: d.status || 'pending',
+                createdAt: d.created_at,
+              }) as Report
+          )
+        );
       }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load reports from Supabase');
+    } finally {
       setLoading(false);
-    });
+    }
   }, []);
 
-  return { data, loading };
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
+
+  return { data, loading, error, refresh: fetchReports };
 }
 
-export async function updateReportStatus(reportId: string, status: "pending" | "reviewed" | "resolved") {
-  await supabase.from('reports').update({ status }).eq('id', reportId);
+export async function updateReportStatus(reportId: string, status: 'pending' | 'reviewed' | 'resolved') {
+  const { error } = await supabase.from('reports').update({ status }).eq('id', reportId);
+  if (error) throw error;
   return true;
 }
 
@@ -293,21 +426,42 @@ export interface SiteSettings {
 export function useSiteSettings() {
   const [settings, setSettings] = useState<SiteSettings>({});
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.from('settings').select('*').eq('id', 'global').single().then(({ data }) => {
-      if (data) {
-        setSettings({ adDirectLink: data.ad_direct_link, ...data });
+  const fetchSettings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data, error: sbError } = await supabase
+        .from('settings')
+        .select('*')
+        .eq('id', 'global')
+        .maybeSingle();
+      if (sbError) {
+        setError(sbError.message);
+      } else if (data) {
+        setSettings({ adDirectLink: data.ad_direct_link || '', ...data });
       }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load settings from Supabase');
+    } finally {
       setLoading(false);
-    });
+    }
   }, []);
 
-  return { settings, loading };
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
+  return { settings, loading, error, refresh: fetchSettings };
 }
 
 export async function saveSiteSettings(settings: Partial<SiteSettings>) {
-  await supabase.from('settings').upsert({ id: 'global', ad_direct_link: settings.adDirectLink });
+  const { error } = await supabase
+    .from('settings')
+    .upsert({ id: 'global', ad_direct_link: settings.adDirectLink ?? '' });
+  if (error) throw error;
+  return true;
 }
 
 export async function getMediaById(id: string) {
@@ -317,43 +471,57 @@ export async function getMediaById(id: string) {
     if (cleanUrl) {
       try {
         const [mRes, tRes] = await Promise.allSettled([
-          fetch(`${cleanUrl}/movie/${rawId}`).then(r => r.ok ? r.json() : null),
-          fetch(`${cleanUrl}/tv_show/${rawId}`).then(r => r.ok ? r.json() : null),
+          fetch(`${cleanUrl}/movie/${rawId}`).then((r) => (r.ok ? r.json() : null)),
+          fetch(`${cleanUrl}/tv_show/${rawId}`).then((r) => (r.ok ? r.json() : null)),
         ]);
-        const post = (mRes.status === 'fulfilled' && mRes.value) ? mRes.value : ((tRes.status === 'fulfilled' && tRes.value) ? tRes.value : null);
+        const post =
+          mRes.status === 'fulfilled' && mRes.value
+            ? mRes.value
+            : tRes.status === 'fulfilled' && tRes.value
+              ? tRes.value
+              : null;
         if (post) return mapWordPressMedia(post);
       } catch (err) {
-        console.warn("WP getMediaById error:", err);
+        console.warn('WP getMediaById error:', err);
       }
     }
   }
 
-  const { data } = await supabase.from('media').select('*').eq('id', id).single();
+  const { data } = await supabase.from('media').select('*').eq('id', id).maybeSingle();
   return data ? mapSupabaseMedia(data) : null;
 }
 
 export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
-  const { count } = await supabase.from('media').select('*', { count: 'exact', head: true }).eq('type', type).eq('title', title).eq('year', year);
+  const { count, error } = await supabase
+    .from('media')
+    .select('*', { count: 'exact', head: true })
+    .eq('type', type)
+    .eq('title', title)
+    .eq('year', year);
+  if (error) {
+    console.warn('Duplicate check warning:', error.message);
+    return false;
+  }
   return (count || 0) > 0;
 }
 
 export async function getMediaBySlug(slug: string) {
-  const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).single();
+  const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
   if (data) return mapSupabaseMedia(data);
 
   if (WP_API_URL) {
     try {
       const cleanUrl = WP_API_URL.replace(/\/+$/, '');
       const [mRes, tRes] = await Promise.allSettled([
-        fetch(`${cleanUrl}/movie?slug=${encodeURIComponent(slug)}`).then(r => r.ok ? r.json() : []),
-        fetch(`${cleanUrl}/tv_show?slug=${encodeURIComponent(slug)}`).then(r => r.ok ? r.json() : [])
+        fetch(`${cleanUrl}/movie?slug=${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : [])),
+        fetch(`${cleanUrl}/tv_show?slug=${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : [])),
       ]);
       const mList = mRes.status === 'fulfilled' && Array.isArray(mRes.value) ? mRes.value : [];
       const tList = tRes.status === 'fulfilled' && Array.isArray(tRes.value) ? tRes.value : [];
       const post = mList[0] || tList[0];
       if (post) return mapWordPressMedia(post);
     } catch (err) {
-      console.warn("WP getMediaBySlug error:", err);
+      console.warn('WP getMediaBySlug error:', err);
     }
   }
 
@@ -361,13 +529,24 @@ export async function getMediaBySlug(slug: string) {
 }
 
 export async function getRelatedMedia(type: string, genre: string, excludeId: string) {
-  const { data: q1 } = await supabase.from('media').select('*').eq('type', type).eq('genre', genre).neq('id', excludeId).limit(15);
-  let related = (q1 || []).map(mapSupabaseMedia);
+  const { data: q1 } = await supabase
+    .from('media')
+    .select('*')
+    .eq('type', type)
+    .eq('genre', genre)
+    .neq('id', excludeId)
+    .limit(15);
+  const related = (q1 || []).map(mapSupabaseMedia);
 
   if (related.length < 5) {
-    const { data: q2 } = await supabase.from('media').select('*').eq('type', type).neq('id', excludeId).limit(15);
+    const { data: q2 } = await supabase
+      .from('media')
+      .select('*')
+      .eq('type', type)
+      .neq('id', excludeId)
+      .limit(15);
     const more = (q2 || []).map(mapSupabaseMedia);
-    const existingIds = new Set(related.map(r => r.id));
+    const existingIds = new Set(related.map((r) => r.id));
     for (const m of more) {
       if (!existingIds.has(m.id)) {
         related.push(m);
@@ -379,45 +558,78 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
   return related.slice(0, 10);
 }
 
-export const mapSupabaseMedia = (d: any): MediaItem => ({
-  id: d.id,
-  title: d.title || "Untitled",
-  type: d.type || "MOVIE",
-  imageUrl: d.image_url || "",
-  rating: d.rating || "",
-  year: d.year || "",
-  quality: d.quality || "HD",
-  genre: d.genre || "",
-  country: d.country || "",
-  network: d.network || "",
-  description: d.description || "",
-  cast: d.cast_list || [],
-  seasons: d.seasons || [],
-  featured: d.featured || false,
-  trending: d.trending || false,
-  slug: d.custom_slug || "",
-  videoUrl: d.stream_url || "",
-  bannerUrl: d.banner_url || "",
-  downloads: d.downloads || undefined,
-  players: d.players || undefined,
-  subtitleUrl: d.subtitles?.subtitleUrl || "",
-  subtitle_vtt: d.subtitles?.subtitle_vtt || "",
-  trailerUrl: d.subtitles?.trailerUrl || "",
-  language: d.subtitles?.language || ""
-});
+export const mapSupabaseMedia = (d: any): MediaItem => {
+  const extra = d.subtitles && typeof d.subtitles === 'object' ? d.subtitles : {};
+  const normalizedType: 'MOVIE' | 'TV' =
+    d.type === 'TV' || d.type === 'TV_SHOW' ? 'TV' : 'MOVIE';
+  const genres =
+    Array.isArray(d.genres) && d.genres.length > 0
+      ? d.genres
+      : Array.isArray(extra.genres) && extra.genres.length > 0
+        ? extra.genres
+        : d.genre
+          ? String(d.genre)
+              .split(',')
+              .map((g) => g.trim())
+              .filter(Boolean)
+          : [];
+
+  return {
+    id: d.id,
+    title: d.title || 'Untitled',
+    type: normalizedType,
+    imageUrl: d.image_url || '',
+    rating: d.rating || '',
+    year: d.year || '',
+    quality: d.quality || 'HD',
+    genre: d.genre || genres[0] || '',
+    genres,
+    country: d.country || '',
+    network: d.network || '',
+    description: d.description || '',
+    duration: d.duration || extra.duration || '',
+    cast: d.cast_list || [],
+    seasons: d.seasons || [],
+    featured: Boolean(d.featured),
+    trending: Boolean(d.trending),
+    isUpcoming: Boolean(d.is_upcoming ?? extra.isUpcoming),
+    status: (d.status || extra.status || 'Published') as 'Published' | 'Draft',
+    slug: d.custom_slug || '',
+    videoUrl: d.stream_url || '',
+    bannerUrl: d.banner_url || '',
+    downloads: d.downloads || undefined,
+    players: d.players || undefined,
+    subtitleUrl: extra.subtitleUrl || '',
+    subtitle_vtt: extra.subtitle_vtt || '',
+    trailerUrl: extra.trailerUrl || '',
+    language: extra.language || '',
+    seoTitle: d.seo_title || extra.seoTitle || '',
+    metaDescription: d.meta_description || extra.metaDescription || '',
+    keywords: Array.isArray(d.keywords)
+      ? d.keywords
+      : Array.isArray(extra.keywords)
+        ? extra.keywords
+        : undefined,
+    articleBody: d.article_body || extra.articleBody || '',
+    schemaMarkup: d.schema_markup || extra.schemaMarkup || '',
+    createdAt: d.created_at || undefined,
+  };
+};
 
 export const mapWordPressMedia = (post: any): MediaItem => {
   const meta = post.cinemax_data || {};
   const seo = meta.seo || {};
   const isMovie = post.type === 'movie' || !post.type || post.type === 'post';
-  const rawDesc = post.content?.rendered || post.excerpt?.rendered || "";
+  const rawDesc = post.content?.rendered || post.excerpt?.rendered || '';
   const cleanDesc = rawDesc.replace(/<[^>]+>/g, '').trim();
 
-  // Extract focus keywords from Rank Math or meta
   let keywords: string[] | undefined = undefined;
   if (seo.focus_keyword) {
     if (typeof seo.focus_keyword === 'string') {
-      keywords = seo.focus_keyword.split(',').map((k: string) => k.trim()).filter(Boolean);
+      keywords = seo.focus_keyword
+        .split(',')
+        .map((k: string) => k.trim())
+        .filter(Boolean);
     } else if (Array.isArray(seo.focus_keyword)) {
       keywords = seo.focus_keyword;
     }
@@ -425,50 +637,59 @@ export const mapWordPressMedia = (post: any): MediaItem => {
 
   return {
     id: `wp_${post.id}`,
-    title: post.title?.rendered ? post.title.rendered.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_: any, n: string) => String.fromCharCode(Number(n))) : (post.title || "Untitled"),
-    type: isMovie ? "MOVIE" : "TV",
-    imageUrl: meta.poster_url || meta.banner_url || "",
-    rating: meta.rating || "7.8",
-    year: String(meta.year || ""),
-    quality: meta.quality || "HD",
-    genre: Array.isArray(meta.genres) ? meta.genres.join(', ') : (meta.genres || ""),
-    country: meta.country || "",
-    network: meta.network || "",
+    title: post.title?.rendered
+      ? post.title.rendered
+          .replace(/<[^>]+>/g, '')
+          .replace(/&#(\d+);/g, (_: any, n: string) => String.fromCharCode(Number(n)))
+      : post.title || 'Untitled',
+    type: isMovie ? 'MOVIE' : 'TV',
+    imageUrl: meta.poster_url || meta.banner_url || '',
+    rating: meta.rating || '7.8',
+    year: String(meta.year || ''),
+    quality: meta.quality || 'HD',
+    genre: Array.isArray(meta.genres) ? meta.genres.join(', ') : meta.genres || '',
+    country: meta.country || '',
+    network: meta.network || '',
     description: cleanDesc,
-    cast: typeof meta.cast === 'string' ? meta.cast.split(',').map((s: string) => s.trim()) : (meta.cast || []),
+    cast:
+      typeof meta.cast === 'string'
+        ? meta.cast.split(',').map((s: string) => s.trim())
+        : meta.cast || [],
     seasons: meta.seasons || [],
     featured: !!meta.featured,
     trending: !!meta.trending,
     slug: post.slug || `wp-${post.id}`,
-    videoUrl: meta.servers?.player1 || "",
-    bannerUrl: meta.banner_url || meta.poster_url || "",
+    videoUrl: meta.servers?.player1 || '',
+    bannerUrl: meta.banner_url || meta.poster_url || '',
     downloads: meta.downloads || undefined,
-    players: meta.servers ? {
-      player1: meta.servers.player1,
-      player2: meta.servers.player2,
-      player3: meta.servers.player3,
-      player4: meta.servers.player4,
-    } : undefined,
-    trailerUrl: meta.trailer_url || "",
-    language: meta.language || "",
+    players: meta.servers
+      ? {
+          player1: meta.servers.player1,
+          player2: meta.servers.player2,
+          player3: meta.servers.player3,
+          player4: meta.servers.player4,
+        }
+      : undefined,
+    trailerUrl: meta.trailer_url || '',
+    language: meta.language || '',
     seoTitle: seo.title || undefined,
     metaDescription: seo.description || undefined,
     keywords: keywords && keywords.length > 0 ? keywords : undefined,
     canonicalUrl: seo.canonical_url || undefined,
     robots: seo.robots || undefined,
-    schemaMarkup: seo.schema || undefined
+    schemaMarkup: seo.schema || undefined,
   };
 };
 
-const WP_API_URL = import.meta.env.VITE_WP_API_URL;
+const WP_API_URL = process.env.NEXT_PUBLIC_WP_API_URL;
 
 async function fetchFromWordPress(): Promise<MediaItem[]> {
   if (!WP_API_URL) return [];
   try {
     const cleanUrl = WP_API_URL.replace(/\/+$/, '');
     const [moviesRes, tvRes] = await Promise.allSettled([
-      fetch(`${cleanUrl}/movie?per_page=100&_embed`).then(r => r.ok ? r.json() : []),
-      fetch(`${cleanUrl}/tv_show?per_page=100&_embed`).then(r => r.ok ? r.json() : [])
+      fetch(`${cleanUrl}/movie?per_page=100&_embed`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${cleanUrl}/tv_show?per_page=100&_embed`).then((r) => (r.ok ? r.json() : [])),
     ]);
 
     const items: MediaItem[] = [];
@@ -480,7 +701,7 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
     }
     return items;
   } catch (err) {
-    console.warn("WordPress REST API fetch failed:", err);
+    console.warn('WordPress REST API fetch failed:', err);
     return [];
   }
 }
@@ -490,51 +711,65 @@ export function useMediaData(pageSize = 24) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
-  const fetchMedia = async (isLoadMore = false) => {
-    try {
-      if (isLoadMore) setLoadingMore(true);
-      else setLoading(true);
+  const fetchMedia = useCallback(
+    async (isLoadMore = false) => {
+      try {
+        if (isLoadMore) setLoadingMore(true);
+        else setLoading(true);
+        setError(null);
 
-      const currentPage = isLoadMore ? page + 1 : 0;
-      
-      const [sbResults, wpItems] = await Promise.all([
-        supabase
-          .from('media')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1),
-        (!isLoadMore && WP_API_URL) ? fetchFromWordPress() : Promise.resolve([])
-      ]);
-      
-      const rawResults = sbResults.data || [];
-      const sbItems = rawResults.map(mapSupabaseMedia);
+        const currentPage = isLoadMore ? page + 1 : 0;
 
-      const combined = [...wpItems, ...sbItems];
+        const [sbResults, wpItems] = await Promise.all([
+          supabase
+            .from('media')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1),
+          !isLoadMore && WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
+        ]);
 
-      if (sbItems.length < pageSize) setHasMore(false);
-      else setHasMore(true);
+        if (sbResults.error) {
+          setError(sbResults.error.message);
+        }
 
-      if (isLoadMore) {
-        setData(prev => {
-          const newItems = combined.filter(item => !prev.some(p => p.id === item.id || (p.slug && p.slug === item.slug)));
-          return [...prev, ...newItems];
-        });
-        setPage(currentPage);
-      } else {
-        setData(combined);
-        setPage(0);
+        const rawResults = sbResults.data || [];
+        const sbItems = rawResults.map(mapSupabaseMedia);
+
+        const combined = [...wpItems, ...sbItems];
+
+        if (sbItems.length < pageSize) setHasMore(false);
+        else setHasMore(true);
+
+        if (isLoadMore) {
+          setData((prev) => {
+            const newItems = combined.filter(
+              (item) => !prev.some((p) => p.id === item.id || (p.slug && p.slug === item.slug))
+            );
+            return [...prev, ...newItems];
+          });
+          setPage(currentPage);
+        } else {
+          setData(combined);
+          setPage(0);
+        }
+      } catch (err: any) {
+        setError(err?.message || 'Failed to fetch media from Supabase');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
       }
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  };
+    },
+    [page, pageSize]
+  );
 
   useEffect(() => {
-    fetchMedia();
-  }, []);
+    fetchMedia(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageSize]);
 
   const loadMore = () => {
     if (!loadingMore && hasMore) {
@@ -544,84 +779,103 @@ export function useMediaData(pageSize = 24) {
 
   const refresh = () => fetchMedia(false);
 
-  return { data, loading, loadingMore, hasMore, loadMore, refresh };
+  return { data, loading, loadingMore, hasMore, error, loadMore, refresh };
 }
 
 export function useCollectionsData() {
   const [data, setData] = useState<MovieCollection[]>(defaultCollections);
   const [loading, setLoading] = useState(true);
 
-  const fetchCollections = async () => {
+  const fetchCollections = useCallback(async () => {
     setLoading(true);
     try {
-      const { collection: fsCollection, getDocs: fsGetDocs, query: fsQuery } = await import('firebase/firestore');
-      const snap = await fsGetDocs(fsQuery(fsCollection(firestoreDb, 'collections')));
-      if (!snap.empty) {
-        const items: MovieCollection[] = [];
-        snap.forEach(docSnap => {
-          items.push({ id: docSnap.id, ...docSnap.data() } as MovieCollection);
-        });
-        const merged = [...items];
-        for (const def of defaultCollections) {
-          if (!merged.some(m => m.id === def.id || m.slug === def.slug)) {
-            merged.push(def);
-          }
+      const { data: rows, error } = await supabase
+        .from('collections')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && rows && rows.length > 0) {
+        const mapped: MovieCollection[] = rows.map((d: any) => ({
+          id: d.id,
+          title: d.title,
+          slug: d.slug,
+          description: d.description || '',
+          backdropUrl: d.backdrop_url || '',
+          posterUrl: d.poster_url || '',
+          category: d.category || 'Curated',
+          featured: Boolean(d.featured),
+          itemIds: Array.isArray(d.item_ids) ? d.item_ids : [],
+          createdAt: d.created_at,
+          updatedAt: d.updated_at,
+        }));
+        setData(mapped);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('moviezen_collections', JSON.stringify(mapped));
         }
-        setData(merged);
-        localStorage.setItem('moviezen_collections', JSON.stringify(merged));
         setLoading(false);
         return;
       }
     } catch (err) {
-      console.warn("Firestore fetchCollections error, checking local storage:", err);
+      console.warn('Supabase fetchCollections notice:', err);
     }
 
-    const stored = localStorage.getItem('moviezen_collections');
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setData(parsed);
-          setLoading(false);
-          return;
-        }
-      } catch (_) {}
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('moviezen_collections');
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setData(parsed);
+            setLoading(false);
+            return;
+          }
+        } catch (_) {}
+      }
+      localStorage.setItem('moviezen_collections', JSON.stringify(defaultCollections));
     }
 
     setData(defaultCollections);
-    localStorage.setItem('moviezen_collections', JSON.stringify(defaultCollections));
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     fetchCollections();
-  }, []);
+  }, [fetchCollections]);
 
   const saveCollection = async (item: MovieCollection) => {
-    try {
-      const { doc: fsDoc, setDoc: fsSetDoc } = await import('firebase/firestore');
-      await fsSetDoc(fsDoc(firestoreDb, 'collections', item.id), item, { merge: true });
-    } catch (e) {
-      console.warn("Could not save collection to firestore:", e);
-    }
-    setData(prev => {
-      const exists = prev.some(c => c.id === item.id);
-      const next = exists ? prev.map(c => c.id === item.id ? item : c) : [item, ...prev];
-      localStorage.setItem('moviezen_collections', JSON.stringify(next));
+    const { error } = await supabase.from('collections').upsert({
+      id: item.id,
+      title: item.title,
+      slug: item.slug,
+      description: item.description || '',
+      backdrop_url: item.backdropUrl || '',
+      poster_url: item.posterUrl || '',
+      category: item.category || 'Curated',
+      featured: Boolean(item.featured),
+      item_ids: Array.isArray(item.itemIds) ? item.itemIds : [],
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw error;
+
+    setData((prev) => {
+      const exists = prev.some((c) => c.id === item.id);
+      const next = exists ? prev.map((c) => (c.id === item.id ? item : c)) : [item, ...prev];
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('moviezen_collections', JSON.stringify(next));
+      }
       return next;
     });
   };
 
   const deleteCollection = async (id: string) => {
-    try {
-      const { doc: fsDoc, deleteDoc: fsDeleteDoc } = await import('firebase/firestore');
-      await fsDeleteDoc(fsDoc(firestoreDb, 'collections', id));
-    } catch (e) {
-      console.warn("Could not delete collection from firestore:", e);
-    }
-    setData(prev => {
-      const next = prev.filter(c => c.id !== id);
-      localStorage.setItem('moviezen_collections', JSON.stringify(next));
+    const { error } = await supabase.from('collections').delete().eq('id', id);
+    if (error) throw error;
+
+    setData((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('moviezen_collections', JSON.stringify(next));
+      }
       return next;
     });
   };
@@ -631,8 +885,37 @@ export function useCollectionsData() {
 
 export function useBlogData() {
   const [data, setData] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState(false);
-  return { data, loading, refresh: () => {} };
+  const [loading, setLoading] = useState(true);
+
+  const fetchPosts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data: rows } = await supabase
+        .from('blog_posts')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (rows) {
+        setData(
+          rows.map((d: any) => ({
+            id: d.id,
+            title: d.title || '',
+            slug: d.slug || d.id,
+            content: d.content || '',
+            excerpt: d.excerpt || '',
+            coverImage: d.image_url || '',
+            createdAt: d.created_at,
+          }))
+        );
+      }
+    } catch (_) {}
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchPosts();
+  }, [fetchPosts]);
+
+  return { data, loading, refresh: fetchPosts };
 }
 
 export function useAuth() {
@@ -640,13 +923,27 @@ export function useAuth() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const checkAdmin = (email: string | null | undefined) => {
-    const adminEmails = ["moviesclip808@gmail.com", "admin@admin.com"];
-    const adminEmailsConfig = import.meta.env.VITE_ADMIN_EMAILS;
-    if (adminEmailsConfig) {
-      adminEmails.push(...adminEmailsConfig.split(",").map((e: string) => e.trim()));
+  const checkAdmin = (email: string | null | undefined, userObj?: any) => {
+    if (
+      userObj?.app_metadata?.role === 'admin' ||
+      userObj?.app_metadata?.is_admin === true ||
+      userObj?.user_metadata?.role === 'admin'
+    ) {
+      setIsAdmin(true);
+      return;
     }
-    setIsAdmin(!!email && adminEmails.includes(email));
+
+    const adminEmails = ['moviesclip808@gmail.com', 'admin@admin.com'];
+    const adminEmailsConfig = process.env.NEXT_PUBLIC_ADMIN_EMAILS;
+    if (adminEmailsConfig) {
+      adminEmails.push(...adminEmailsConfig.split(',').map((e: string) => e.trim()));
+    }
+    const normalizedEmail = email?.trim().toLowerCase();
+    setIsAdmin(
+      Boolean(
+        normalizedEmail && adminEmails.some((allowed) => allowed.toLowerCase() === normalizedEmail)
+      )
+    );
   };
 
   useEffect(() => {
@@ -665,30 +962,35 @@ export function useAuth() {
           },
         };
         setUser(unifiedUser);
-        checkAdmin(fbUser.email);
+        checkAdmin(fbUser.email, unifiedUser);
         setLoading(false);
       } else {
         // Check Supabase if Firebase user is null
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          if (session?.user) {
-            setUser(session.user);
-            checkAdmin(session.user.email);
-          } else {
-            setUser(null);
-            setIsAdmin(false);
-          }
-          setLoading(false);
-        }).catch(() => {
-          setLoading(false);
-        });
+        supabase.auth
+          .getSession()
+          .then(({ data: { session } }) => {
+            if (session?.user) {
+              setUser(session.user);
+              checkAdmin(session.user.email, session.user);
+            } else {
+              setUser(null);
+              setIsAdmin(false);
+            }
+            setLoading(false);
+          })
+          .catch(() => {
+            setLoading(false);
+          });
       }
     });
 
     // 2. Supabase Auth listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setUser(session.user);
-        checkAdmin(session.user.email);
+        checkAdmin(session.user.email, session.user);
       } else if (!firebaseAuth.currentUser) {
         setUser(null);
         setIsAdmin(false);
@@ -712,4 +1014,3 @@ export async function signOutUser() {
     await supabase.auth.signOut();
   } catch (_) {}
 }
-

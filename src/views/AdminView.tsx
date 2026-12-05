@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { useMediaData, auth } from '../firebase';
+'use client';
+
+import React, { useState, useCallback } from 'react';
+import { useMediaData, supabaseProjectHost } from '../firebase';
 import { useCollections } from '../services/collections';
+import { useAppContext } from '../components/MediaContext';
 import { MediaItem, MediaCollection } from '../types';
-import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers } from 'lucide-react';
+import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers, Database, RefreshCw } from 'lucide-react';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
 import MediaList from '../components/admin/MediaList';
@@ -21,15 +24,33 @@ export default function AdminView() {
   const [addingType, setAddingType] = useState<'MOVIE' | 'TV'>('MOVIE');
   const [editingCollection, setEditingCollection] = useState<MediaCollection | null>(null);
   const [isAddingCollection, setIsAddingCollection] = useState(false);
-  
-  const { data: media, loading, refresh } = useMediaData();
-  const { collections, loading: collectionsLoading, saveCollection, deleteCollection } = useCollections();
+
+  const { refreshMedia } = useAppContext();
+  const { data: media, loading, error: mediaError, refresh: refreshAdminMedia } = useMediaData(1000);
+  const {
+    collections,
+    loading: collectionsLoading,
+    error: collectionsError,
+    refresh: refreshCollections,
+    saveCollection,
+    deleteCollection,
+  } = useCollections();
+
+  const handleRefreshAll = useCallback(() => {
+    refreshAdminMedia();
+    refreshMedia();
+  }, [refreshAdminMedia, refreshMedia]);
 
   if (loading || collectionsLoading) {
-    return <div className="flex-grow flex items-center justify-center p-8 text-white font-bold text-xl">Loading Dashboard...</div>;
+    return (
+      <div className="flex-grow flex items-center justify-center p-8 text-white font-bold text-xl">
+        Loading Dashboard...
+      </div>
+    );
   }
 
-  // Determine what main content to render based on state
+  const supabaseAlert = mediaError || collectionsError;
+
   const renderContent = () => {
     if (editingCollection || isAddingCollection) {
       return (
@@ -44,17 +65,17 @@ export default function AdminView() {
         />
       );
     }
-    
+
     if (editingItem || isAdding) {
       return (
-        <MediaForm 
-          initialData={editingItem} 
+        <MediaForm
+          initialData={editingItem}
           defaultType={addingType}
           onClose={() => {
             setEditingItem(null);
             setIsAdding(false);
-          }} 
-          onRefresh={refresh}
+          }}
+          onRefresh={handleRefreshAll}
         />
       );
     }
@@ -64,22 +85,28 @@ export default function AdminView() {
         return <DashboardOverview media={media} />;
       case 'movies':
         return (
-          <MediaList 
-            media={media} 
-            typeFilter="MOVIE" 
-            onEdit={(item) => setEditingItem(item)} 
-            onAddNew={() => { setAddingType('MOVIE'); setIsAdding(true); }} 
-            onRefresh={refresh}
+          <MediaList
+            media={media}
+            typeFilter="MOVIE"
+            onEdit={(item) => setEditingItem(item)}
+            onAddNew={() => {
+              setAddingType('MOVIE');
+              setIsAdding(true);
+            }}
+            onRefresh={handleRefreshAll}
           />
         );
       case 'tv':
         return (
-          <MediaList 
-            media={media} 
-            typeFilter="TV" 
-            onEdit={(item) => setEditingItem(item)} 
-            onAddNew={() => { setAddingType('TV'); setIsAdding(true); }} 
-            onRefresh={refresh}
+          <MediaList
+            media={media}
+            typeFilter="TV"
+            onEdit={(item) => setEditingItem(item)}
+            onAddNew={() => {
+              setAddingType('TV');
+              setIsAdding(true);
+            }}
+            onRefresh={handleRefreshAll}
           />
         );
       case 'collections':
@@ -106,20 +133,25 @@ export default function AdminView() {
     { id: 'tv' as AdminTab, label: 'TV Shows', icon: <Tv className="w-5 h-5" /> },
     { id: 'collections' as AdminTab, label: 'Collections', icon: <Layers className="w-5 h-5" /> },
     { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> },
-    { id: 'settings' as AdminTab, label: 'Settings', icon: <Settings className="w-5 h-5" /> }
+    { id: 'settings' as AdminTab, label: 'Settings', icon: <Settings className="w-5 h-5" /> },
   ];
 
   return (
     <div className="flex-grow flex flex-col md:flex-row w-full bg-[#111111] min-h-[calc(100vh-80px)]">
-      
       {/* Sidebar */}
       <aside className="w-full md:w-64 shrink-0 bg-[#111111] border-r border-[#2a2a2a] p-4 flex flex-col pt-8">
-        <div className="px-4 mb-8">
+        <div className="px-4 mb-6">
           <h2 className="text-red-600 font-black text-2xl tracking-tighter uppercase">Admin Panel</h2>
+          <div className="mt-2 flex items-center gap-2 text-xs text-gray-400">
+            <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="truncate" title={supabaseProjectHost}>
+              Supabase: {supabaseProjectHost}
+            </span>
+          </div>
         </div>
-        
+
         <nav className="flex flex-col gap-2 flex-grow">
-          {menuItems.map(item => (
+          {menuItems.map((item) => (
             <button
               key={item.id}
               onClick={() => {
@@ -129,7 +161,11 @@ export default function AdminView() {
                 setEditingCollection(null);
                 setIsAddingCollection(false);
               }}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${activeTab === item.id && !editingItem && !isAdding && !editingCollection && !isAddingCollection ? 'bg-[#222222]/10 text-red-600' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${
+                activeTab === item.id && !editingItem && !isAdding && !editingCollection && !isAddingCollection
+                  ? 'bg-[#222222] text-red-500'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+              }`}
             >
               {item.icon}
               {item.label}
@@ -140,6 +176,32 @@ export default function AdminView() {
 
       {/* Main Content Area */}
       <main className="flex-grow p-6 md:p-10 overflow-y-auto w-full max-w-[1600px] mx-auto">
+        {supabaseAlert && (
+          <div className="mb-6 bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-amber-200">
+            <div>
+              <strong className="font-bold text-amber-400 block">Supabase Connection Notice</strong>
+              <span>{supabaseAlert}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  handleRefreshAll();
+                  refreshCollections();
+                }}
+                className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retry
+              </button>
+              <button
+                onClick={() => setActiveTab('settings')}
+                className="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg font-semibold text-xs transition-colors"
+              >
+                Setup SQL &amp; Status
+              </button>
+            </div>
+          </div>
+        )}
         {renderContent()}
       </main>
     </div>

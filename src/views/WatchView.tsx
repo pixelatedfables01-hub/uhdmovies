@@ -1,3 +1,5 @@
+'use client';
+
 import { MediaItem } from "../types";
 import {
   Play,
@@ -15,7 +17,8 @@ import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import CustomVideoPlayer from "../components/CustomVideoPlayer";
 import Breadcrumbs from "../components/Breadcrumbs";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
 import ShareModal from "../components/ShareModal";
@@ -32,8 +35,9 @@ interface WatchViewProps {
 import CastMember from "../components/CastMember";
 
 export default function WatchView({ item: propItem, onBack, onSelectMedia }: WatchViewProps) {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
+  const router = useRouter();
   const [item, setItem] = useState<MediaItem | null>(propItem);
   const [loading, setLoading] = useState(!propItem);
   const { settings } = useSiteSettings();
@@ -402,7 +406,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         <SEO title="Media Not Found" />
         <h2 className="text-2xl font-bold text-white">Media Not Found</h2>
         <p className="text-gray-400">The requested movie or show could not be found.</p>
-        <button onClick={() => navigate('/')} className="px-6 py-2 bg-red-700 text-white font-medium rounded">Return Home</button>
+        <button onClick={() => router.push('/')} className="px-6 py-2 bg-red-700 text-white font-medium rounded">Return Home</button>
       </div>
     );
   }
@@ -414,7 +418,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       <ShareModal 
         isOpen={isShareModalOpen} 
         onClose={() => setIsShareModalOpen(false)} 
-        url={window.location.href} 
+        url={typeof window !== 'undefined' ? window.location.href : ''} 
         title={item.title} 
       />
 
@@ -437,10 +441,11 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
             <div className="relative">
               <select
-                onChange={(e) => navigate('/discover', { state: { genre: e.target.value } })}
+                defaultValue=""
+                onChange={(e) => router.push(`/discover?genre=${encodeURIComponent(e.target.value)}`)}
                 className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
               >
-                <option value="" disabled selected>Genres</option>
+                <option value="" disabled>Genres</option>
                 {["Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"].map(g => (
                   <option key={g} value={g}>{g}</option>
                 ))}
@@ -450,10 +455,11 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             
             <div className="relative">
               <select
-                onChange={(e) => navigate('/discover', { state: { year: e.target.value } })}
+                defaultValue=""
+                onChange={(e) => router.push(`/discover?year=${encodeURIComponent(e.target.value)}`)}
                 className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
               >
-                <option value="" disabled selected>Years</option>
+                <option value="" disabled>Years</option>
                 {["2026", "2025", "2024", "2019", "2005"].map(y => (
                   <option key={y} value={y}>{y}</option>
                 ))}
@@ -736,7 +742,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   {item.genres && item.genres.length > 0 
                     ? item.genres.map((g, i) => (
                         <React.Fragment key={g}>
-                          <Link to={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                          <Link href={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                             {g}
                           </Link>
                           {i < (item.genres?.length || 0) - 1 ? <span className="text-gray-500">,</span> : null}
@@ -744,7 +750,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                       ))
                     : item.genre?.split(',').map((g, i, arr) => (
                         <React.Fragment key={g}>
-                          <Link to={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                          <Link href={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                             {g.trim()}
                           </Link>
                           {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
@@ -763,7 +769,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   <span className="text-gray-500">Country:</span>{" "}
                   {item.country.split(',').map((c, i, arr) => (
                     <React.Fragment key={c}>
-                      <Link to={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                      <Link href={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                         {c.trim()}
                       </Link>
                       {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
@@ -969,7 +975,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                       if (onSelectMedia) {
                         onSelectMedia(relatedItem);
                       } else {
-                        navigate(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
+                        router.push(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
                       }
                       // Smooth scroll to top when changing videos
                       window.scrollTo({ top: 0, behavior: 'smooth' });

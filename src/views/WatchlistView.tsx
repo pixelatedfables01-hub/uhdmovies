@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useMemo } from "react";
 import { 
   Bookmark, 
@@ -17,7 +19,7 @@ import {
 import { MediaItem } from "../types";
 import { useWatchlist } from "../services/watchlist";
 import { useAuth } from "../firebase";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import MovieCard from "../components/MovieCard";
 import SEO from "../components/SEO";
 import { toast } from "react-hot-toast";
@@ -30,7 +32,7 @@ interface WatchlistViewProps {
 export default function WatchlistView({ onSelectMedia, onLoginClick }: WatchlistViewProps) {
   const { user } = useAuth();
   const { watchlist, loading, removeFromWatchlist, clearWatchlist } = useWatchlist(user);
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<"all" | "movie" | "tv">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -288,13 +290,13 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
 
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button
-              onClick={() => navigate("/movies")}
+              onClick={() => router.push("/movies")}
               className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-all shadow-lg shadow-red-900/30 text-sm hover:scale-105 flex items-center gap-2"
             >
               <Film className="w-4 h-4" /> Browse Movies
             </button>
             <button
-              onClick={() => navigate("/tv-series")}
+              onClick={() => router.push("/tv-series")}
               className="px-6 py-2.5 bg-[#242424] hover:bg-[#303030] text-gray-200 hover:text-white font-semibold rounded-lg border border-white/10 transition-all text-sm hover:scale-105 flex items-center gap-2"
             >
               <Tv className="w-4 h-4" /> Explore TV Series

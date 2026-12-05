@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { Layers, Film, Search, Sparkles, ChevronRight, Play } from 'lucide-react';
 import { MediaItem, MediaCollection } from '../types';
 import { useCollections } from '../services/collections';
@@ -130,7 +132,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
 
             <div className="flex flex-wrap items-center gap-4">
               <Link
-                to={`/collections/${featuredCollection.slug}`}
+                href={`/collections/${featuredCollection.slug}`}
                 className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center gap-2 text-sm shadow-xl shadow-red-600/30 transition-all hover:scale-105"
               >
                 <Play className="w-4 h-4 fill-white" />
@@ -170,7 +172,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
             return (
               <Link
                 key={col.id}
-                to={`/collections/${col.slug}`}
+                href={`/collections/${col.slug}`}
                 className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-red-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-red-950/30 hover:-translate-y-1"
               >
                 {/* Backdrop Cover */}

@@ -1,74 +1,92 @@
-import { useState, useEffect } from 'react';
-import { MediaCollection, MediaItem } from '../types';
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { MediaCollection } from '../types';
 import { firestoreDb, supabase } from '../firebase';
-import { collection, getDocs, doc, setDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 
 export const DEFAULT_COLLECTIONS: MediaCollection[] = [
   {
     id: 'col-mcu-saga',
     title: 'Marvel Cinematic Universe Essentials',
     slug: 'mcu-essentials',
-    description: 'Relive the most legendary superhero battles, universe crossovers, and universe-shattering stakes from the Marvel Cinematic Universe.',
-    backdropUrl: 'https://images.unsplash.com/photo-1635805737707-575885ab0820?auto=format&fit=crop&w=1920&q=80',
-    posterUrl: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=600&q=80',
+    description:
+      'Relive the most legendary superhero battles, universe crossovers, and universe-shattering stakes from the Marvel Cinematic Universe.',
+    backdropUrl:
+      'https://images.unsplash.com/photo-1635805737707-575885ab0820?auto=format&fit=crop&w=1920&q=80',
+    posterUrl:
+      'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=600&q=80',
     category: 'Franchise',
     featured: true,
     itemIds: [],
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   },
   {
     id: 'col-nolan-mindbenders',
     title: 'Christopher Nolan: Architectural Cinema',
     slug: 'nolan-mindbenders',
-    description: 'Time dilation, dreams within dreams, black holes, and fractured memories from the master of modern cinematic intellect.',
-    backdropUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1920&q=80',
-    posterUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80',
+    description:
+      'Time dilation, dreams within dreams, black holes, and fractured memories from the master of modern cinematic intellect.',
+    backdropUrl:
+      'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1920&q=80',
+    posterUrl:
+      'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80',
     category: 'Director Spotlight',
     featured: true,
     itemIds: [],
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   },
   {
     id: 'col-high-octane-action',
     title: 'Adrenaline Rush: Pure Action & Heists',
     slug: 'adrenaline-action',
-    description: 'High-speed chases, heart-pounding combat, and relentless momentum that will keep you on the edge of your seat from opening to credits.',
-    backdropUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1920&q=80',
-    posterUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=600&q=80',
+    description:
+      'High-speed chases, heart-pounding combat, and relentless momentum that will keep you on the edge of your seat from opening to credits.',
+    backdropUrl:
+      'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1920&q=80',
+    posterUrl:
+      'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=600&q=80',
     category: 'Genre Essentials',
     featured: false,
     itemIds: [],
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   },
   {
     id: 'col-binge-crime-tv',
     title: 'Golden Age of Crime & Mystery Series',
     slug: 'crime-mystery-series',
-    description: 'Complex antiheroes, dark syndicates, gripping detective mysteries, and morally ambiguous tales you can’t stop watching.',
-    backdropUrl: 'https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?auto=format&fit=crop&w=1920&q=80',
-    posterUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=600&q=80',
+    description:
+      'Complex antiheroes, dark syndicates, gripping detective mysteries, and morally ambiguous tales you can’t stop watching.',
+    backdropUrl:
+      'https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?auto=format&fit=crop&w=1920&q=80',
+    posterUrl:
+      'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=600&q=80',
     category: 'Binge-Worthy',
     featured: false,
     itemIds: [],
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   },
   {
     id: 'col-sci-fi-odyssey',
     title: 'Deep Space & Cyberpunk Odysseys',
     slug: 'sci-fi-odysseys',
-    description: 'Distant galaxies, dystopian mega-cities, artificial intelligence, and existential voyages across cosmic frontiers.',
-    backdropUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=80',
-    posterUrl: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=600&q=80',
+    description:
+      'Distant galaxies, dystopian mega-cities, artificial intelligence, and existential voyages across cosmic frontiers.',
+    backdropUrl:
+      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=80',
+    posterUrl:
+      'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=600&q=80',
     category: 'Sci-Fi Universe',
     featured: false,
     itemIds: [],
-    createdAt: new Date().toISOString()
-  }
+    createdAt: new Date().toISOString(),
+  },
 ];
 
 const STORAGE_KEY = 'moviezen_curated_collections';
 
 function getStoredCollections(): MediaCollection[] {
+  if (typeof window === 'undefined') return DEFAULT_COLLECTIONS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -84,6 +102,7 @@ function getStoredCollections(): MediaCollection[] {
 }
 
 function saveStoredCollections(collections: MediaCollection[]) {
+  if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(collections));
   } catch (e) {
@@ -91,16 +110,52 @@ function saveStoredCollections(collections: MediaCollection[]) {
   }
 }
 
+function mapSupabaseCollection(d: any): MediaCollection {
+  return {
+    id: d.id,
+    title: d.title,
+    slug: d.slug,
+    description: d.description || '',
+    backdropUrl: d.backdrop_url || d.backdropUrl || '',
+    posterUrl: d.poster_url || d.posterUrl || '',
+    category: d.category || 'Curated',
+    featured: Boolean(d.featured),
+    itemIds: Array.isArray(d.item_ids) ? d.item_ids : Array.isArray(d.itemIds) ? d.itemIds : [],
+    createdAt: d.created_at || d.createdAt,
+    updatedAt: d.updated_at || d.updatedAt,
+  };
+}
+
 export function useCollections() {
   const [collections, setCollections] = useState<MediaCollection[]>(getStoredCollections);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchCollections = async () => {
+  const fetchCollections = useCallback(async () => {
     setLoading(true);
+    setError(null);
     let remoteCollections: MediaCollection[] = [];
 
-    // Try Firestore first if available
-    if (firestoreDb) {
+    // 1. Primary source: Supabase `collections` table
+    if (supabase) {
+      try {
+        const { data, error: sbError } = await supabase
+          .from('collections')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (sbError) {
+          setError(sbError.message);
+        } else if (data && data.length > 0) {
+          remoteCollections = data.map(mapSupabaseCollection);
+        }
+      } catch (err: any) {
+        setError(err?.message || 'Failed to connect to Supabase collections');
+      }
+    }
+
+    // 2. Fallback: Firestore if Supabase had no rows
+    if (remoteCollections.length === 0 && firestoreDb) {
       try {
         const colRef = collection(firestoreDb, 'collections');
         const snap = await getDocs(colRef);
@@ -110,32 +165,8 @@ export function useCollections() {
             ...(d.data() as any),
           })) as MediaCollection[];
         }
-      } catch (err) {
-        // Fallback silently if firestore rules or offline
-      }
-    }
-
-    // Try Supabase if Firestore returned empty
-    if (remoteCollections.length === 0 && supabase) {
-      try {
-        const { data, error } = await supabase.from('collections').select('*');
-        if (!error && data && data.length > 0) {
-          remoteCollections = data.map((d) => ({
-            id: d.id,
-            title: d.title,
-            slug: d.slug,
-            description: d.description,
-            backdropUrl: d.backdrop_url || d.backdropUrl,
-            posterUrl: d.poster_url || d.posterUrl,
-            category: d.category,
-            featured: d.featured,
-            itemIds: d.item_ids || d.itemIds || [],
-            createdAt: d.created_at || d.createdAt,
-            updatedAt: d.updated_at || d.updatedAt,
-          }));
-        }
-      } catch (err) {
-        // ignore
+      } catch (_) {
+        // Ignore Firestore fallback errors
       }
     }
 
@@ -147,14 +178,13 @@ export function useCollections() {
       setCollections(stored);
     }
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     fetchCollections();
-  }, []);
+  }, [fetchCollections]);
 
   const saveCollection = async (item: Partial<MediaCollection> & { title: string }) => {
-    const isNew = !item.id;
     const id = item.id || `col_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const slug = (item.slug || item.title)
       .toLowerCase()
@@ -175,7 +205,28 @@ export function useCollections() {
       updatedAt: new Date().toISOString(),
     };
 
-    // Update local state and storage immediately
+    // Persist directly to Supabase first
+    const { error: sbError } = await supabase.from('collections').upsert({
+      id: record.id,
+      title: record.title,
+      slug: record.slug,
+      description: record.description,
+      backdrop_url: record.backdropUrl,
+      poster_url: record.posterUrl,
+      category: record.category,
+      featured: record.featured,
+      item_ids: record.itemIds,
+      created_at: record.createdAt,
+      updated_at: record.updatedAt,
+    });
+
+    if (sbError) {
+      throw new Error(
+        `Supabase collections save failed: ${sbError.message}. Run supabase_setup.sql in Supabase SQL Editor if the "collections" table does not exist yet.`
+      );
+    }
+
+    // Update local state and storage after Supabase succeeds
     setCollections((prev) => {
       const exists = prev.some((c) => c.id === id);
       const updated = exists ? prev.map((c) => (c.id === id ? record : c)) : [record, ...prev];
@@ -183,49 +234,36 @@ export function useCollections() {
       return updated;
     });
 
-    // Try Firestore update
+    // Optional mirror to Firestore (non-blocking)
     if (firestoreDb) {
       try {
-        await setDoc(doc(firestoreDb, 'collections', id), {
-          title: record.title,
-          slug: record.slug,
-          description: record.description,
-          backdropUrl: record.backdropUrl,
-          posterUrl: record.posterUrl,
-          category: record.category,
-          featured: record.featured,
-          itemIds: record.itemIds,
-          updatedAt: new Date().toISOString(),
-        }, { merge: true });
-      } catch (err) {
-        console.warn('Firestore collection save:', err);
-      }
-    }
-
-    // Try Supabase update
-    if (supabase) {
-      try {
-        await supabase.from('collections').upsert({
-          id: record.id,
-          title: record.title,
-          slug: record.slug,
-          description: record.description,
-          backdrop_url: record.backdropUrl,
-          poster_url: record.posterUrl,
-          category: record.category,
-          featured: record.featured,
-          item_ids: record.itemIds,
-          updated_at: record.updatedAt,
-        });
-      } catch (err) {
-        // ignore
-      }
+        await setDoc(
+          doc(firestoreDb, 'collections', id),
+          {
+            title: record.title,
+            slug: record.slug,
+            description: record.description,
+            backdropUrl: record.backdropUrl,
+            posterUrl: record.posterUrl,
+            category: record.category,
+            featured: record.featured,
+            itemIds: record.itemIds,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+      } catch (_) {}
     }
 
     return record;
   };
 
   const deleteCollection = async (id: string) => {
+    const { error: sbError } = await supabase.from('collections').delete().eq('id', id);
+    if (sbError) {
+      throw new Error(`Supabase collections delete failed: ${sbError.message}`);
+    }
+
     setCollections((prev) => {
       const updated = prev.filter((c) => c.id !== id);
       saveStoredCollections(updated);
@@ -235,23 +273,14 @@ export function useCollections() {
     if (firestoreDb) {
       try {
         await deleteDoc(doc(firestoreDb, 'collections', id));
-      } catch (err) {
-        console.warn('Firestore collection delete:', err);
-      }
-    }
-
-    if (supabase) {
-      try {
-        await supabase.from('collections').delete().eq('id', id);
-      } catch (err) {
-        // ignore
-      }
+      } catch (_) {}
     }
   };
 
   return {
     collections,
     loading,
+    error,
     refresh: fetchCollections,
     saveCollection,
     deleteCollection,

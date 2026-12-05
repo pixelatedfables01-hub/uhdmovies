@@ -1,5 +1,8 @@
+'use client';
+
 import React, { useMemo } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ArrowLeft, Layers, Film, Share2, Sparkles, Star, Play } from 'lucide-react';
 import { MediaItem } from '../types';
 import { useCollections } from '../services/collections';
@@ -13,8 +16,9 @@ interface CollectionDetailViewProps {
 }
 
 export default function CollectionDetailView({ onSelectMedia, customMedia = [] }: CollectionDetailViewProps) {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug;
+  const router = useRouter();
   const { collections, loading } = useCollections();
 
   const collection = useMemo(() => {
@@ -68,7 +72,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
           The requested movie collection does not exist or has been updated.
         </p>
         <Link
-          to="/collections"
+          href="/collections"
           className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-all"
         >
           Back to All Collections
@@ -101,7 +105,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         {/* Content Inside Hero */}
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
           <Link
-            to="/collections"
+            href="/collections"
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition-colors mb-6 group bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 w-fit"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -188,7 +192,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
               The administrator has not attached movies to this collection yet. Browse other collections or discover movies.
             </p>
             <Link
-              to="/discover"
+              href="/discover"
               className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-500 transition-colors inline-block"
             >
               Explore Discover
@@ -206,7 +210,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
               .map((c) => (
                 <Link
                   key={c.id}
-                  to={`/collections/${c.slug}`}
+                  href={`/collections/${c.slug}`}
                   className="group p-4 bg-[#161618] border border-[#2a2a2a] hover:border-red-500/40 rounded-xl transition-all flex flex-col justify-between"
                 >
                   <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#222222] mb-3">

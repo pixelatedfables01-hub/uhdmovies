@@ -1,5 +1,7 @@
+'use client';
+
 import { MediaItem } from "../types";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSiteSettings } from "../firebase";
@@ -35,7 +37,7 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
           return (
             <Link
               key={`${item.id}-${index}`}
-              to={watchPath}
+              href={watchPath}
               onClick={(e) => {
                 if (settings?.adDirectLink) {
                   const newWin = window.open(settings.adDirectLink, '_blank');

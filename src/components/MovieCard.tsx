@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from "react";
 import { Star, Plus, Check, Heart, Bookmark } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -5,7 +7,7 @@ import { MediaItem } from "../types";
 import { toggleFavorite, checkIsFavorite, auth, useSiteSettings, useAuth } from "../firebase";
 import { useWatchlist } from "../services/watchlist";
 import { prefetchNextRoute } from "../utils/prefetch";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 
 interface MovieCardProps {
   item: MediaItem;
@@ -100,7 +102,7 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
 
   return (
     <Link
-      to={urlPath}
+      href={urlPath}
       className="group cursor-pointer flex flex-col gap-3 relative transition-all duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:shadow-[0_20px_40px_-15px_rgba(220,38,38,0.2)] hover:z-10 focus-within:z-10"
       onClick={(e) => {
         // Handle ad popunder

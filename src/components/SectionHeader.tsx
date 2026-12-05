@@ -1,3 +1,5 @@
+'use client';
+
 export default function SectionHeader({ title, subtitle }: { title: string, subtitle?: string }) {
   return (
     <div className="mb-6">

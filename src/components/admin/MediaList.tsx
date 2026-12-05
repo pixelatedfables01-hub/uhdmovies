@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from "react";
 import { MediaItem } from "../../types";
 import { Edit2, Trash2, Search, Plus } from "lucide-react";

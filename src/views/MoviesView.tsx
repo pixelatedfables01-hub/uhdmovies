@@ -1,8 +1,10 @@
+'use client';
+
 import SectionHeader from "../components/SectionHeader";
 import MovieCard from "../components/MovieCard";
 import HeroCarousel from "../components/HeroCarousel";
 import { MediaItem } from "../types";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown } from "lucide-react";
@@ -80,7 +82,7 @@ export default function MoviesView({
   }, [combinedMovies, searchTerm, genre, quality, sortBy]);
 
   // Reset page when filters change
-  useMemo(() => {
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, genre, quality, sortBy, language]);
 

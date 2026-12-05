@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useMemo } from 'react';
 import { MediaCollection, MediaItem } from '../../types';
 import { X, Save, Search, Plus, Trash2, ArrowUp, ArrowDown, Film, Layers, Sparkles } from 'lucide-react';

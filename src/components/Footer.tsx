@@ -1,12 +1,20 @@
+'use client';
+
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import ObfuscatedEmail from "./ObfuscatedEmail";
 
 export default function Footer() {
   const { t } = useTranslation();
-  const currentYear = new Date().getFullYear();
-  // Using build time or current date as a freshness signal
-  const lastUpdated = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const [currentYear, setCurrentYear] = useState(2026);
+  const [lastUpdated, setLastUpdated] = useState("");
+
+  useEffect(() => {
+    const now = new Date();
+    setCurrentYear(now.getFullYear());
+    setLastUpdated(now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  }, []);
 
   return (
     <footer className="bg-[#111111] border-t border-[#2a2a2a] mt-auto py-12 px-6 pb-24 lg:pb-12 text-gray-400">
@@ -34,16 +42,16 @@ export default function Footer() {
            <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.navigation", "NAVIGATION")}</h4>
            <ul className="space-y-3">
              <li>
-               <Link to="/movies" className="text-sm hover:text-white transition-colors">Movies</Link>
+               <Link href="/movies" className="text-sm hover:text-white transition-colors">Movies</Link>
              </li>
              <li>
-               <Link to="/tv-series" className="text-sm hover:text-white transition-colors">TV Shows</Link>
+               <Link href="/tv-series" className="text-sm hover:text-white transition-colors">TV Shows</Link>
              </li>
              <li>
-               <Link to="/discover" className="text-sm hover:text-white transition-colors">Discover</Link>
+               <Link href="/discover" className="text-sm hover:text-white transition-colors">Discover</Link>
              </li>
              <li>
-               <Link to="/collections" className="text-sm hover:text-white transition-colors">Collections</Link>
+               <Link href="/collections" className="text-sm hover:text-white transition-colors">Collections</Link>
              </li>
            </ul>
         </div>
@@ -52,16 +60,16 @@ export default function Footer() {
           <h4 className="text-white font-bold tracking-wider text-sm mb-4">POPULAR GENRES</h4>
           <ul className="space-y-3">
             <li>
-              <Link to="/discover?q=Action" className="text-sm hover:text-white transition-colors">Action Movies</Link>
+              <Link href="/discover?q=Action" className="text-sm hover:text-white transition-colors">Action Movies</Link>
             </li>
             <li>
-              <Link to="/discover?q=Comedy" className="text-sm hover:text-white transition-colors">Comedy Shows</Link>
+              <Link href="/discover?q=Comedy" className="text-sm hover:text-white transition-colors">Comedy Shows</Link>
             </li>
             <li>
-              <Link to="/discover?q=Sci-Fi" className="text-sm hover:text-white transition-colors">Sci-Fi TV</Link>
+              <Link href="/discover?q=Sci-Fi" className="text-sm hover:text-white transition-colors">Sci-Fi TV</Link>
             </li>
             <li>
-              <Link to="/discover?q=Horror" className="text-sm hover:text-white transition-colors">Horror Films</Link>
+              <Link href="/discover?q=Horror" className="text-sm hover:text-white transition-colors">Horror Films</Link>
             </li>
           </ul>
         </div>
@@ -76,10 +84,10 @@ export default function Footer() {
               <a href="#" className="text-sm hover:text-white transition-colors">{t("footer.faq", "FAQ & Help Center")}</a>
             </li>
             <li>
-              <Link to="/dmca" className="text-sm hover:text-white transition-colors">DMCA Policy</Link>
+              <Link href="/dmca" className="text-sm hover:text-white transition-colors">DMCA Policy</Link>
             </li>
             <li>
-              <Link to="/disclaimer" className="text-sm hover:text-white transition-colors">Legal Disclaimer</Link>
+              <Link href="/disclaimer" className="text-sm hover:text-white transition-colors">Legal Disclaimer</Link>
             </li>
           </ul>
         </div>

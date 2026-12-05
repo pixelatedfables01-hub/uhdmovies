@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, useEffect, useRef } from "react";
 import { Search, Star } from "lucide-react";
 import { MediaItem } from "../types";
@@ -33,7 +35,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
   useEffect(() => {
     if (debouncedQuery.trim().length >= 3) {
       setIsSearching(true);
-      fetch(`${import.meta.env.VITE_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
+      fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
         .then((res) => res.json())
         .then((data) => {
           setApiResults(data.results || []);

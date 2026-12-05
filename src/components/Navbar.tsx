@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Search,
   ChevronDown,
@@ -21,7 +23,7 @@ import {
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import { auth, signOutUser } from "../firebase";
 import { useWatchlist } from "../services/watchlist";
 import { useTranslation } from "react-i18next";
@@ -85,14 +87,19 @@ export default function Navbar({
   ];
 
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const initialLang = i18n.language || "US";
   const getCountryCode = (lang: string) => {
+    if (!lang) return "US";
     if (lang.includes("-")) return lang.split("-")[1].toUpperCase();
     if (lang.toLowerCase() === "en") return "US";
     if (lang.toLowerCase() === "si") return "LK";
     return lang.toUpperCase();
   };
-  const [country, setCountry] = useState(getCountryCode(initialLang));
+  const [country, setCountry] = useState("US");
+  useEffect(() => {
+    if (i18n.language) {
+      setCountry(getCountryCode(i18n.language));
+    }
+  }, [i18n.language]);
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
 
@@ -133,7 +140,7 @@ export default function Navbar({
     }
   }, []);
 
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleSearchCommit = (query: string) => {
     if (!query.trim()) return;
@@ -146,7 +153,7 @@ export default function Navbar({
     localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
     setIsSearchOpen(false);
     setIsMobileSearchOpen(false);
-    navigate(`/discover?q=${encodeURIComponent(q)}`);
+    router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
   // Real-time movie title suggestions computed synchronously on every keystroke
