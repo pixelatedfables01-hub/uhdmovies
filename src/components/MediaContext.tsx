@@ -156,6 +156,10 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
   return <MediaContext.Provider value={value}>{children}</MediaContext.Provider>;
 }
 
+export function useOptionalAppContext() {
+  return useContext(MediaContext);
+}
+
 export function useAppContext() {
   const ctx = useContext(MediaContext);
   if (!ctx) {

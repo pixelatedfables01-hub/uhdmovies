@@ -19,6 +19,7 @@ import {
   ArrowUpLeft,
   ArrowRight,
   Layers,
+  Check,
 } from "lucide-react";
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -28,6 +29,14 @@ import { signOutUser } from "../firebase";
 import { useAppContext } from "./MediaContext";
 import { optimizeImageUrl } from "../utils/image";
 import { useTranslation } from "react-i18next";
+import FlagIcon from "./FlagIcon";
+import {
+  SUPPORTED_LANGUAGES,
+  SupportedCountryCode,
+  normalizeLanguageCode,
+  changeAppLanguage,
+  getTrendingRegionLabel,
+} from "../i18n";
 
 interface NavbarProps {
   currentView: ViewState;
@@ -83,37 +92,25 @@ export default function Navbar({
   ];
 
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const getCountryCode = (lang: string) => {
-    if (!lang) return "US";
-    if (lang.includes("-")) return lang.split("-")[1].toUpperCase();
-    if (lang.toLowerCase() === "en") return "US";
-    if (lang.toLowerCase() === "si") return "LK";
-    return lang.toUpperCase();
-  };
-  const [country, setCountry] = useState("US");
+  const [country, setCountry] = useState<SupportedCountryCode>(() =>
+    normalizeLanguageCode(i18n.language)
+  );
   useEffect(() => {
-    if (i18n.language) {
-      setCountry(getCountryCode(i18n.language));
-    }
+    setCountry(normalizeLanguageCode(i18n.language));
   }, [i18n.language]);
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
 
-  const languages = [
-    { code: "US", name: "English (US)" },
-    { code: "GB", name: "English (UK)" },
-    { code: "DE", name: "Deutsch" },
-    { code: "FR", name: "Français" },
-    { code: "ES", name: "Español" },
-    { code: "IT", name: "Italiano" },
-    { code: "PT", name: "Português" },
-    { code: "NL", name: "Nederlands" },
-    { code: "SE", name: "Svenska" },
-    { code: "LK", name: "සිංහල" }, // Kept for the admin/creator
-  ];
+  const languages = SUPPORTED_LANGUAGES;
+
+  const handleSelectLanguage = async (code: SupportedCountryCode) => {
+    setCountry(code);
+    setIsLanguageDropdownOpen(false);
+    await changeAppLanguage(code);
+  };
 
   useEffect(() => {
-    const handleClickOutsideLang = (event: MouseEvent) => {
+    const handleClickOutsideLang = (event: MouseEvent | TouchEvent) => {
       if (
         langRef.current &&
         !langRef.current.contains(event.target as Node)
@@ -121,8 +118,19 @@ export default function Navbar({
         setIsLanguageDropdownOpen(false);
       }
     };
+    const handleKeyDownLang = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsLanguageDropdownOpen(false);
+      }
+    };
     document.addEventListener("mousedown", handleClickOutsideLang);
-    return () => document.removeEventListener("mousedown", handleClickOutsideLang);
+    document.addEventListener("touchstart", handleClickOutsideLang);
+    document.addEventListener("keydown", handleKeyDownLang);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutsideLang);
+      document.removeEventListener("touchstart", handleClickOutsideLang);
+      document.removeEventListener("keydown", handleKeyDownLang);
+    };
   }, []);
 
   useEffect(() => {
@@ -345,11 +353,11 @@ export default function Navbar({
               onClick={() => handleSearchCommit(searchQuery)}
               className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0 whitespace-nowrap"
             >
-              Search
+              {t("home.search_button", "Search")}
             </button>
             <button
               type="button"
-              aria-label="Submit search"
+              aria-label={t("home.search_button", "Submit search")}
               onClick={() => handleSearchCommit(searchQuery)}
               className="sm:hidden text-gray-300 hover:text-white mr-1 shrink-0"
             >
@@ -366,7 +374,7 @@ export default function Navbar({
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
                         <Sparkles className="w-3.5 h-3.5 text-red-500" />
-                        <span>Movie Title Suggestions</span>
+                        <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
                       {titleSuggestions.length > 0 && (
                         <span className="text-[10px] text-gray-500 font-medium">
@@ -440,7 +448,7 @@ export default function Navbar({
                         {/* Top Matches Visual Cards */}
                         <div className="pt-2.5 border-t border-[#2a2a2a]">
                           <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-2">
-                            Quick Poster Previews
+                            {t("nav.quick_previews", "Quick Poster Previews")}
                           </span>
                           <div className="grid grid-cols-3 gap-2.5">
                             {titleSuggestions.slice(0, 3).map((item) => (
@@ -482,18 +490,18 @@ export default function Navbar({
                           onClick={() => handleSearchCommit(searchQuery)}
                           className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-300 text-xs font-bold rounded-xl flex items-center justify-between transition-all mt-1"
                         >
-                          <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
+                          <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
                       </>
                     ) : (
                       <div className="text-center py-6 text-gray-400 text-sm">
-                        <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
+                        <p className="mb-2">{t("nav.no_title_match", "No movie titles match")} &ldquo;{searchQuery}&rdquo;</p>
                         <button
                           onClick={() => handleSearchCommit(searchQuery)}
                           className="text-xs text-red-500 hover:text-red-400 underline font-semibold"
                         >
-                          Search everywhere on Discover &rarr;
+                          {t("nav.search_discover", "Search everywhere on Discover")} &rarr;
                         </button>
                       </div>
                     )}
@@ -519,20 +527,7 @@ export default function Navbar({
                     )}
                     <div className="flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
-                          (function() {
-                            const code = i18n.language.toUpperCase();
-                            const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
-                            if (europe.includes(code)) return "Europe";
-                            if (code === "US") return "US";
-                            if (code === "LK") return "Sri Lanka";
-                            try {
-                              return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
-                            } catch {
-                              return code;
-                            }
-                          })()
-                        }
+                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -554,48 +549,46 @@ export default function Navbar({
         <div className="relative shrink-0" ref={langRef}>
           <button
             type="button"
-            aria-label="Select language"
+            aria-label={t("nav.select_language", "Select language")}
+            aria-haspopup="listbox"
             aria-expanded={isLanguageDropdownOpen}
-            className="flex items-center bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus:outline-none focus:border-gray-500"
-            onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
+            className="flex items-center bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] pl-2 pr-1.5 py-1.5 rounded-md cursor-pointer transition-colors focus:outline-none focus:border-gray-500"
+            onClick={() => setIsLanguageDropdownOpen((prev) => !prev)}
           >
-            <img
-              src={`https://flagcdn.com/w40/${country.toLowerCase()}.png`}
-              width={24}
-              height={16}
-              alt={country}
-              fetchPriority="low"
-              decoding="async"
-              className="rounded-sm mr-1 object-contain w-6 h-4"
+            <FlagIcon code={country} className="rounded-sm mr-1 w-6 h-4 shrink-0" />
+            <ChevronDown
+              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isLanguageDropdownOpen ? "rotate-180 text-white" : ""}`}
+              aria-hidden="true"
             />
-            <ChevronDown className="w-4 h-4 text-gray-400" aria-hidden="true" />
           </button>
 
           {isLanguageDropdownOpen && (
-            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1a1a1a] border border-[#2a2a2a] rounded-md shadow-2xl overflow-hidden z-50 max-h-64 overflow-y-auto custom-scrollbar">
-              {languages.map((lang) => (
-                <button
-                  type="button"
-                  key={lang.code}
-                  className={`w-full text-left flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#222222]'}`}
-                  onClick={() => {
-                    setCountry(lang.code);
-                    i18n.changeLanguage(lang.code);
-                    setIsLanguageDropdownOpen(false);
-                  }}
-                >
-                  <img
-                    src={`https://flagcdn.com/w40/${lang.code.toLowerCase()}.png`}
-                    width={24}
-                    height={16}
-                    loading="lazy"
-                    decoding="async"
-                    alt={lang.name}
-                    className="rounded-sm object-contain w-6 h-4"
-                  />
-                  <span className="text-white text-sm">{lang.name}</span>
-                </button>
-              ))}
+            <div
+              role="listbox"
+              aria-label={t("nav.language", "Language")}
+              className="absolute top-full right-0 mt-2 w-48 max-w-[calc(100vw-24px)] bg-[#1a1a1a] border border-[#2a2a2a] rounded-md shadow-2xl z-[60] max-h-72 overflow-y-auto custom-scrollbar"
+            >
+              {languages.map((lang) => {
+                const isSelected = country === lang.code;
+                return (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    key={lang.code}
+                    className={`w-full text-left flex items-center justify-between gap-2 px-3.5 py-2.5 cursor-pointer transition-colors ${isSelected ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#222222]'}`}
+                    onClick={() => {
+                      void handleSelectLanguage(lang.code);
+                    }}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <FlagIcon code={lang.code} className="rounded-sm w-6 h-4 shrink-0" />
+                      <span className="text-white text-sm truncate">{lang.name}</span>
+                    </span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-white shrink-0" aria-hidden="true" />}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -611,10 +604,10 @@ export default function Navbar({
                   ? "bg-red-700/90 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
-              title="My Watchlist"
+              title={t("nav.watchlist", "My List")}
             >
               <Bookmark className="w-4 h-4 text-red-400 fill-red-400/30 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">My List</span>
+              <span className="hidden sm:inline">{t("nav.watchlist", "My List")}</span>
               {watchlistCount > 0 && (
                 <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
@@ -661,10 +654,10 @@ export default function Navbar({
                   ? "bg-red-700/90 border-red-500 text-white"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
-              title="My Watchlist"
+              title={t("nav.watchlist", "My List")}
             >
               <Bookmark className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">My List</span>
+              <span className="hidden sm:inline">{t("nav.watchlist", "My List")}</span>
               {watchlistCount > 0 && (
                 <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
@@ -816,7 +809,7 @@ export default function Navbar({
               }}
               className="text-red-400 hover:text-red-300 text-sm font-semibold ml-2"
             >
-              Cancel
+              {t("nav.cancel", "Cancel")}
             </button>
           </div>
           
@@ -827,7 +820,7 @@ export default function Navbar({
                 <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                   <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
                     <Sparkles className="w-3.5 h-3.5 text-red-500" />
-                    <span>Movie Title Suggestions</span>
+                    <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                   </div>
                   {titleSuggestions.length > 0 && (
                     <span className="text-[10px] text-gray-500 font-medium">
@@ -893,7 +886,7 @@ export default function Navbar({
                     {/* Quick Poster Cards */}
                     <div className="pt-2">
                       <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-3">
-                        Quick Posters
+                        {t("nav.quick_posters", "Quick Posters")}
                       </span>
                       <div className="grid grid-cols-2 gap-3">
                         {titleSuggestions.slice(0, 4).map((item) => (
@@ -935,18 +928,18 @@ export default function Navbar({
                       onClick={() => handleSearchCommit(searchQuery)}
                       className="w-full py-3 px-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-red-600/30 transition-all mt-2"
                     >
-                      <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
+                      <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </>
                 ) : (
                   <div className="text-center py-8 text-gray-400 text-sm">
-                    <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
+                    <p className="mb-2">{t("nav.no_title_match", "No movie titles match")} &ldquo;{searchQuery}&rdquo;</p>
                     <button
                       onClick={() => handleSearchCommit(searchQuery)}
                       className="text-sm text-red-500 underline font-semibold"
                     >
-                      Search everywhere &rarr;
+                      {t("nav.search_discover", "Search everywhere")} &rarr;
                     </button>
                   </div>
                 )}
@@ -975,20 +968,7 @@ export default function Navbar({
                 
                 <div className="flex flex-col gap-3">
                   <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
-                      (function() {
-                        const code = i18n.language.toUpperCase();
-                        const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
-                        if (europe.includes(code)) return "Europe";
-                        if (code === "US") return "US";
-                        if (code === "LK") return "Sri Lanka";
-                        try {
-                          return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
-                        } catch {
-                          return code;
-                        }
-                      })()
-                    }
+                    <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {trendingSearches.map((query, i) => (
@@ -1021,7 +1001,7 @@ export default function Navbar({
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
-        {currentView === 'home' && <span className="text-[11px] font-bold tracking-wider">Home</span>}
+        {currentView === 'home' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.home", "Home")}</span>}
       </button>
       
       <button 
@@ -1031,7 +1011,7 @@ export default function Navbar({
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
-        {currentView === 'discover' && <span className="text-[11px] font-bold tracking-wider">Discover</span>}
+        {currentView === 'discover' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.discover", "Discover")}</span>}
       </button>
       
       <button 
@@ -1041,7 +1021,7 @@ export default function Navbar({
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
-        {currentView === 'movies' && <span className="text-[11px] font-bold tracking-wider">Movies</span>}
+        {currentView === 'movies' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.movies", "Movies")}</span>}
       </button>
       
       <button 
@@ -1051,7 +1031,7 @@ export default function Navbar({
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
-        {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider">TV</span>}
+        {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.tv_series", "TV")}</span>}
       </button>
 
       <button 
@@ -1068,7 +1048,7 @@ export default function Navbar({
             </span>
           )}
         </div>
-        {currentView === 'watchlist' && <span className="text-[11px] font-bold tracking-wider">My List</span>}
+        {currentView === 'watchlist' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.watchlist", "My List")}</span>}
       </button>
       
       <button 

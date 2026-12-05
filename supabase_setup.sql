@@ -69,12 +69,24 @@ CREATE TABLE IF NOT EXISTS public.settings (
   telegram_link text,
   discord_link text,
   facebook_link text,
+  ad_banner_header text,
+  ad_banner_watch_top text,
+  ad_banner_watch_bottom text,
+  ad_banner_in_feed text,
+  ad_banner_footer text,
+  show_ad_placeholders boolean DEFAULT true,
   created_at timestamptz DEFAULT now()
 );
 
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS telegram_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS discord_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS facebook_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_header text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_top text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_bottom text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_in_feed text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_footer text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS show_ad_placeholders boolean DEFAULT true;
 
 CREATE TABLE IF NOT EXISTS public.reports (
   id text PRIMARY KEY,

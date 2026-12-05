@@ -9,6 +9,7 @@ import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import SEO from "../components/SEO";
+import AdBannerSlot from "../components/AdBannerSlot";
 import { compareMediaByReleaseDateDesc } from "../firebase";
 
 interface TvSeriesViewProps {
@@ -157,12 +158,14 @@ export default function TvSeriesView({
         )}
       </div>
 
-      <SectionHeader title="Latest TV Series" />
+      <AdBannerSlot slot="header" className="mb-8" />
+
+      <SectionHeader title={t("tv.latest", "Latest TV Series")} />
 
       <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-quality" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            QUALITY
+          <label htmlFor="tv-quality" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.quality", "QUALITY")}
           </label>
           <div className="relative">
             <select
@@ -183,8 +186,8 @@ export default function TvSeriesView({
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-genre" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            GENRE
+          <label htmlFor="tv-genre" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.genre", "GENRE")}
           </label>
           <div className="relative">
             <select
@@ -205,8 +208,8 @@ export default function TvSeriesView({
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-year" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            BY YEAR
+          <label htmlFor="tv-year" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.year", "BY YEAR")}
           </label>
           <div className="relative">
             <select
@@ -227,8 +230,8 @@ export default function TvSeriesView({
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-rating" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            IMDB RATING
+          <label htmlFor="tv-rating" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.rating", "IMDB RATING")}
           </label>
           <div className="h-[42px] flex items-center gap-4 bg-transparent px-2">
             <input
@@ -252,8 +255,8 @@ export default function TvSeriesView({
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-country" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            COUNTRY
+          <label htmlFor="tv-country" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.country", "COUNTRY")}
           </label>
           <div className="relative">
             <select
@@ -274,8 +277,8 @@ export default function TvSeriesView({
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="tv-network" className="text-[11px] font-bold text-gray-300 tracking-wider">
-            NETWORK
+          <label htmlFor="tv-network" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.network", "NETWORK")}
           </label>
           <div className="relative">
             <select
@@ -307,10 +310,12 @@ export default function TvSeriesView({
           ))
         ) : (
           <div className="col-span-full flex justify-center py-20 text-gray-400">
-            No TV series match the selected filters.
+            {t("tv.no_match", "No TV series match the selected filters.")}
           </div>
         )}
       </div>
+
+      <AdBannerSlot slot="inFeed" className="mt-10 mb-2" />
 
       {totalPages > 1 && (
         <div className="mt-12 flex justify-center items-center gap-2">
@@ -320,7 +325,7 @@ export default function TvSeriesView({
             disabled={currentPage === 1}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
-            Previous
+            {t("discover.previous", "Previous")}
           </button>
           
           <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
@@ -357,7 +362,7 @@ export default function TvSeriesView({
             disabled={currentPage === totalPages}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
-            Next
+            {t("discover.next", "Next")}
           </button>
         </div>
       )}

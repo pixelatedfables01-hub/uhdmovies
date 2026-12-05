@@ -24,6 +24,7 @@ import LZString from "lz-string";
 import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
 import SocialAlertLinks from "../components/SocialAlertLinks";
+import AdBannerSlot from "../components/AdBannerSlot";
 import Markdown from 'react-markdown';
 import { ChevronDown } from "lucide-react";
 
@@ -507,6 +508,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           ) : <div />}
         </div>
 
+        {/* Top Banner Ad Slot */}
+        <AdBannerSlot slot="watchTop" settings={settings} />
+
         {/* Video Player Area */}
         <div 
           className="w-full bg-black border border-[#2a2a2a] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0"
@@ -668,6 +672,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
         {/* Social Media Movie Alert Channels */}
         <SocialAlertLinks settings={settings} />
+
+        {/* Below Player Banner Ad Slot */}
+        <AdBannerSlot slot="watchBottom" settings={settings} className="my-2" />
 
         {/* Below Player Actions */}
         <div className="flex justify-between items-center py-2 mb-4">
@@ -960,6 +967,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             )}
           </div>
         )}
+
+        {/* In-Feed Banner Ad Slot above Related Items */}
+        <AdBannerSlot slot="inFeed" settings={settings} className="mt-6 mb-2" />
 
         {/* Related Items Section */}
         {relatedItems.length > 0 && (

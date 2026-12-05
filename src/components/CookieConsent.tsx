@@ -131,16 +131,16 @@ export default function CookieConsent() {
             <div className="space-y-4 mb-6 text-sm">
               <div className="flex items-start justify-between gap-4 p-3 bg-white/5 rounded-lg border border-white/10">
                 <div>
-                  <h3 className="font-semibold text-white mb-1">Strictly Necessary</h3>
-                  <p className="text-gray-400 text-xs">Required for the website to function properly.</p>
+                  <h3 className="font-semibold text-white mb-1">{t("cookie.necessary", "Strictly Necessary")}</h3>
+                  <p className="text-gray-400 text-xs">{t("cookie.necessary_desc", "Required for the website to function properly.")}</p>
                 </div>
-                <div className="text-red-600 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>Active</div>
+                <div className="text-red-600 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>{t("cookie.active", "Active")}</div>
               </div>
 
               <div className="flex items-start justify-between gap-4 p-3 border border-white/10 rounded-lg">
                 <div>
-                  <h3 className="font-semibold text-white mb-1">Analytics</h3>
-                  <p className="text-gray-400 text-xs">Help us understand how visitors interact with our site.</p>
+                  <h3 className="font-semibold text-white mb-1">{t("cookie.analytics", "Analytics")}</h3>
+                  <p className="text-gray-400 text-xs">{t("cookie.analytics_desc", "Help us understand how visitors interact with our site.")}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer mt-1">
                   <input type="checkbox" className="sr-only peer" checked={preferences.analytics} onChange={(e) => setPreferences({...preferences, analytics: e.target.checked})} />
@@ -150,8 +150,8 @@ export default function CookieConsent() {
 
               <div className="flex items-start justify-between gap-4 p-3 border border-white/10 rounded-lg">
                 <div>
-                  <h3 className="font-semibold text-white mb-1">Marketing</h3>
-                  <p className="text-gray-400 text-xs">Used to deliver relevant advertisements to you.</p>
+                  <h3 className="font-semibold text-white mb-1">{t("cookie.marketing", "Marketing")}</h3>
+                  <p className="text-gray-400 text-xs">{t("cookie.marketing_desc", "Used to deliver relevant advertisements to you.")}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer mt-1">
                   <input type="checkbox" className="sr-only peer" checked={preferences.marketing} onChange={(e) => setPreferences({...preferences, marketing: e.target.checked})} />

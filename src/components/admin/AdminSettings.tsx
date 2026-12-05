@@ -18,6 +18,8 @@ import {
   ChevronUp,
   BellRing,
   Send,
+  Megaphone,
+  Trash2,
 } from 'lucide-react';
 import {
   useSiteSettings,
@@ -58,11 +60,20 @@ CREATE TABLE IF NOT EXISTS public.collections (
 );
 
 CREATE TABLE IF NOT EXISTS public.settings (
-  id text PRIMARY KEY, ad_direct_link text, telegram_link text, discord_link text, facebook_link text, created_at timestamptz DEFAULT now()
+  id text PRIMARY KEY, ad_direct_link text, telegram_link text, discord_link text, facebook_link text,
+  ad_banner_header text, ad_banner_watch_top text, ad_banner_watch_bottom text,
+  ad_banner_in_feed text, ad_banner_footer text, show_ad_placeholders boolean DEFAULT true,
+  created_at timestamptz DEFAULT now()
 );
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS telegram_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS discord_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS facebook_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_header text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_top text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_bottom text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_in_feed text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_footer text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS show_ad_placeholders boolean DEFAULT true;
 CREATE TABLE IF NOT EXISTS public.reports (
   id text PRIMARY KEY, user_id text, media_item_id text, reason text,
   details text, status text DEFAULT 'pending', created_at timestamptz DEFAULT now()
@@ -106,6 +117,14 @@ export default function AdminSettings() {
   const [facebookLink, setFacebookLink] = useState('');
   const [savingSocial, setSavingSocial] = useState(false);
 
+  const [adBannerHeader, setAdBannerHeader] = useState('');
+  const [adBannerWatchTop, setAdBannerWatchTop] = useState('');
+  const [adBannerWatchBottom, setAdBannerWatchBottom] = useState('');
+  const [adBannerInFeed, setAdBannerInFeed] = useState('');
+  const [adBannerFooter, setAdBannerFooter] = useState('');
+  const [showAdPlaceholders, setShowAdPlaceholders] = useState(true);
+  const [savingBanners, setSavingBanners] = useState(false);
+
   const [alertConfig, setAlertConfig] = useState<SocialAlertConfig>(DEFAULT_ALERT_CONFIG);
   const [testingBroadcast, setTestingBroadcast] = useState(false);
 
@@ -144,6 +163,12 @@ export default function AdminSettings() {
       setTelegramLink(settings.telegramLink || '');
       setDiscordLink(settings.discordLink || '');
       setFacebookLink(settings.facebookLink || '');
+      setAdBannerHeader(settings.adBannerHeader || '');
+      setAdBannerWatchTop(settings.adBannerWatchTop || '');
+      setAdBannerWatchBottom(settings.adBannerWatchBottom || '');
+      setAdBannerInFeed(settings.adBannerInFeed || '');
+      setAdBannerFooter(settings.adBannerFooter || '');
+      setShowAdPlaceholders(settings.showAdPlaceholders !== false);
     }
   }, [settings, settingsLoading]);
 
@@ -717,6 +742,154 @@ export default function AdminSettings() {
               >
                 <Send className="w-4 h-4" />
                 {testingBroadcast ? 'Sending Test...' : 'Send Test Alert'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
+          <div className="flex flex-col space-y-2">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-amber-400" />
+              Banner Ad Placements
+            </h3>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Paste your HTML, JavaScript (&lt;script&gt;), iframe, or image banner codes from Adsterra, Monetag,
+              AdSense, or custom advertisers for each placement below. Banner scripts run inside an isolated sandboxed
+              frame so they never interfere with site navigation.
+            </p>
+          </div>
+
+          <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#18181b] border border-[#2a2a2a] cursor-pointer">
+            <div>
+              <span className="text-sm font-bold text-white block">Show Empty Ad Placeholders on Website</span>
+              <span className="text-xs text-gray-400">
+                Display subtle &ldquo;Ad Space&rdquo; placeholder boxes for slots without banner code yet. Turn off to
+                hide empty slots from visitors.
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={showAdPlaceholders}
+              onChange={(e) => setShowAdPlaceholders(e.target.checked)}
+              className="w-5 h-5 accent-amber-500 rounded cursor-pointer shrink-0"
+            />
+          </label>
+
+          <div className="space-y-4">
+            {[
+              {
+                id: 'ad-banner-header',
+                label: '1. Header Leaderboard (Home, Discover, Movies, TV Series)',
+                recommended: '728×90 Desktop • 320×50 Mobile',
+                value: adBannerHeader,
+                setter: setAdBannerHeader,
+              },
+              {
+                id: 'ad-banner-watch-top',
+                label: '2. Watch Page — Above Video Player',
+                recommended: '728×90 Leaderboard • 320×50 Mobile',
+                value: adBannerWatchTop,
+                setter: setAdBannerWatchTop,
+              },
+              {
+                id: 'ad-banner-watch-bottom',
+                label: '3. Watch Page — Below Player & Movie Alerts',
+                recommended: '728×90 • 468×60 • Responsive Banner',
+                value: adBannerWatchBottom,
+                setter: setAdBannerWatchBottom,
+              },
+              {
+                id: 'ad-banner-in-feed',
+                label: '4. Catalog & Watch Page In-Feed (Above Pagination / Related)',
+                recommended: '728×90 • 300×250 Rectangle',
+                value: adBannerInFeed,
+                setter: setAdBannerInFeed,
+              },
+              {
+                id: 'ad-banner-footer',
+                label: '5. Footer Leaderboard (All Public Pages)',
+                recommended: '728×90 Desktop • 320×100 Mobile',
+                value: adBannerFooter,
+                setter: setAdBannerFooter,
+              },
+            ].map((slot) => {
+              const hasCode = slot.value.trim().length > 0;
+              return (
+                <div key={slot.id} className="p-4 rounded-xl bg-[#18181b] border border-[#2a2a2a] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label htmlFor={slot.id} className="text-xs font-bold text-white block">
+                        {slot.label}
+                      </label>
+                      <span className="text-[11px] text-gray-400">Recommended: {slot.recommended}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
+                          hasCode
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                            : 'bg-white/5 border-white/10 text-gray-400'
+                        }`}
+                      >
+                        {hasCode ? 'Active' : 'Empty'}
+                      </span>
+                      {hasCode && (
+                        <button
+                          type="button"
+                          onClick={() => slot.setter('')}
+                          className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1 px-2 py-0.5 rounded hover:bg-red-500/10 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <textarea
+                    id={slot.id}
+                    rows={3}
+                    maxLength={10000}
+                    value={slot.value}
+                    onChange={(e) => slot.setter(e.target.value)}
+                    placeholder={`<!-- Paste HTML / <script> / <iframe> banner code here -->`}
+                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl text-gray-100 p-3 text-xs font-mono focus:outline-none focus:border-amber-500 transition-colors resize-y"
+                  />
+                  <div className="flex justify-end text-[10px] text-gray-500">
+                    {slot.value.length.toLocaleString()} / 10,000 chars
+                  </div>
+                </div>
+              );
+            })}
+
+            <div className="pt-1">
+              <button
+                type="button"
+                disabled={savingBanners}
+                onClick={async () => {
+                  setSavingBanners(true);
+                  try {
+                    await saveSiteSettings({
+                      adBannerHeader,
+                      adBannerWatchTop,
+                      adBannerWatchBottom,
+                      adBannerInFeed,
+                      adBannerFooter,
+                      showAdPlaceholders,
+                    });
+                    await refreshSettings();
+                    toast.success('Banner ad placements saved!');
+                  } catch (e: any) {
+                    console.error('Save banner ads error:', e);
+                    toast.error(`Failed to save banner ads: ${e?.message || 'Unknown error'}`);
+                  } finally {
+                    setSavingBanners(false);
+                  }
+                }}
+                className="bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-amber-900/20 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                {savingBanners ? 'Saving Banner Ads...' : 'Save Banner Ads'}
               </button>
             </div>
           </div>

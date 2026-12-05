@@ -7,7 +7,9 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
+import AdBannerSlot from '../components/AdBannerSlot';
 import { optimizeImageUrl } from '../utils/image';
+import { getTrendingRegionLabel } from '../i18n';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
@@ -201,7 +203,7 @@ export default function HomeView({
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
                         <Sparkles className="w-3.5 h-3.5 text-red-500" aria-hidden="true" />
-                        <span>Movie Title Suggestions</span>
+                        <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
                       {titleSuggestions.length > 0 && (
                         <span className="text-[10px] text-gray-400 font-medium">
@@ -272,7 +274,7 @@ export default function HomeView({
 
                         <div className="pt-2.5 border-t border-[#2a2a2a]">
                           <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-2">
-                            Quick Poster Previews
+                            {t("nav.quick_previews", "Quick Poster Previews")}
                           </span>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {titleSuggestions.slice(0, 4).map((item) => (
@@ -314,19 +316,19 @@ export default function HomeView({
                           onClick={() => handleSearchCommit(searchQuery)}
                           className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-200 text-xs font-bold rounded-xl flex items-center justify-between transition-colors mt-1"
                         >
-                          <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
+                          <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                           <ArrowRight className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </>
                     ) : (
                       <div className="text-center py-6 text-gray-400 text-sm">
-                        <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
+                        <p className="mb-2">{t("nav.no_title_match", "No movie titles match")} &ldquo;{searchQuery}&rdquo;</p>
                         <button
                           type="button"
                           onClick={() => handleSearchCommit(searchQuery)}
                           className="text-xs text-red-400 hover:text-red-300 underline font-semibold"
                         >
-                          Search everywhere on Discover &rarr;
+                          {t("nav.search_discover", "Search everywhere on Discover")} &rarr;
                         </button>
                       </div>
                     )}
@@ -355,20 +357,7 @@ export default function HomeView({
                     )}
                     <div className="sm:flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" aria-hidden="true" /> {t("nav.trending_searches", "Trending in")} {
-                          (function() {
-                            const code = i18n.language.toUpperCase();
-                            const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
-                            if (europe.includes(code)) return "Europe";
-                            if (code === "US") return "US";
-                            if (code === "LK") return "Sri Lanka";
-                            try {
-                              return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(i18n.language) || code;
-                            } catch {
-                              return code;
-                            }
-                          })()
-                        }
+                        <TrendingUp className="w-4 h-4 text-red-500" aria-hidden="true" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -397,6 +386,8 @@ export default function HomeView({
           {t("home.search_button", "Search")}
         </button>
       </div>
+
+      <AdBannerSlot slot="header" className="mt-2 mb-4" />
 
       {trendingMedia.length > 0 && (
         <div className="w-full max-w-7xl mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[280px] sm:min-h-[340px] md:min-h-[400px]">

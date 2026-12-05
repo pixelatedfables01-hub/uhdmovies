@@ -7,10 +7,12 @@ import { ChevronUp } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import AdBannerSlot from './AdBannerSlot';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { MediaProvider, useAppContext } from './MediaContext';
 import { ViewState } from '../types';
 import '../i18n';
+import { syncInitialLanguage } from '../i18n';
 
 const CookieConsent = dynamic(() => import('./CookieConsent'), { ssr: false });
 const LoginModal = dynamic(() => import('./LoginModal'), { ssr: false });
@@ -27,6 +29,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     user,
     isAdmin,
   } = useAppContext();
+
+  useEffect(() => {
+    syncInitialLanguage();
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -109,6 +115,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </Suspense>
         </ErrorBoundary>
       </main>
+
+      {!pathname.startsWith('/admin') && (
+        <div className="px-4 sm:px-6 pt-4 pb-6 max-w-[1600px] mx-auto w-full">
+          <AdBannerSlot slot="footer" isAdmin={isAdmin} />
+        </div>
+      )}
 
       <Footer />
 

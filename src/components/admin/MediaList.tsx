@@ -6,6 +6,7 @@ import { Edit2, Trash2, Search, Plus, Send, Loader2 } from "lucide-react";
 import { deleteMediaItem } from "../../firebase";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { getBcp47Locale } from "../../i18n";
 import { broadcastMovieAlert } from "../../lib/social-alerts";
 
 interface MediaListProps {
@@ -33,7 +34,7 @@ export default function MediaList({
     if (!timestamp) return "-";
     try {
       const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-      return new Intl.DateTimeFormat(i18n.language, {
+      return new Intl.DateTimeFormat(getBcp47Locale(i18n.language), {
         year: 'numeric',
         month: 'short',
         day: 'numeric',

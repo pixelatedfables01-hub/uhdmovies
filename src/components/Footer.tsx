@@ -4,17 +4,34 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import ObfuscatedEmail from "./ObfuscatedEmail";
+import { getBcp47Locale } from "../i18n";
 
 export default function Footer() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [currentYear, setCurrentYear] = useState(2026);
   const [lastUpdated, setLastUpdated] = useState("");
 
   useEffect(() => {
     const now = new Date();
     setCurrentYear(now.getFullYear());
-    setLastUpdated(now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
-  }, []);
+    try {
+      setLastUpdated(
+        now.toLocaleDateString(getBcp47Locale(i18n.language), {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      );
+    } catch {
+      setLastUpdated(
+        now.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      );
+    }
+  }, [i18n.language]);
 
   return (
     <footer className="bg-[#111111] border-t border-[#2a2a2a] mt-auto py-12 px-6 pb-24 lg:pb-12 text-gray-400">
@@ -42,34 +59,34 @@ export default function Footer() {
            <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.navigation", "NAVIGATION")}</h3>
            <ul className="space-y-3">
              <li>
-               <Link href="/movies" className="text-sm hover:text-white transition-colors">Movies</Link>
+               <Link href="/movies" className="text-sm hover:text-white transition-colors">{t("nav.movies", "Movies")}</Link>
              </li>
              <li>
-               <Link href="/tv-series" className="text-sm hover:text-white transition-colors">TV Shows</Link>
+               <Link href="/tv-series" className="text-sm hover:text-white transition-colors">{t("nav.tv_series", "TV Shows")}</Link>
              </li>
              <li>
-               <Link href="/discover" className="text-sm hover:text-white transition-colors">Discover</Link>
+               <Link href="/discover" className="text-sm hover:text-white transition-colors">{t("nav.discover", "Discover")}</Link>
              </li>
              <li>
-               <Link href="/collections" className="text-sm hover:text-white transition-colors">Collections</Link>
+               <Link href="/collections" className="text-sm hover:text-white transition-colors">{t("nav.collections", "Collections")}</Link>
              </li>
            </ul>
         </div>
         
         <div>
-          <h3 className="text-white font-bold tracking-wider text-sm mb-4">POPULAR GENRES</h3>
+          <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.popular_genres", "POPULAR GENRES")}</h3>
           <ul className="space-y-3">
             <li>
-              <Link href="/discover?q=Action" className="text-sm hover:text-white transition-colors">Action Movies</Link>
+              <Link href="/discover?q=Action" className="text-sm hover:text-white transition-colors">{t("footer.action_movies", "Action Movies")}</Link>
             </li>
             <li>
-              <Link href="/discover?q=Comedy" className="text-sm hover:text-white transition-colors">Comedy Shows</Link>
+              <Link href="/discover?q=Comedy" className="text-sm hover:text-white transition-colors">{t("footer.comedy_shows", "Comedy Shows")}</Link>
             </li>
             <li>
-              <Link href="/discover?q=Sci-Fi" className="text-sm hover:text-white transition-colors">Sci-Fi TV</Link>
+              <Link href="/discover?q=Sci-Fi" className="text-sm hover:text-white transition-colors">{t("footer.scifi_tv", "Sci-Fi TV")}</Link>
             </li>
             <li>
-              <Link href="/discover?q=Horror" className="text-sm hover:text-white transition-colors">Horror Films</Link>
+              <Link href="/discover?q=Horror" className="text-sm hover:text-white transition-colors">{t("footer.horror_films", "Horror Films")}</Link>
             </li>
           </ul>
         </div>
@@ -84,18 +101,18 @@ export default function Footer() {
               <a href="#" className="text-sm hover:text-white transition-colors">{t("footer.faq", "FAQ & Help Center")}</a>
             </li>
             <li>
-              <Link href="/dmca" className="text-sm hover:text-white transition-colors">DMCA Policy</Link>
+              <Link href="/dmca" className="text-sm hover:text-white transition-colors">{t("footer.dmca", "DMCA Policy")}</Link>
             </li>
             <li>
-              <Link href="/disclaimer" className="text-sm hover:text-white transition-colors">Legal Disclaimer</Link>
+              <Link href="/disclaimer" className="text-sm hover:text-white transition-colors">{t("footer.disclaimer", "Legal Disclaimer")}</Link>
             </li>
           </ul>
         </div>
       </div>
       
       <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#2a2a2a] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
-         <div>&copy; {currentYear} MovieZen. All rights reserved.</div>
-         <div>Site last updated: {lastUpdated}</div>
+         <div>&copy; {currentYear} MovieZen. {t("footer.rights", "All rights reserved.")}</div>
+         <div>{t("footer.last_updated", "Site last updated")}: {lastUpdated}</div>
       </div>
     </footer>
   );

@@ -507,6 +507,12 @@ export interface SiteSettings {
   telegramLink?: string;
   discordLink?: string;
   facebookLink?: string;
+  adBannerHeader?: string;
+  adBannerWatchTop?: string;
+  adBannerWatchBottom?: string;
+  adBannerInFeed?: string;
+  adBannerFooter?: string;
+  showAdPlaceholders?: boolean;
   [key: string]: any;
 }
 
@@ -516,6 +522,10 @@ export function normalizeExternalUrl(raw?: string | null): string {
   if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+export function sanitizeBannerCode(raw?: string | null): string {
+  return String(raw || '').trim().slice(0, 10000);
 }
 
 let cachedSiteSettings: SiteSettings | null = null;
@@ -543,6 +553,17 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
             telegramLink: data.telegram_link || data.telegramLink || '',
             discordLink: data.discord_link || data.discordLink || '',
             facebookLink: data.facebook_link || data.facebookLink || '',
+            adBannerHeader: data.ad_banner_header || data.adBannerHeader || '',
+            adBannerWatchTop: data.ad_banner_watch_top || data.adBannerWatchTop || '',
+            adBannerWatchBottom: data.ad_banner_watch_bottom || data.adBannerWatchBottom || '',
+            adBannerInFeed: data.ad_banner_in_feed || data.adBannerInFeed || '',
+            adBannerFooter: data.ad_banner_footer || data.adBannerFooter || '',
+            showAdPlaceholders:
+              typeof data.show_ad_placeholders === 'boolean'
+                ? data.show_ad_placeholders
+                : typeof data.showAdPlaceholders === 'boolean'
+                  ? data.showAdPlaceholders
+                  : undefined,
           };
         }
       } catch {
@@ -565,10 +586,25 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
           telegramLink: resolved.telegramLink || fsData.telegramLink || '',
           discordLink: resolved.discordLink || fsData.discordLink || '',
           facebookLink: resolved.facebookLink || fsData.facebookLink || '',
+          adBannerHeader: resolved.adBannerHeader || fsData.adBannerHeader || '',
+          adBannerWatchTop: resolved.adBannerWatchTop || fsData.adBannerWatchTop || '',
+          adBannerWatchBottom: resolved.adBannerWatchBottom || fsData.adBannerWatchBottom || '',
+          adBannerInFeed: resolved.adBannerInFeed || fsData.adBannerInFeed || '',
+          adBannerFooter: resolved.adBannerFooter || fsData.adBannerFooter || '',
+          showAdPlaceholders:
+            typeof resolved.showAdPlaceholders === 'boolean'
+              ? resolved.showAdPlaceholders
+              : typeof fsData.showAdPlaceholders === 'boolean'
+                ? fsData.showAdPlaceholders
+                : true,
         };
       }
     } catch {
       // Ignore network/offline fallback errors on public settings read
+    }
+
+    if (typeof resolved.showAdPlaceholders !== 'boolean') {
+      resolved.showAdPlaceholders = true;
     }
 
     cachedSiteSettings = resolved;
@@ -641,6 +677,12 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     telegramLink: normalizeExternalUrl(merged.telegramLink),
     discordLink: normalizeExternalUrl(merged.discordLink),
     facebookLink: normalizeExternalUrl(merged.facebookLink),
+    adBannerHeader: sanitizeBannerCode(merged.adBannerHeader),
+    adBannerWatchTop: sanitizeBannerCode(merged.adBannerWatchTop),
+    adBannerWatchBottom: sanitizeBannerCode(merged.adBannerWatchBottom),
+    adBannerInFeed: sanitizeBannerCode(merged.adBannerInFeed),
+    adBannerFooter: sanitizeBannerCode(merged.adBannerFooter),
+    showAdPlaceholders: merged.showAdPlaceholders !== false,
   };
 
   let savedToFirestore = false;
@@ -655,9 +697,15 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
         telegram_link: firestorePayload.telegramLink,
         discord_link: firestorePayload.discordLink,
         facebook_link: firestorePayload.facebookLink,
+        ad_banner_header: firestorePayload.adBannerHeader,
+        ad_banner_watch_top: firestorePayload.adBannerWatchTop,
+        ad_banner_watch_bottom: firestorePayload.adBannerWatchBottom,
+        ad_banner_in_feed: firestorePayload.adBannerInFeed,
+        ad_banner_footer: firestorePayload.adBannerFooter,
+        show_ad_placeholders: firestorePayload.showAdPlaceholders,
       });
       if (error) {
-        // Fallback if Supabase table hasn't added the new social columns yet
+        // Fallback if Supabase table hasn't added the newer columns yet
         const { error: legacyError } = await supabase.from('settings').upsert({
           id: 'global',
           ad_direct_link: firestorePayload.adDirectLink,

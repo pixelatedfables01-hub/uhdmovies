@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown } from "lucide-react";
 import SEO from "../components/SEO";
+import AdBannerSlot from "../components/AdBannerSlot";
 import { compareMediaByReleaseDateDesc } from "../firebase";
 
 interface MoviesViewProps {
@@ -143,6 +144,8 @@ export default function MoviesView({
         )}
       </div>
 
+      <AdBannerSlot slot="header" className="mb-8" />
+
       <div className="flex flex-wrap gap-4 md:gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
           <label htmlFor="genre-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
@@ -197,7 +200,17 @@ export default function MoviesView({
               className={selectClassName}
             >
               {sortOptions.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>
+                  {s === "Release Date"
+                    ? t("movies.sort_release_date", s)
+                    : s === "Title"
+                    ? t("movies.sort_title", s)
+                    : s === "Rating"
+                    ? t("movies.sort_rating", s)
+                    : s === "Year"
+                    ? t("movies.sort_year", s)
+                    : s}
+                </option>
               ))}
             </select>
             <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -241,6 +254,8 @@ export default function MoviesView({
         )}
       </div>
 
+      <AdBannerSlot slot="inFeed" className="mt-10 mb-2" />
+
       {totalPages > 1 && (
         <div className="mt-12 flex justify-center items-center gap-2">
           <button
@@ -249,7 +264,7 @@ export default function MoviesView({
             disabled={currentPage === 1}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
-            Previous
+            {t("discover.previous", "Previous")}
           </button>
           
           <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
@@ -287,7 +302,7 @@ export default function MoviesView({
             disabled={currentPage === totalPages}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
-            Next
+            {t("discover.next", "Next")}
           </button>
         </div>
       )}

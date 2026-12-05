@@ -91,7 +91,7 @@
     },
     "SiteSettings": {
       "title": "Site Settings",
-      "description": "Global site configuration including ad direct link and movie alert social channel URLs",
+      "description": "Global site configuration including ad direct link, banner ad codes, placeholder visibility, and movie alert social channel URLs",
       "type": "object",
       "properties": {
         "adDirectLink": {
@@ -113,6 +113,35 @@
           "type": "string",
           "maxLength": 1000,
           "description": "Facebook page or group URL for movie alerts"
+        },
+        "adBannerHeader": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for top header leaderboard slot"
+        },
+        "adBannerWatchTop": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for above-player watch slot"
+        },
+        "adBannerWatchBottom": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for below-player watch slot"
+        },
+        "adBannerInFeed": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for in-feed catalog and watch detail slot"
+        },
+        "adBannerFooter": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for footer leaderboard slot"
+        },
+        "showAdPlaceholders": {
+          "type": "boolean",
+          "description": "Whether empty ad slots show placeholder boxes on the website"
         }
       }
     }
