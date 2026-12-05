@@ -18,14 +18,6 @@ import {
   Loader2,
   Sparkles,
   Database,
-  Loader,
-  Bot,
-  Globe,
-  FileText,
-  Tag,
-  AlignLeft,
-  Code,
-  Search,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
@@ -452,7 +444,16 @@ export default function MediaForm({
 
     try {
       const type = formData.type === "MOVIE" ? "movie" : "tv";
-      const searchRes = await fetch(`https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(formData.title)}&api_key=${tmdbApiKey}`);
+      const isBearer = tmdbApiKey.trim().startsWith("eyJ");
+      const tmdbHeaders: HeadersInit | undefined = isBearer
+        ? { Authorization: `Bearer ${tmdbApiKey.trim()}` }
+        : undefined;
+      const keyParam = isBearer ? "" : `&api_key=${encodeURIComponent(tmdbApiKey.trim())}`;
+
+      const searchRes = await fetch(
+        `https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(formData.title)}${keyParam}`,
+        { headers: tmdbHeaders }
+      );
       const searchData = await searchRes.json();
 
       if (searchData.status_message) {
@@ -464,8 +465,103 @@ export default function MediaForm({
       }
 
       const itemInfo = searchData.results[0];
-      const detailsRes = await fetch(`https://api.themoviedb.org/3/${type}/${itemInfo.id}?append_to_response=credits&api_key=${tmdbApiKey}`);
+      const detailsRes = await fetch(
+        `https://api.themoviedb.org/3/${type}/${itemInfo.id}?append_to_response=credits,videos,watch/providers${keyParam}`,
+        { headers: tmdbHeaders }
+      );
       const detailsData = await detailsRes.json();
+
+      const videos: any[] = detailsData.videos?.results || [];
+      const ytVideos = videos.filter((v) => v?.site === "YouTube" && v?.key);
+      const bestTrailer =
+        ytVideos.find((v) => v.type === "Trailer" && v.official) ||
+        ytVideos.find((v) => v.type === "Trailer") ||
+        ytVideos.find((v) => v.type === "Teaser" && v.official) ||
+        ytVideos.find((v) => v.type === "Teaser") ||
+        ytVideos[0];
+
+      const countryMap: Record<string, string> = {
+        US: "USA",
+        GB: "UK",
+        CA: "Canada",
+        AU: "Australia",
+        JP: "Japan",
+        KR: "South Korea",
+        IN: "India",
+        FR: "France",
+        DE: "Germany",
+        ES: "Spain",
+        IT: "Italy",
+        CN: "China",
+        HK: "China",
+        TW: "China",
+        BR: "Brazil",
+        MX: "Mexico",
+      };
+      const rawCountryCode =
+        detailsData.production_countries?.[0]?.iso_3166_1 ||
+        detailsData.origin_country?.[0] ||
+        "";
+      const mappedCountry = rawCountryCode
+        ? countryMap[String(rawCountryCode).toUpperCase()] || "Other"
+        : "";
+
+      const languageMap: Record<string, string> = {
+        en: "English",
+        hi: "Hindi",
+        ko: "Korean",
+        zh: "Chinese",
+        cn: "Chinese",
+        ja: "Japanese",
+        th: "Thai",
+        te: "Telugu",
+        ta: "Tamil",
+        kn: "Kannada",
+        ml: "Malayalam",
+        si: "Sinhala",
+      };
+      const rawLangCode = String(detailsData.original_language || "").toLowerCase();
+      const mappedLanguage = rawLangCode ? languageMap[rawLangCode] || "Other" : "";
+
+      const normalizeNetwork = (name: string): string | null => {
+        const n = name.toLowerCase();
+        if (n.includes("netflix")) return "Netflix";
+        if (/\bhbo\b|\bmax\b/.test(n)) return "HBO";
+        if (n.includes("amazon") || n.includes("prime video")) return "Amazon Prime";
+        if (n.includes("hulu")) return "Hulu";
+        if (n.includes("disney")) return "Disney+";
+        if (n.includes("apple")) return "Apple TV+";
+        if (/\bamc\b/.test(n)) return "AMC";
+        if (/\bbbc\b/.test(n)) return "BBC";
+        if (n.includes("paramount")) return "Paramount+";
+        if (n.includes("peacock")) return "Peacock";
+        if (n.includes("showtime")) return "Showtime";
+        if (n.includes("starz")) return "Starz";
+        if (/\bcw\b/.test(n)) return "The CW";
+        return null;
+      };
+
+      const networkCandidates: string[] = [
+        ...(Array.isArray(detailsData.networks) ? detailsData.networks.map((n: any) => n?.name).filter(Boolean) : []),
+        ...(Array.isArray(detailsData["watch/providers"]?.results?.US?.flatrate)
+          ? detailsData["watch/providers"].results.US.flatrate.map((p: any) => p?.provider_name).filter(Boolean)
+          : []),
+        ...(Array.isArray(detailsData.production_companies)
+          ? detailsData.production_companies.map((c: any) => c?.name).filter(Boolean)
+          : []),
+      ];
+
+      let mappedNetwork = "";
+      for (const candidate of networkCandidates) {
+        const matched = normalizeNetwork(candidate);
+        if (matched) {
+          mappedNetwork = matched;
+          break;
+        }
+      }
+      if (!mappedNetwork && Array.isArray(detailsData.networks) && detailsData.networks.length > 0) {
+        mappedNetwork = "Other";
+      }
 
       setFormData(prev => {
         const newData = { ...prev };
@@ -475,15 +571,23 @@ export default function MediaForm({
         }
         if (detailsData.vote_average) newData.rating = detailsData.vote_average.toFixed(1);
         if (detailsData.genres && detailsData.genres.length > 0) {
-          const fetchedGenres = detailsData.genres.map((g: any) => g.name);
+          const fetchedGenres = detailsData.genres.map((g: any) =>
+            g.name === "Science Fiction" ? "Sci-Fi" : g.name
+          );
           newData.genres = [
             fetchedGenres[0] || "",
             fetchedGenres[1] || "",
             fetchedGenres[2] || ""
           ];
         }
-        if (detailsData.production_countries && detailsData.production_countries.length > 0) {
-          newData.country = detailsData.production_countries.map((c: any) => c.iso_3166_1).join(", ");
+        if (mappedCountry) {
+          newData.country = mappedCountry;
+        }
+        if (mappedLanguage) {
+          newData.language = mappedLanguage;
+        }
+        if (mappedNetwork) {
+          newData.network = mappedNetwork;
         }
         if (detailsData.runtime || (detailsData.episode_run_time && detailsData.episode_run_time.length > 0)) {
           const runTimeMins = detailsData.runtime || detailsData.episode_run_time[0];
@@ -494,13 +598,21 @@ export default function MediaForm({
         if (detailsData.overview) newData.description = detailsData.overview;
         if (detailsData.poster_path) newData.imageUrl = `https://image.tmdb.org/t/p/w500${detailsData.poster_path}`;
         if (detailsData.backdrop_path) newData.bannerUrl = `https://image.tmdb.org/t/p/w1280${detailsData.backdrop_path}`;
+        if (bestTrailer?.key) {
+          newData.trailerUrl = `https://www.youtube.com/watch?v=${bestTrailer.key}`;
+        }
         if (detailsData.credits && detailsData.credits.cast && detailsData.credits.cast.length > 0) {
           newData.castString = detailsData.credits.cast.slice(0, 7).map((c: any) => c.name).join(", ");
         }
         return newData;
       });
 
-      toast.success('TMDB details and images fetched successfully!', { id: toastId });
+      toast.success(
+        bestTrailer?.key
+          ? 'TMDB details, images, and YouTube trailer fetched successfully!'
+          : 'TMDB details and images fetched (no YouTube trailer found on TMDB).',
+        { id: toastId }
+      );
     } catch (err: any) {
       console.error(err);
       toast.error('Failed to fetch from TMDB: ' + err.message, { id: toastId });
@@ -563,153 +675,6 @@ export default function MediaForm({
       toast.error('Failed to generate AI data: ' + err.message, { id: toastId });
     } finally {
       setIsEnhancing(false);
-    }
-  };
-
-  const [isGeneratingSEO, setIsGeneratingSEO] = useState(false);
-  const [targetKeyword, setTargetKeyword] = useState("");
-  const [isGeneratingSchema, setIsGeneratingSchema] = useState(false);
-
-  const handleSchemaGenerate = async () => {
-    if (!formData.title) {
-      toast.error('Please enter a title first to generate Schema Markup');
-      return;
-    }
-    
-    setIsGeneratingSchema(true);
-    const toastId = toast.loading('Generating Schema Markup with Gemini...');
-    
-    try {
-      const primaryGenre = formData.genres[0] || "";
-      const prompt = `Generate a valid JSON-LD schema markup for the ${formData.type === "MOVIE" ? "movie" : "TV show"} titled "${formData.title}"${primaryGenre ? ` with genre "${primaryGenre}"` : ''}. Return a JSON object with a single property 'schemaString' containing the JSON-LD string.`;
-      
-      const textResult = await callGeminiApi(prompt, {
-        type: "OBJECT",
-        properties: {
-          schemaString: { type: "STRING", description: "The full JSON-LD schema object as a JSON string." }
-        }
-      });
-      
-      let schemaDataStr = "{}";
-      try {
-        const parsedWrapper = JSON.parse(textResult || "{}");
-        if (parsedWrapper.schemaString) {
-          schemaDataStr = parsedWrapper.schemaString;
-        }
-        // ensure it's pretty formatted
-        schemaDataStr = JSON.stringify(JSON.parse(schemaDataStr), null, 2);
-      } catch (e) {
-        // ignore parse error, keep string
-        if (schemaDataStr === "{}") schemaDataStr = textResult || "{}";
-      }
-      
-      setFormData(prev => ({
-        ...prev,
-        schemaMarkup: schemaDataStr
-      }));
-      
-      toast.success('Schema Markup generated successfully!', { id: toastId });
-    } catch (err: any) {
-      console.error(err);
-      toast.error('Failed to generate Schema Markup: ' + err.message, { id: toastId });
-    } finally {
-      setIsGeneratingSchema(false);
-    }
-  };
-
-  const handleSEOGenerate = async () => {
-    if (!formData.title) {
-      toast.error('Please enter a title first to generate SEO data');
-      return;
-    }
-    
-    setIsGeneratingSEO(true);
-    const toastId = toast.loading('Generating SEO data with Gemini...');
-    
-    try {
-      const prompt = `Act as an Elite Tier-1 SEO Content Writer and Google Search Ranking Expert.
-I need an engaging, fiercely SEO-optimized article and metadata for a movie/TV streaming website designed to dominate the #1 spot on Google.
-
-Topic Details:
-- Movie/Show Name: "${formData.title}" ${formData.year ? `(${formData.year})` : ''}
-- Primary Keyword: ${targetKeyword.trim() || `where to watch ${formData.title} free`}
-- Secondary Keywords: release date, cast, ending explained, ${formData.genres[0] ? formData.genres[0] : 'streaming'}, 1080p, online, streaming, full movie HD, subtitles
-
-Please provide the content matching the requested JSON schema. Follow this strict structure for the articleBody to ensure a beautiful and structured Markdown output:
-
-1. **# Main Title**: An H1 click-worthy title incorporating the Primary Keyword (e.g., "# Where to Watch...").
-2. **Engaging Introduction**: Hook the reader immediately. Build hype and naturally include the Primary Keyword in the first 100 words. Use a blockquote (\`> \`) to highlight a captivating tagline or synopsis excerpt.
-3. **## Plot Summary**: A brief, exciting overview of the storyline. Keep paragraphs short and impactful. Integrate secondary keywords naturally.
-4. **## Cast & Crew**: Highlight the main actors and the director using a neatly formatted bulleted list (\`- **Actor Name** as Role\`). 
-5. **## Why You Should Watch It**: Add an engaging section describing why this title is a must-watch. Use bold text for emphasis on key elements (e.g., **breathtaking visuals**, **stellar performances**).
-6. **## Trailer & Streaming Info**: Provide a section with a clear, persuasive Call to Action (CTA). Use a styled CTA format (e.g., "🎬 **[Watch ${formData.title} Now]**"). Mentions of streaming quality like **1080p HD** must be bold.
-7. **## Frequently Asked Questions (FAQ)**: Add 3-4 FAQ items about the movie/show using standard markdown bold text for the question (e.g., **Is ${formData.title} on Netflix?**, **Does ${formData.title} have a post-credits scene?**). Answer them concisely. This is critical for capturing Google "People Also Ask" featured snippets.
-8. **Formatting Rules**: Use rich Markdown formatting: bold text for keywords, italics for movie titles. **CRITICAL INSTRUCTION:** You MUST NOT use standard newlines (\\n) in the article body to separate paragraphs. Instead, use the EXACT literal string \`[NEWLINE]\` to separate EVERY heading and paragraph.
-
-The tone should be enthusiastic, conversational, and authoritative (like Screen Rant, IGN, or Collider). Length should be 800-1000 words. Optimize it aggressively but naturally for the search intent: "watch ${formData.title} online free".
-
-For the SEO Meta Information fields to rank highly on Google:
-- seoTitle: Provide 1 irresistible, click-magnet SEO Title (max 60 chars). Include power words like "Watch", "Free", "1080p", or "Full Movie/Episode". Put the primary keyword closer to the beginning.
-- metaDescription: Provide 1 highly persuasive Meta Description (max 150 chars). Include secondary keywords, emotional triggers, and a strong CTA like "Watch now in HD" or "Stream for free".
-- keywords: Provide exactly 15 high-volume, low-competition, long-tail LSI keywords (e.g., "watch ${formData.title} online free", "${formData.title} full movie 1080p hd", "where to stream ${formData.title}").
-
-For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formData.type === "MOVIE" ? 'Movie' : 'TVSeries'}'). Include aggregateRating, director, actor, and an FAQPage nested schema if possible. Return as a proper JSON object.`;
-      
-      const textResult = await callGeminiApi(prompt, {
-        type: "OBJECT",
-        properties: {
-          seoTitle: { type: "STRING", description: "Highly optimized, click-bait style SEO title tag (under 60 characters) starting with the primary keyword." },
-          metaDescription: { type: "STRING", description: "Highly persuasive meta description for high CTR (under 150 chars), including 'Watch Free/1080p'." },
-          keywords: { type: "ARRAY", items: { type: "STRING" }, description: "Array of exactly 15 high-volume, low-competition long-tail streaming search queries." },
-          articleBody: { type: "STRING", description: "A detailed, SEO-optimized 800-1000 word article body in Markdown format." },
-          schemaMarkup: { 
-            type: "STRING", 
-            description: "Valid JSON-LD schema (Movie or TVSeries) represented as a JSON string." 
-          }
-        }
-      });
-      
-      let seoDataStr = textResult || "{}";
-      const seoData = JSON.parse(seoDataStr);
-      
-      setFormData(prev => {
-        let schemaStr = prev.schemaMarkup;
-        if (seoData.schemaMarkup) {
-          if (typeof seoData.schemaMarkup === 'string') {
-            try {
-              schemaStr = JSON.stringify(JSON.parse(seoData.schemaMarkup), null, 2);
-            } catch (e) {
-              schemaStr = seoData.schemaMarkup;
-            }
-          } else {
-            schemaStr = JSON.stringify(seoData.schemaMarkup, null, 2);
-          }
-        }
-        
-        let parsedArticleBody = seoData.articleBody || prev.articleBody;
-        if (typeof parsedArticleBody === 'string') {
-          // Replace our custom [NEWLINE] separator with actual markdown double newlines
-          parsedArticleBody = parsedArticleBody.replace(/\[NEWLINE\]/g, '\n\n');
-          // Also handle escaped newlines just in case
-          parsedArticleBody = parsedArticleBody.replace(/\\n/g, '\n');
-        }
-
-        return {
-          ...prev,
-          seoTitle: seoData.seoTitle || prev.seoTitle,
-          metaDescription: seoData.metaDescription || prev.metaDescription,
-          keywordsString: seoData.keywords ? seoData.keywords.join(", ") : prev.keywordsString,
-          articleBody: parsedArticleBody,
-          schemaMarkup: schemaStr
-        };
-      });
-      
-      toast.success('SEO data generated successfully!', { id: toastId });
-    } catch (err: any) {
-      console.error(err);
-      toast.error('Failed to generate SEO data: ' + err.message, { id: toastId });
-    } finally {
-      setIsGeneratingSEO(false);
     }
   };
 
@@ -1367,121 +1332,6 @@ For schemaMarkup: Provide a fully valid, detailed JSON-LD Schema (type '${formDa
                 className={`${inputClass} min-h-[120px] resize-y`}
                 placeholder="Movie or TV Show description..."
               />
-            </div>
-
-            <div className="flex flex-col md:col-span-2 p-6 bg-gradient-to-br from-blue-900/40 to-purple-900/40 border border-blue-500/20 rounded-xl space-y-6 shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
-                <Sparkles className="w-32 h-32 text-blue-400" />
-              </div>
-              
-              <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4 relative z-10 w-full">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                    <Search className="w-5 h-5 text-blue-400" />
-                    Advanced SEO Configuration
-                  </h3>
-                  <p className="text-slate-400 text-sm mt-1">Optimize metadata to rank #1 on Google.</p>
-                </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                  <input
-                    type="text"
-                    value={targetKeyword}
-                    onChange={(e) => setTargetKeyword(e.target.value)}
-                    placeholder={`e.g. where to watch ${formData.title || 'movie'} free`}
-                    className="bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 min-w-[250px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSEOGenerate}
-                    disabled={isGeneratingSEO || !formData.title}
-                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-bold text-sm transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
-                  >
-                    {isGeneratingSEO ? <Loader className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    {isGeneratingSEO ? "Generating AI SEO..." : "Generate SEO"}
-                  </button>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> SEO Title</label>
-                  <input
-                    type="text"
-                    name="seoTitle"
-                    value={formData.seoTitle}
-                    onChange={handleChange}
-                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
-                    placeholder="e.g. Watch Inception (2010) Full Movie Online Free"
-                  />
-                  <div className="mt-1 flex justify-end">
-                    <span className={`text-xs ${formData.seoTitle?.length > 60 ? 'text-red-400' : 'text-slate-500'}`}>
-                      {formData.seoTitle?.length || 0} / 60 chars optimal
-                    </span>
-                  </div>
-                </div>
-                
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> Meta Description</label>
-                  <textarea
-                    name="metaDescription"
-                    value={formData.metaDescription}
-                    onChange={handleChange}
-                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors min-h-[80px]"
-                    placeholder="Persuasive description including secondary keywords..."
-                  />
-                  <div className="mt-1 flex justify-end">
-                    <span className={`text-xs ${formData.metaDescription?.length > 160 ? 'text-red-400' : 'text-slate-500'}`}>
-                      {formData.metaDescription?.length || 0} / 160 chars optimal
-                    </span>
-                  </div>
-                </div>
-                
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" /> Keywords (Comma Separated)</label>
-                  <input
-                    type="text"
-                    name="keywordsString"
-                    value={formData.keywordsString}
-                    onChange={handleChange}
-                    className="w-full bg-[#111111] border border-blue-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-blue-500 focus:bg-[#1a1a1a] transition-colors"
-                    placeholder="watch free, 1080p hd, streaming..."
-                  />
-                </div>
-                
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold text-blue-300 uppercase tracking-widest mb-2 block flex items-center gap-1.5"><AlignLeft className="w-3.5 h-3.5" /> Article Body / Synopsis (SEO Markdown)</label>
-                  <textarea
-                    name="articleBody"
-                    value={formData.articleBody}
-                    onChange={handleChange}
-                    className="w-full bg-[#111111] border border-purple-500/30 rounded-lg text-white px-4 py-3 text-sm focus:outline-none focus:border-purple-500 focus:bg-[#111111] transition-colors min-h-[250px] font-mono"
-                    placeholder="Detailed Markdown content designed to rank highly..."
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <div className="flex justify-between items-center mb-2">
-                    <label className="text-xs font-bold text-purple-300 uppercase tracking-widest flex items-center gap-1.5"><Code className="w-3.5 h-3.5" /> Schema Markup (JSON-LD)</label>
-                    <button
-                      type="button"
-                      onClick={handleSchemaGenerate}
-                      disabled={isGeneratingSchema || !formData.title}
-                      className="text-purple-400 hover:text-purple-300 text-xs font-bold transition-colors flex items-center gap-1.5 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 rounded"
-                    >
-                      {isGeneratingSchema ? <Loader className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />}
-                      {isGeneratingSchema ? "Generating..." : "Auto-Generate Schema Only"}
-                    </button>
-                  </div>
-                  <textarea
-                    name="schemaMarkup"
-                    value={formData.schemaMarkup}
-                    onChange={handleChange}
-                    className="w-full bg-[#111111] border border-purple-500/30 rounded-lg text-green-400 px-4 py-3 text-xs focus:outline-none focus:border-purple-500 focus:bg-[#111111] transition-colors min-h-[200px] font-mono leading-relaxed"
-                    spellCheck={false}
-                    placeholder={`{ "@context": "https://schema.org", ... }`}
-                  />
-                </div>
-              </div>
             </div>
 
             {formData.type === "MOVIE" && (
