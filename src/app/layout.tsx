@@ -169,6 +169,11 @@ export default function RootLayout({
         />
         <link
           rel="preconnect"
+          href="https://image.tmdb.org"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preconnect"
           href="https://iillvnrkagibvnisuyth.supabase.co"
           crossOrigin="anonymous"
         />

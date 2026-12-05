@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback } from "react";
+import Image from "next/image";
 import { MediaItem } from "../types";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useSiteSettings } from "../firebase";
+import { useAppContext } from "./MediaContext";
+import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 
 interface HeroCarouselProps {
   items: (MediaItem & { heroUrl?: string })[];
@@ -18,14 +19,10 @@ export default function HeroCarousel({
 }: HeroCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const { settings } = useSiteSettings();
+  const { adDirectLink } = useAppContext();
 
   const nextSlide = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % items.length);
-  }, [items.length]);
-
-  const prevSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev - 1 + items.length) % items.length);
   }, [items.length]);
 
   useEffect(() => {
@@ -44,6 +41,8 @@ export default function HeroCarousel({
     >
       {items.map((item, index) => {
         const isActive = index === currentIndex;
+        const heroSrc = optimizeImageUrl(item.heroUrl || item.bannerUrl || item.imageUrl, "hero");
+        const canOptimize = isOptimizableImageSrc(heroSrc);
         return (
           <div
             key={item.id}
@@ -53,16 +52,20 @@ export default function HeroCarousel({
           >
             {/* Background Image with subtle zoom */}
             <div
-              className={`w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
+              className={`relative w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
             >
-              <img
-                src={item.heroUrl || item.bannerUrl || item.imageUrl}
-                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                width="1920"
-                height="1080"
-                className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500 lg:object-[center_20%]"
-                loading={index === 0 ? "eager" : "lazy"}
-              />
+              {canOptimize && (
+                <Image
+                  src={heroSrc}
+                  alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  referrerPolicy="no-referrer"
+                  priority={index === 0}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  className="object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500 lg:object-[center_20%]"
+                />
+              )}
             </div>
 
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent"></div>
@@ -119,8 +122,8 @@ export default function HeroCarousel({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (settings?.adDirectLink) {
-                      const newWin = window.open(settings.adDirectLink, '_blank');
+                    if (adDirectLink) {
+                      const newWin = window.open(adDirectLink, '_blank');
                       if (newWin) {
                         newWin.blur();
                         window.focus();

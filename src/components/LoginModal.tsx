@@ -90,10 +90,12 @@ export default function LoginModal({ onClose }: LoginModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="bg-[#1a1a1a] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 mt-4 max-h-[90vh] overflow-y-auto">
         <button
+          type="button"
+          aria-label="Close login modal"
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white p-1"
+          className="absolute top-4 right-4 text-gray-300 hover:text-white p-1"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="p-8">

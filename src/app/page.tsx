@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { HomePageClient } from "@/components/RouteWrappers";
+import { fetchHomeTrendingMedia } from "@/lib/server-media";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Watch Free Movies Online HD | Moviezen Streaming TV Shows",
@@ -16,6 +19,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/" },
 };
 
-export default function HomePage() {
-  return <HomePageClient />;
+export default async function HomePage() {
+  const initialMedia = await fetchHomeTrendingMedia();
+  return <HomePageClient initialMedia={initialMedia} />;
 }

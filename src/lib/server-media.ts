@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { unstable_cache } from "next/cache";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
   getFirestore,
@@ -13,6 +14,7 @@ import {
   Firestore,
 } from "firebase/firestore";
 import { createClient } from "@supabase/supabase-js";
+import type { MediaItem } from "@/types";
 
 let cachedDb: Firestore | null = null;
 
@@ -182,3 +184,86 @@ export async function fetchCollectionForSEO(slugOrId: string): Promise<any | nul
   }
   return null;
 }
+
+function toSummaryMediaItem(raw: any): MediaItem {
+  const extra = raw.subtitles && typeof raw.subtitles === "object" ? raw.subtitles : {};
+  const normalizedType: "MOVIE" | "TV" =
+    raw.type === "TV" || raw.type === "TV_SHOW" ? "TV" : "MOVIE";
+
+  return {
+    id: String(raw.id),
+    title: raw.title || "Untitled",
+    type: normalizedType,
+    imageUrl: raw.image_url || raw.imageUrl || "",
+    rating: raw.rating ? String(raw.rating) : "",
+    year: raw.year ? String(raw.year) : "",
+    duration: raw.duration || extra.duration || "",
+    quality: raw.quality || "HD",
+    slug: raw.custom_slug || raw.slug || "",
+    isUpcoming: Boolean(raw.is_upcoming ?? raw.isUpcoming ?? extra.isUpcoming),
+    status: (raw.status || extra.status || "Published") as "Published" | "Draft",
+    trending: Boolean(raw.trending),
+    featured: Boolean(raw.featured),
+    _isSummary: true,
+  };
+}
+
+async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
+  const items: MediaItem[] = [];
+
+  try {
+    const supabase = getServerSupabase();
+    const timeoutPromise = new Promise<{ data: null }>((resolve) =>
+      setTimeout(() => resolve({ data: null }), 2500)
+    );
+    const queryPromise = supabase
+      .from("media")
+      .select("id, title, type, image_url, rating, year, quality, custom_slug, featured, trending, created_at")
+      .order("created_at", { ascending: false })
+      .limit(40);
+
+    const result: any = await Promise.race([queryPromise, timeoutPromise]);
+    if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
+      for (const row of result.data) {
+        const mapped = toSummaryMediaItem(row);
+        if (mapped.status !== "Draft" && mapped.imageUrl) {
+          items.push(mapped);
+        }
+      }
+    }
+  } catch {
+    // Fallback to Firestore below
+  }
+
+  if (items.length === 0) {
+    const db = getServerFirestore();
+    if (db) {
+      try {
+        const snap = await Promise.race([
+          getDocs(query(collection(db, "media"), limit(40))),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        if (snap) {
+          snap.forEach((docSnapshot) => {
+            const mapped = toSummaryMediaItem({ id: docSnapshot.id, ...docSnapshot.data() });
+            if (mapped.status !== "Draft" && mapped.imageUrl) {
+              items.push(mapped);
+            }
+          });
+        }
+      } catch {
+        // Ignore server fallback errors
+      }
+    }
+  }
+
+  return items
+    .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
+    .slice(0, 15);
+}
+
+export const fetchHomeTrendingMedia = unstable_cache(
+  fetchHomeTrendingMediaUncached,
+  ["home-trending-media-v1"],
+  { revalidate: 60 }
+);

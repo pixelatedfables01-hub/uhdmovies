@@ -24,8 +24,9 @@ import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { auth, signOutUser } from "../firebase";
-import { useWatchlist } from "../services/watchlist";
+import { signOutUser } from "../firebase";
+import { useAppContext } from "./MediaContext";
+import { optimizeImageUrl } from "../utils/image";
 import { useTranslation } from "react-i18next";
 
 interface NavbarProps {
@@ -49,9 +50,6 @@ export default function Navbar({
 }: NavbarProps) {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [apiResults, setApiResults] = useState<MediaItem[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -59,24 +57,22 @@ export default function Navbar({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const [isMobileNavVisible, setIsMobileNavVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      
-      if (currentScrollY > lastScrollY && currentScrollY > 100) {
+      if (currentScrollY > lastScrollYRef.current && currentScrollY > 100) {
         setIsMobileNavVisible(false);
       } else {
         setIsMobileNavVisible(true);
       }
-      
-      setLastScrollY(currentScrollY);
+      lastScrollYRef.current = currentScrollY;
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [lastScrollY]);
+  }, []);
 
   // Trending dummy data for empty state
   const trendingSearches = [
@@ -187,50 +183,6 @@ export default function Navbar({
   }, [searchQuery, customMedia]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    const q = debouncedQuery.trim().toLowerCase();
-    if (q.length >= 1) {
-      setIsSearching(true);
-      try {
-        if (customMedia && customMedia.length > 0) {
-          const filteredResults = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(q));
-          
-          filteredResults.sort((a, b) => {
-            const aTitle = a.title.toLowerCase();
-            const bTitle = b.title.toLowerCase();
-            
-            const aStarts = aTitle.startsWith(q);
-            const bStarts = bTitle.startsWith(q);
-            
-            if (aStarts && !bStarts) return -1;
-            if (!aStarts && bStarts) return 1;
-            
-            const aRating = parseFloat(String(a.rating || 0)) || 0;
-            const bRating = parseFloat(String(b.rating || 0)) || 0;
-            return bRating - aRating || aTitle.localeCompare(bTitle);
-          });
-          
-          setApiResults(filteredResults.slice(0, 10));
-        } else {
-          setApiResults([]);
-        }
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsSearching(false);
-      }
-    } else {
-      setApiResults([]);
-    }
-  }, [debouncedQuery, customMedia]);
-
-  useEffect(() => {
     setSelectedIndex(-1);
   }, [searchQuery]);
 
@@ -242,8 +194,6 @@ export default function Navbar({
       }
     }
   }, [selectedIndex]);
-
-  const searchResults = apiResults;
 
   const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -289,7 +239,7 @@ export default function Navbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const { count: watchlistCount } = useWatchlist(user);
+  const { watchlistCount } = useAppContext();
 
   const navItems: { label: string; view: ViewState; badge?: number }[] = [
     { label: t("nav.home", "Home"), view: "home" },
@@ -340,10 +290,12 @@ export default function Navbar({
 
       <div className="flex items-center gap-2 sm:gap-3 justify-end shrink-0">
         <button
-          className="md:hidden text-gray-400 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
+          type="button"
+          aria-label={t("nav.search", "Search")}
+          className="md:hidden text-gray-300 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
           onClick={() => setIsMobileSearchOpen(true)}
         >
-          <Search className="w-5 h-5" />
+          <Search className="w-5 h-5" aria-hidden="true" />
         </button>
 
         <div className="relative hidden md:flex shrink-0" ref={searchRef}>
@@ -352,6 +304,7 @@ export default function Navbar({
           >
             <input
               type="text"
+              aria-label={t("nav.search", "Search...")}
               placeholder={t("nav.search", "Search...")}
               value={searchQuery}
               onChange={(e) => {
@@ -385,24 +338,22 @@ export default function Navbar({
                 }
               }}
               onFocus={() => setIsSearchOpen(true)}
-              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 lg:w-28 xl:w-44 2xl:w-52 placeholder:text-sm"
+              className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none w-24 lg:w-28 xl:w-44 2xl:w-52 placeholder:text-sm"
             />
-            {isSearching && (
-              <div className="mx-1 shrink-0">
-                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            )}
             <button
+              type="button"
               onClick={() => handleSearchCommit(searchQuery)}
               className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0 whitespace-nowrap"
             >
               Search
             </button>
             <button
+              type="button"
+              aria-label="Submit search"
               onClick={() => handleSearchCommit(searchQuery)}
-              className="sm:hidden text-gray-400 hover:text-white mr-1 shrink-0"
+              className="sm:hidden text-gray-300 hover:text-white mr-1 shrink-0"
             >
-              <Search className="w-4 h-4 ml-1" />
+              <Search className="w-4 h-4 ml-1" aria-hidden="true" />
             </button>
           </div>
 
@@ -504,8 +455,12 @@ export default function Navbar({
                               >
                                 <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
                                   <img
-                                    src={item.imageUrl}
+                                    src={optimizeImageUrl(item.imageUrl, "thumb")}
                                     alt={item.title}
+                                    width={120}
+                                    height={180}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                   />
                                   <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
@@ -596,25 +551,32 @@ export default function Navbar({
         </div>
 
         <div className="relative shrink-0" ref={langRef}>
-          <div 
-            className="flex items-center bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus-within:border-gray-500"
+          <button
+            type="button"
+            aria-label="Select language"
+            aria-expanded={isLanguageDropdownOpen}
+            className="flex items-center bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] pl-2 pr-1 py-1.5 rounded-md cursor-pointer transition-colors focus:outline-none focus:border-gray-500"
             onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
           >
             <img
               src={`https://flagcdn.com/w40/${country.toLowerCase()}.png`}
-              width="24"
+              width={24}
+              height={16}
               alt={country}
-              className="rounded-sm mr-1 object-contain"
+              fetchPriority="low"
+              decoding="async"
+              className="rounded-sm mr-1 object-contain w-6 h-4"
             />
-            <ChevronDown className="w-4 h-4 text-gray-400" />
-          </div>
+            <ChevronDown className="w-4 h-4 text-gray-400" aria-hidden="true" />
+          </button>
 
           {isLanguageDropdownOpen && (
-            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1a1a1a] border border-[#2a2a2a] rounded-md shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 max-h-64 overflow-y-auto custom-scrollbar">
+            <div className="absolute top-full right-0 mt-2 w-48 bg-[#1a1a1a] border border-[#2a2a2a] rounded-md shadow-2xl overflow-hidden z-50 max-h-64 overflow-y-auto custom-scrollbar">
               {languages.map((lang) => (
-                <div
+                <button
+                  type="button"
                   key={lang.code}
-                  className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#222222]'}`}
+                  className={`w-full text-left flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors ${country === lang.code ? 'bg-[#5c2d3a] hover:bg-[#6c3544]' : 'hover:bg-[#222222]'}`}
                   onClick={() => {
                     setCountry(lang.code);
                     i18n.changeLanguage(lang.code);
@@ -623,12 +585,15 @@ export default function Navbar({
                 >
                   <img
                     src={`https://flagcdn.com/w40/${lang.code.toLowerCase()}.png`}
-                    width="24"
-                    alt={lang.code}
-                    className="rounded-sm object-contain"
+                    width={24}
+                    height={16}
+                    loading="lazy"
+                    decoding="async"
+                    alt={lang.name}
+                    className="rounded-sm object-contain w-6 h-4"
                   />
                   <span className="text-white text-sm">{lang.name}</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -670,11 +635,13 @@ export default function Navbar({
               </span>
             </div>
             <button
+              type="button"
               onClick={() => signOutUser()}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors shrink-0"
+              aria-label={t("nav.sign_out", "Sign Out")}
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-300 hover:text-white p-2 rounded-md transition-colors shrink-0"
               title={t("nav.sign_out", "Sign Out")}
             >
-              <LogOut className="w-4 h-4 md:w-5 md:h-5" />
+              <LogOut className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -733,10 +700,12 @@ export default function Navbar({
                 </span>
               </div>
               <button
-                className="text-gray-400 hover:text-white shrink-0"
+                type="button"
+                aria-label="Close menu"
+                className="text-gray-300 hover:text-white shrink-0"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <X className="w-6 h-6" />
+                <X className="w-6 h-6" aria-hidden="true" />
               </button>
             </div>
             
@@ -809,35 +778,34 @@ export default function Navbar({
             <input
               type="text"
               autoFocus
+              aria-label={t("nav.search", "Search for movies, TV shows...")}
               placeholder={t("nav.search", "Search for movies, TV shows...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none text-base"
+              className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none text-base"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   handleSearchCommit(searchQuery);
                 }
               }}
             />
-            {isSearching && (
-              <div className="shrink-0 mr-1">
-                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            )}
             {searchQuery && (
               <button 
+                type="button"
+                aria-label="Clear search"
                 onClick={() => setSearchQuery("")} 
-                className="text-gray-400 hover:text-white p-1"
+                className="text-gray-300 hover:text-white p-1"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
             <button
+              type="button"
               onClick={() => {
                 setIsMobileSearchOpen(false);
                 setSearchQuery("");
               }}
-              className="text-red-600 hover:text-red-400 text-sm font-semibold ml-2"
+              className="text-red-400 hover:text-red-300 text-sm font-semibold ml-2"
             >
               Cancel
             </button>
@@ -931,8 +899,12 @@ export default function Navbar({
                           >
                             <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
                               <img
-                                src={item.imageUrl}
+                                src={optimizeImageUrl(item.imageUrl, "thumb")}
                                 alt={item.title}
+                                width={120}
+                                height={180}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                               <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
@@ -1080,10 +1052,12 @@ export default function Navbar({
       </button>
       
       <button 
+        type="button"
+        aria-label="Open navigation menu"
         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-500' : 'text-gray-400 hover:text-white'}`}
       >
-        <Menu className={`w-6 h-6 ${isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-2'}`} />
+        <Menu className={`w-6 h-6 ${isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
       </button>
     </div>
   </>

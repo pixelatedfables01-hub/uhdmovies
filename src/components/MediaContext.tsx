@@ -1,9 +1,16 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import { MediaItem } from '../types';
-import { useMediaData, useAuth } from '../firebase';
+import {
+  useMediaData,
+  useAuth,
+  useSiteSettings,
+  fetchFavoriteIds,
+  toggleFavorite,
+} from '../firebase';
+import { useWatchlist } from '../services/watchlist';
 
 interface MediaContextValue {
   customMedia: MediaItem[];
@@ -19,6 +26,12 @@ interface MediaContextValue {
   user: any;
   isAdmin: boolean;
   authLoading: boolean;
+  adDirectLink: string;
+  watchlistCount: number;
+  isInWatchlist: (mediaItemId: string) => boolean;
+  toggleWatchlistItem: (item: MediaItem) => Promise<boolean>;
+  isFavorite: (mediaItemId: string) => boolean;
+  toggleFavoriteItem: (mediaItemId: string) => Promise<boolean>;
 }
 
 const MediaContext = createContext<MediaContextValue | null>(null);
@@ -26,36 +39,111 @@ const MediaContext = createContext<MediaContextValue | null>(null);
 export function MediaProvider({ children }: { children: React.ReactNode }) {
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
   const [isLoginModalOpen, setLoginModalOpen] = useState(false);
-  const { data: customMedia, hasMore, loadMore, loadingMore, refresh } = useMediaData();
-  const { isAdmin, user, loading: authLoading } = useAuth();
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => new Set());
+  const pathname = usePathname() || '/';
   const router = useRouter();
 
-  const handleSelectMedia = (item: MediaItem) => {
-    setSelectedMedia(item);
-    router.push(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.slug || item.id}`);
-  };
+  const { data: customMedia, hasMore, loadMore, loadingMore, refresh } = useMediaData(250, {
+    defer: pathname === '/',
+  });
+  const { isAdmin, user, loading: authLoading } = useAuth();
+  const { settings } = useSiteSettings();
+  const {
+    count: watchlistCount,
+    isInWatchlist,
+    toggleWatchlist: toggleWatchlistItem,
+  } = useWatchlist(user);
 
-  return (
-    <MediaContext.Provider
-      value={{
-        customMedia,
-        hasMore,
-        loadMore,
-        loadingMore,
-        refreshMedia: refresh,
-        selectedMedia,
-        setSelectedMedia,
-        handleSelectMedia,
-        isLoginModalOpen,
-        setLoginModalOpen,
-        user,
-        isAdmin,
-        authLoading,
-      }}
-    >
-      {children}
-    </MediaContext.Provider>
+  const userId = user?.uid || user?.id || null;
+
+  useEffect(() => {
+    let active = true;
+    if (!userId) {
+      setFavoriteIds(new Set());
+      return;
+    }
+    fetchFavoriteIds(userId).then((ids) => {
+      if (active) setFavoriteIds(ids);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const handleSelectMedia = useCallback(
+    (item: MediaItem) => {
+      setSelectedMedia(item);
+      router.push(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.slug || item.id}`);
+    },
+    [router]
   );
+
+  const isFavorite = useCallback(
+    (mediaItemId: string) => favoriteIds.has(mediaItemId),
+    [favoriteIds]
+  );
+
+  const toggleFavoriteItem = useCallback(
+    async (mediaItemId: string) => {
+      const current = favoriteIds.has(mediaItemId);
+      const nextStatus = await toggleFavorite(mediaItemId, current);
+      setFavoriteIds((prev) => {
+        const next = new Set(prev);
+        if (nextStatus) next.add(mediaItemId);
+        else next.delete(mediaItemId);
+        return next;
+      });
+      return nextStatus;
+    },
+    [favoriteIds]
+  );
+
+  const adDirectLink = settings?.adDirectLink || '';
+
+  const value = useMemo<MediaContextValue>(
+    () => ({
+      customMedia,
+      hasMore,
+      loadMore,
+      loadingMore,
+      refreshMedia: refresh,
+      selectedMedia,
+      setSelectedMedia,
+      handleSelectMedia,
+      isLoginModalOpen,
+      setLoginModalOpen,
+      user,
+      isAdmin,
+      authLoading,
+      adDirectLink,
+      watchlistCount,
+      isInWatchlist,
+      toggleWatchlistItem,
+      isFavorite,
+      toggleFavoriteItem,
+    }),
+    [
+      customMedia,
+      hasMore,
+      loadMore,
+      loadingMore,
+      refresh,
+      selectedMedia,
+      handleSelectMedia,
+      isLoginModalOpen,
+      user,
+      isAdmin,
+      authLoading,
+      adDirectLink,
+      watchlistCount,
+      isInWatchlist,
+      toggleWatchlistItem,
+      isFavorite,
+      toggleFavoriteItem,
+    ]
+  );
+
+  return <MediaContext.Provider value={value}>{children}</MediaContext.Provider>;
 }
 
 export function useAppContext() {

@@ -91,8 +91,12 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
           isSearchOpen && searchQuery.trim().length >= 3 ? "border-gray-500" : "border-[#2a2a2a] focus:border-[#2a2a2a]"
         }`}
       />
-      <button className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-white transition-colors">
-        <Search className="w-5 h-5" />
+      <button
+        type="button"
+        aria-label={t("nav.search", "Search")}
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-300 hover:text-white transition-colors"
+      >
+        <Search className="w-5 h-5" aria-hidden="true" />
       </button>
 
       {isSearchOpen && searchQuery.trim().length >= 3 && (
@@ -102,13 +106,13 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
               Search Results
             </h3>
             {isSearching ? (
-              <div className="text-center py-8 text-gray-500 text-sm flex items-center justify-center gap-2">
+              <div className="text-center py-8 text-gray-400 text-sm flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                 Searching...
               </div>
             ) : apiResults.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {apiResults.map((item, index) => (
+                {apiResults.map((item) => (
                   <div
                     key={item.id}
                     className="group cursor-pointer flex flex-col gap-2 p-2 rounded-lg transition-colors hover:bg-[#222222] border border-transparent"
@@ -120,10 +124,13 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                   >
                     <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
                       <img
-                        src={item.imageUrl}
+                        src={item.imageUrl?.includes('image.tmdb.org/t/p/') ? item.imageUrl.replace(/\/t\/p\/(?:original|w\d+)\//, '/t/p/w185/') : item.imageUrl}
                         alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
+                        width={120}
+                        height={180}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         loading="lazy"
+                        decoding="async"
                       />
                       <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                         <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}

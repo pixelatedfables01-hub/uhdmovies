@@ -27,19 +27,19 @@ export default function Footer() {
           <p className="text-sm leading-relaxed mb-4">
             {t("home.description_1", "Watch top-notch movies for free with English subtitles on MovieZen. MovieZen is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that MovieZen is the premier website for free movie streaming that you simply can't afford to miss!")}
           </p>
-          <p className="text-sm leading-relaxed text-gray-500 mb-6">
+          <p className="text-sm leading-relaxed text-gray-400 mb-6">
             {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}
           </p>
           
-          <div className="flex flex-col gap-2 text-sm text-gray-500">
-             <div className="font-semibold text-gray-300">MovieZen Entertainment Ltd.</div>
+          <div className="flex flex-col gap-2 text-sm text-gray-400">
+             <div className="font-semibold text-gray-200">MovieZen Entertainment Ltd.</div>
              <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="moviezen.com" /></div>
              <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="moviezen.com" /></div>
           </div>
         </div>
 
         <div>
-           <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.navigation", "NAVIGATION")}</h4>
+           <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.navigation", "NAVIGATION")}</h3>
            <ul className="space-y-3">
              <li>
                <Link href="/movies" className="text-sm hover:text-white transition-colors">Movies</Link>
@@ -57,7 +57,7 @@ export default function Footer() {
         </div>
         
         <div>
-          <h4 className="text-white font-bold tracking-wider text-sm mb-4">POPULAR GENRES</h4>
+          <h3 className="text-white font-bold tracking-wider text-sm mb-4">POPULAR GENRES</h3>
           <ul className="space-y-3">
             <li>
               <Link href="/discover?q=Action" className="text-sm hover:text-white transition-colors">Action Movies</Link>
@@ -75,7 +75,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <h4 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h4>
+          <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h3>
           <ul className="space-y-3">
             <li>
               <ObfuscatedEmail user="contact" domain="moviezen.com" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
@@ -93,7 +93,7 @@ export default function Footer() {
         </div>
       </div>
       
-      <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#2a2a2a] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-500">
+      <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#2a2a2a] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
          <div>&copy; {currentYear} MovieZen. All rights reserved.</div>
          <div>Site last updated: {lastUpdated}</div>
       </div>

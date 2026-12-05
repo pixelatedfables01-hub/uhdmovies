@@ -71,6 +71,7 @@ export interface MediaItem {
     direct?: string;
     torrent?: string;
   };
+  _isSummary?: boolean;
 }
 
 export interface MediaCollection {

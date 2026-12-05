@@ -7,11 +7,13 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
+import { optimizeImageUrl } from '../utils/image';
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
+  initialMedia?: MediaItem[];
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
@@ -21,15 +23,10 @@ export default function HomeView({
   setCurrentView, 
   onSelectMedia, 
   customMedia,
-  hasMore,
-  loadMore,
-  loadingMore
+  initialMedia = [],
 }: HomeViewProps) {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [apiResults, setApiResults] = useState<MediaItem[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -47,7 +44,7 @@ export default function HomeView({
     if (stored) {
       try {
         setRecentSearches(JSON.parse(stored));
-      } catch (e) {}
+      } catch {}
     }
   }, []);
 
@@ -62,12 +59,14 @@ export default function HomeView({
     router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
-  // Real-time movie title suggestions computed synchronously on every keystroke
+  const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
+
+  // Real-time movie title suggestions computed from available catalog
   const titleSuggestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q || !customMedia || customMedia.length === 0) return [];
+    if (!q || !catalog || catalog.length === 0) return [];
 
-    const matches = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(q));
+    const matches = catalog.filter((item) => item.title && item.title.toLowerCase().includes(q));
 
     matches.sort((a, b) => {
       const aTitle = a.title.toLowerCase();
@@ -90,39 +89,15 @@ export default function HomeView({
     });
 
     return matches.slice(0, 8);
-  }, [searchQuery, customMedia]);
+  }, [searchQuery, catalog]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 150);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  const trendingMedia = customMedia 
-    ? [...customMedia].sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0')).slice(0, 15) 
-    : [];
-
-  useEffect(() => {
-    const q = debouncedQuery.trim().toLowerCase();
-    if (q.length >= 1) {
-      setIsSearching(true);
-      try {
-        if (customMedia) {
-          const results = customMedia
-            .filter((item) => item.title && item.title.toLowerCase().includes(q))
-            .slice(0, 10);
-          setApiResults(results);
-        } else {
-          setApiResults([]);
-        }
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setIsSearching(false);
-      }
-    } else {
-      setApiResults([]);
-    }
-  }, [debouncedQuery, customMedia]);
+  const trendingMedia = useMemo(() => {
+    const source = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
+    if (!source || source.length === 0) return [];
+    return [...source]
+      .sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0'))
+      .slice(0, 15);
+  }, [customMedia, initialMedia]);
 
   useEffect(() => {
     setSelectedIndex(-1);
@@ -164,21 +139,21 @@ export default function HomeView({
   };
 
   return (
-    <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] animate-in fade-in slide-in-from-bottom-8 duration-700 ease-out min-h-[calc(100vh-140px)]">
+    <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
         title="Free Movie Streaming Websites | Free Sites to Watch Movies" 
         description="Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily."
         keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "moviezen"]}
       />
-      <div className="flex items-center gap-1 mb-8 scale-150 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)]">
-        <span className="text-red-600 font-black text-4xl tracking-tighter">Movie</span>
-        <span className="text-white font-black text-4xl tracking-tighter">Zen</span>
+      <div className="flex items-center gap-1 mb-6 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)] select-none">
+        <span className="text-red-500 font-black text-5xl sm:text-6xl tracking-tighter">Movie</span>
+        <span className="text-white font-black text-5xl sm:text-6xl tracking-tighter">Zen</span>
       </div>
 
-      <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-4 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
+      <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
         {t("home.hero_title", "Watch Free Movies & TV Shows Online in HD")}
       </h1>
-      <h2 className="text-sm sm:text-base md:text-lg text-gray-400 mb-8 max-w-2xl text-center leading-relaxed px-4">
+      <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
         {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}
       </h2>
 
@@ -186,6 +161,7 @@ export default function HomeView({
         <div className="flex-grow relative">
           <input 
             type="text" 
+            aria-label={t("nav.search", "Search for movies, TV shows...")}
             placeholder={t("nav.search", "Search for movies, TV shows...")}
             value={searchQuery}
             onChange={(e) => {
@@ -214,7 +190,7 @@ export default function HomeView({
                 setIsSearchOpen(false);
               }
             }}
-            className={`w-full bg-[#1a1a1a] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border text-white rounded-full px-6 py-4 focus:outline-none transition-all duration-300 focus:shadow-[0_0_20px_rgba(220,38,38,0.2)] focus:scale-[1.02] ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] group-hover:border-gray-600'}`}
+            className={`w-full bg-[#1a1a1a] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border text-white placeholder-gray-400 rounded-full px-6 py-4 focus:outline-none transition-colors duration-200 ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] group-hover:border-gray-600'}`}
           />
           
           {isSearchOpen && (
@@ -222,14 +198,13 @@ export default function HomeView({
               <div className="p-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 {searchQuery.trim().length > 0 ? (
                   <div className="flex flex-col gap-3">
-                    {/* Autocomplete Title Suggestions Header */}
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
-                        <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                        <Sparkles className="w-3.5 h-3.5 text-red-500" aria-hidden="true" />
                         <span>Movie Title Suggestions</span>
                       </div>
                       {titleSuggestions.length > 0 && (
-                        <span className="text-[10px] text-gray-500 font-medium">
+                        <span className="text-[10px] text-gray-400 font-medium">
                           {titleSuggestions.length} suggestions • Use ↑↓ to navigate
                         </span>
                       )}
@@ -237,14 +212,13 @@ export default function HomeView({
 
                     {titleSuggestions.length > 0 ? (
                       <>
-                        {/* Real-time title suggestions list */}
                         <div className="flex flex-col gap-1 max-h-56 overflow-y-auto custom-scrollbar">
                           {titleSuggestions.map((item, index) => {
                             const isSelected = selectedIndex === index;
                             return (
                               <div
                                 key={`home-sug-${item.id}`}
-                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-all ${
+                                className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors ${
                                   isSelected
                                     ? "bg-red-600/20 text-white border-l-4 border-red-500 pl-3"
                                     : "hover:bg-[#222222] text-gray-300 hover:text-white"
@@ -257,8 +231,8 @@ export default function HomeView({
                                 }}
                               >
                                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                                  <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-red-500 group-hover:bg-red-500/10 transition-colors">
-                                    {item.type === "MOVIE" ? <Film className="w-4 h-4" /> : <Tv className="w-4 h-4" />}
+                                  <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-red-400 group-hover:bg-red-500/10 transition-colors">
+                                    {item.type === "MOVIE" ? <Film className="w-4 h-4" aria-hidden="true" /> : <Tv className="w-4 h-4" aria-hidden="true" />}
                                   </div>
                                   <div className="truncate min-w-0 flex-1">
                                     <span className="text-sm font-semibold truncate block">
@@ -270,8 +244,8 @@ export default function HomeView({
                                       </span>
                                       {item.year && <span>{item.year}</span>}
                                       {item.rating && (
-                                        <span className="flex items-center gap-0.5 text-yellow-500 font-semibold">
-                                          <Star className="w-2.5 h-2.5 fill-yellow-500" />
+                                        <span className="flex items-center gap-0.5 text-yellow-400 font-semibold">
+                                          <Star className="w-2.5 h-2.5 fill-yellow-400" aria-hidden="true" />
                                           {item.rating}
                                         </span>
                                       )}
@@ -282,20 +256,20 @@ export default function HomeView({
                                 <button
                                   type="button"
                                   title="Fill title into search box"
+                                  aria-label={`Fill ${item.title} into search box`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSearchQuery(item.title);
                                   }}
                                   className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white shrink-0 ml-2 transition-colors"
                                 >
-                                  <ArrowUpLeft className="w-4 h-4" />
+                                  <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </div>
                             );
                           })}
                         </div>
 
-                        {/* Quick Poster Cards */}
                         <div className="pt-2.5 border-t border-[#2a2a2a]">
                           <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block mb-2">
                             Quick Poster Previews
@@ -314,13 +288,16 @@ export default function HomeView({
                               >
                                 <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
                                   <img
-                                    src={item.imageUrl}
+                                    src={optimizeImageUrl(item.imageUrl, "thumb")}
                                     alt={item.title}
+                                    width={120}
+                                    height={180}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                     loading="lazy"
+                                    decoding="async"
                                   />
                                   <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
-                                    <Star className="w-2 h-2 fill-yellow-500 text-yellow-500" />
+                                    <Star className="w-2 h-2 fill-yellow-500 text-yellow-500" aria-hidden="true" />
                                     {item.rating}
                                   </div>
                                 </div>
@@ -332,21 +309,22 @@ export default function HomeView({
                           </div>
                         </div>
 
-                        {/* See all results button */}
                         <button
+                          type="button"
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-300 text-xs font-bold rounded-xl flex items-center justify-between transition-all mt-1"
+                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-200 text-xs font-bold rounded-xl flex items-center justify-between transition-colors mt-1"
                         >
                           <span>See all results for &ldquo;{searchQuery}&rdquo;</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </>
                     ) : (
                       <div className="text-center py-6 text-gray-400 text-sm">
                         <p className="mb-2">No movie titles match &ldquo;{searchQuery}&rdquo;</p>
                         <button
+                          type="button"
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="text-xs text-red-500 hover:text-red-400 underline font-semibold"
+                          className="text-xs text-red-400 hover:text-red-300 underline font-semibold"
                         >
                           Search everywhere on Discover &rarr;
                         </button>
@@ -369,7 +347,7 @@ export default function HomeView({
                               setIsSearchOpen(true);
                             }}
                           >
-                            <Search className="w-4 h-4 text-gray-500" />
+                            <Search className="w-4 h-4 text-gray-400" aria-hidden="true" />
                             {query}
                           </div>
                         ))}
@@ -377,7 +355,7 @@ export default function HomeView({
                     )}
                     <div className="sm:flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_searches", "Trending in")} {
+                        <TrendingUp className="w-4 h-4 text-red-500" aria-hidden="true" /> {t("nav.trending_searches", "Trending in")} {
                           (function() {
                             const code = i18n.language.toUpperCase();
                             const europe = ["GB", "DE", "FR", "ES", "IT", "PT", "NL", "SE"];
@@ -412,18 +390,19 @@ export default function HomeView({
           )}
         </div>
         <button 
+          type="button"
           onClick={() => handleSearchCommit(searchQuery)}
-          className="hidden sm:block bg-[#222222] hover:bg-[#2a2a2a] hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] text-white font-semibold rounded-full px-8 py-4 transition-all duration-300 hover:scale-[1.05]"
+          className="hidden sm:block bg-[#222222] hover:bg-[#2a2a2a] text-white font-semibold rounded-full px-8 py-4 transition-transform duration-200 hover:scale-[1.03]"
         >
           {t("home.search_button", "Search")}
         </button>
       </div>
 
       {trendingMedia.length > 0 && (
-        <div className="w-full max-w-7xl mx-auto mt-12 mb-8 overflow-hidden pause-marquee">
+        <div className="w-full max-w-7xl mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[280px] sm:min-h-[340px] md:min-h-[400px]">
           <div className="flex items-center mb-4 px-2">
             <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
-              <TrendingUp className="text-red-600 w-6 h-6" />
+              <TrendingUp className="text-red-500 w-6 h-6" aria-hidden="true" />
               {t("home.trending_now", "Trending Now")}
             </h2>
           </div>
@@ -431,8 +410,16 @@ export default function HomeView({
           <div className="relative w-full">
             <div className="flex w-max animate-marquee gap-3 md:gap-4 px-2 pb-4">
               {[...trendingMedia, ...trendingMedia].map((media, index) => (
-                <div key={`${media.id}-${index}`} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
-                  <MovieCard item={media} onClick={() => onSelectMedia(media)} priority={index < 5} />
+                <div
+                  key={`${media.id}-${index}`}
+                  className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0"
+                  aria-hidden={index >= trendingMedia.length}
+                >
+                  <MovieCard
+                    item={media}
+                    onClick={() => onSelectMedia(media)}
+                    priority={index < 4}
+                  />
                 </div>
               ))}
             </div>
@@ -441,11 +428,12 @@ export default function HomeView({
       )}
 
       <button 
+        type="button"
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/10 hover:bg-red-600/20 text-red-600 border border-red-800/40 hover:border-[#2a2a2a]/50 hover:shadow-[0_0_30px_rgba(220,38,38,0.15)] rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-all duration-300 hover:scale-[1.02] mt-4"
+        className="w-full max-w-3xl bg-red-700/15 hover:bg-red-700/25 text-red-400 border border-red-800/50 hover:border-red-500/60 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors duration-200 mt-4"
       >
-        <span className="border border-[#2a2a2a] rounded p-1">
-           <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span className="border border-red-400/50 rounded p-1">
+           <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
         </span>
         {t("home.browse_all", "Browse All Content")}
       </button>

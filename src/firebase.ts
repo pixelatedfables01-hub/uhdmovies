@@ -7,8 +7,10 @@ import { defaultCollections } from './data/defaultCollections';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getFirestore,
-  doc,
-  getDocFromServer,
+  collection,
+  getDocs,
+  query as firestoreQuery,
+  limit as firestoreLimit,
 } from 'firebase/firestore';
 import {
   getAuth,
@@ -70,18 +72,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate connection to Firestore on boot (browser only)
-async function testFirestoreConnection() {
-  if (typeof window === 'undefined') return;
-  try {
-    await getDocFromServer(doc(firestoreDb, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore connection notice: client appears offline.');
-    }
-  }
-}
-testFirestoreConnection();
+// Startup testFirestoreConnection removed from hot path to prevent unauthenticated PERMISSION_DENIED console errors and preserve bfcache.
 
 const envSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const envSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -268,6 +259,21 @@ export async function checkIsFavorite(mediaItemId: string) {
   return !!data;
 }
 
+export async function fetchFavoriteIds(userId?: string | null): Promise<Set<string>> {
+  const activeUserId = userId || firebaseAuth.currentUser?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  if (!activeUserId) return new Set();
+  try {
+    const { data, error } = await supabase
+      .from('favorites')
+      .select('media_item_id')
+      .eq('user_id', activeUserId);
+    if (error || !data) return new Set();
+    return new Set(data.map((row: any) => String(row.media_item_id)));
+  } catch {
+    return new Set();
+  }
+}
+
 function buildSupabaseMediaPayload(mediaData: any) {
   const derivedYear =
     mediaData.year ||
@@ -429,25 +435,51 @@ export interface SiteSettings {
   [key: string]: any;
 }
 
-export function useSiteSettings() {
-  const [settings, setSettings] = useState<SiteSettings>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+let cachedSiteSettings: SiteSettings | null = null;
+let siteSettingsFetchPromise: Promise<SiteSettings> | null = null;
+const siteSettingsSubscribers = new Set<(s: SiteSettings) => void>();
 
-  const fetchSettings = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
+  if (!force && cachedSiteSettings) return cachedSiteSettings;
+  if (!force && siteSettingsFetchPromise) return siteSettingsFetchPromise;
+
+  siteSettingsFetchPromise = (async () => {
     try {
       const { data, error: sbError } = await supabase
         .from('settings')
         .select('*')
         .eq('id', 'global')
         .maybeSingle();
-      if (sbError) {
-        setError(sbError.message);
-      } else if (data) {
-        setSettings({ adDirectLink: data.ad_direct_link || '', ...data });
+      if (!sbError && data) {
+        const next = { adDirectLink: data.ad_direct_link || '', ...data };
+        cachedSiteSettings = next;
+        siteSettingsSubscribers.forEach((cb) => cb(next));
+        return next;
       }
+    } catch {
+      // ignore network fallback errors on settings
+    }
+    const empty: SiteSettings = {};
+    cachedSiteSettings = empty;
+    return empty;
+  })().finally(() => {
+    siteSettingsFetchPromise = null;
+  });
+
+  return siteSettingsFetchPromise;
+}
+
+export function useSiteSettings() {
+  const [settings, setSettings] = useState<SiteSettings>(() => cachedSiteSettings || {});
+  const [loading, setLoading] = useState(!cachedSiteSettings);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const next = await loadSiteSettingsOnce(true);
+      setSettings(next);
     } catch (err: any) {
       setError(err?.message || 'Failed to load settings from Supabase');
     } finally {
@@ -456,10 +488,34 @@ export function useSiteSettings() {
   }, []);
 
   useEffect(() => {
-    fetchSettings();
-  }, [fetchSettings]);
+    let active = true;
+    const listener = (s: SiteSettings) => {
+      if (active) setSettings(s);
+    };
+    siteSettingsSubscribers.add(listener);
 
-  return { settings, loading, error, refresh: fetchSettings };
+    if (!cachedSiteSettings) {
+      loadSiteSettingsOnce(false)
+        .then((next) => {
+          if (active) {
+            setSettings(next);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (active) setLoading(false);
+        });
+    } else {
+      setLoading(false);
+    }
+
+    return () => {
+      active = false;
+      siteSettingsSubscribers.delete(listener);
+    };
+  }, []);
+
+  return { settings, loading, error, refresh };
 }
 
 export async function saveSiteSettings(settings: Partial<SiteSettings>) {
@@ -467,6 +523,8 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     .from('settings')
     .upsert({ id: 'global', ad_direct_link: settings.adDirectLink ?? '' });
   if (error) throw error;
+  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...settings };
+  siteSettingsSubscribers.forEach((cb) => cb(cachedSiteSettings!));
   return true;
 }
 
@@ -646,17 +704,18 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
   const extra = d.subtitles && typeof d.subtitles === 'object' ? d.subtitles : {};
   const normalizedType: 'MOVIE' | 'TV' =
     d.type === 'TV' || d.type === 'TV_SHOW' ? 'TV' : 'MOVIE';
+  const rawGenres = d.genres ?? d.itemGenres ?? extra.genres;
   const genres =
-    Array.isArray(d.genres) && d.genres.length > 0
-      ? d.genres
-      : Array.isArray(extra.genres) && extra.genres.length > 0
-        ? extra.genres
-        : d.genre
-          ? String(d.genre)
-              .split(',')
-              .map((g) => g.trim())
-              .filter(Boolean)
-          : [];
+    Array.isArray(rawGenres) && rawGenres.length > 0
+      ? rawGenres
+      : d.genre
+        ? String(d.genre)
+            .split(',')
+            .map((g) => g.trim())
+            .filter(Boolean)
+        : [];
+  const releaseDate = d.release_date || d.releaseDate || extra.releaseDate || '';
+  const isSummary = d.seasons === undefined && d.players === undefined && d.downloads === undefined;
 
   return {
     id: d.id,
@@ -664,8 +723,8 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     type: normalizedType,
     imageUrl: d.image_url || '',
     rating: d.rating || '',
-    year: d.year || (extra.releaseDate ? String(extra.releaseDate).slice(0, 4) : ''),
-    releaseDate: d.release_date || extra.releaseDate || '',
+    year: d.year || (releaseDate ? String(releaseDate).slice(0, 4) : ''),
+    releaseDate,
     quality: d.quality || 'HD',
     genre: d.genre || genres[0] || '',
     genres,
@@ -677,8 +736,8 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     seasons: d.seasons || [],
     featured: Boolean(d.featured),
     trending: Boolean(d.trending),
-    isUpcoming: Boolean(d.is_upcoming ?? extra.isUpcoming),
-    status: (d.status || extra.status || 'Published') as 'Published' | 'Draft',
+    isUpcoming: Boolean(d.is_upcoming ?? d.isUpcoming ?? extra.isUpcoming),
+    status: (d.status || d.itemStatus || extra.status || 'Published') as 'Published' | 'Draft',
     slug: d.custom_slug || '',
     videoUrl: d.stream_url || '',
     bannerUrl: d.banner_url || '',
@@ -687,7 +746,7 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     subtitleUrl: extra.subtitleUrl || '',
     subtitle_vtt: extra.subtitle_vtt || '',
     trailerUrl: extra.trailerUrl || '',
-    language: extra.language || '',
+    language: d.language || extra.language || '',
     seoTitle: d.seo_title || extra.seoTitle || '',
     metaDescription: d.meta_description || extra.metaDescription || '',
     keywords: Array.isArray(d.keywords)
@@ -698,6 +757,7 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     articleBody: d.article_body || extra.articleBody || '',
     schemaMarkup: d.schema_markup || extra.schemaMarkup || '',
     createdAt: d.created_at || undefined,
+    _isSummary: isSummary,
   };
 };
 
@@ -792,9 +852,13 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
   }
 }
 
-export function useMediaData(pageSize = 1000) {
+const LIGHTWEIGHT_MEDIA_COLUMNS =
+  'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->>isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres';
+
+export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
+  const defer = Boolean(options?.defer);
   const [data, setData] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!defer);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -812,18 +876,35 @@ export function useMediaData(pageSize = 1000) {
         const [sbResults, wpItems] = await Promise.all([
           supabase
             .from('media')
-            .select('*')
+            .select(LIGHTWEIGHT_MEDIA_COLUMNS)
             .order('created_at', { ascending: false })
             .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1),
           !isLoadMore && WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
         ]);
 
+        let sbItems: MediaItem[] = [];
         if (sbResults.error) {
           setError(sbResults.error.message);
+          // Fallback to Firestore if Supabase is unreachable
+          if (!isLoadMore) {
+            try {
+              const snap = await getDocs(firestoreQuery(collection(firestoreDb, 'media'), firestoreLimit(pageSize)));
+              sbItems = snap.docs.map((docSnap) => {
+                const raw = docSnap.data();
+                return {
+                  id: docSnap.id,
+                  ...raw,
+                  type: raw.type === 'TV_SHOW' ? 'TV' : raw.type || 'MOVIE',
+                  _isSummary: false,
+                } as MediaItem;
+              });
+            } catch {
+              // ignore fallback failure
+            }
+          }
+        } else {
+          sbItems = (sbResults.data || []).map(mapSupabaseMedia);
         }
-
-        const rawResults = sbResults.data || [];
-        const sbItems = rawResults.map(mapSupabaseMedia);
 
         const combined = [...wpItems, ...sbItems].sort(compareMediaByReleaseDateDesc);
 
@@ -853,9 +934,32 @@ export function useMediaData(pageSize = 1000) {
   );
 
   useEffect(() => {
-    fetchMedia(false);
+    if (data.length > 0 && !defer) return;
+    if (!defer) {
+      fetchMedia(false);
+      return;
+    }
+
+    let cancelled = false;
+    const runDeferred = () => {
+      if (!cancelled) fetchMedia(false);
+    };
+
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(runDeferred, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timer = setTimeout(runDeferred, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageSize]);
+  }, [pageSize, defer]);
 
   const loadMore = () => {
     if (!loadingMore && hasMore) {
@@ -1004,97 +1108,115 @@ export function useBlogData() {
   return { data, loading, refresh: fetchPosts };
 }
 
+interface AuthSnapshot {
+  user: any | null;
+  isAdmin: boolean;
+  loading: boolean;
+}
+
+function computeIsAdmin(email: string | null | undefined, userObj?: any): boolean {
+  if (
+    userObj?.app_metadata?.role === 'admin' ||
+    userObj?.app_metadata?.is_admin === true ||
+    userObj?.user_metadata?.role === 'admin'
+  ) {
+    return true;
+  }
+
+  const adminEmails = [
+    'moviesclip808@gmail.com',
+    'admin@admin.com',
+    'sampat0529@gmail.com',
+    'sampathwork888@gmail.com',
+  ];
+  const adminEmailsConfig = process.env.NEXT_PUBLIC_ADMIN_EMAILS;
+  if (adminEmailsConfig) {
+    adminEmails.push(...adminEmailsConfig.split(',').map((e: string) => e.trim()));
+  }
+  const normalizedEmail = email?.trim().toLowerCase();
+  return Boolean(
+    normalizedEmail && adminEmails.some((allowed) => allowed.toLowerCase() === normalizedEmail)
+  );
+}
+
+let sharedAuthSnapshot: AuthSnapshot = { user: null, isAdmin: false, loading: true };
+let authInitialized = false;
+const authSubscribers = new Set<(snap: AuthSnapshot) => void>();
+
+function publishAuthSnapshot(next: AuthSnapshot) {
+  sharedAuthSnapshot = next;
+  authSubscribers.forEach((cb) => cb(next));
+}
+
+function initSharedAuthListeners() {
+  if (authInitialized || typeof window === 'undefined') return;
+  authInitialized = true;
+
+  onAuthStateChanged(firebaseAuth, (fbUser) => {
+    if (fbUser) {
+      const unifiedUser = {
+        id: fbUser.uid,
+        uid: fbUser.uid,
+        email: fbUser.email,
+        email_verified: fbUser.emailVerified,
+        user_metadata: {
+          avatar_url: fbUser.photoURL || undefined,
+          full_name: fbUser.displayName || undefined,
+          display_name: fbUser.displayName || undefined,
+        },
+      };
+      publishAuthSnapshot({
+        user: unifiedUser,
+        isAdmin: computeIsAdmin(fbUser.email, unifiedUser),
+        loading: false,
+      });
+    } else {
+      supabase.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          if (session?.user) {
+            publishAuthSnapshot({
+              user: session.user,
+              isAdmin: computeIsAdmin(session.user.email, session.user),
+              loading: false,
+            });
+          } else {
+            publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+          }
+        })
+        .catch(() => {
+          publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+        });
+    }
+  });
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (session?.user) {
+      publishAuthSnapshot({
+        user: session.user,
+        isAdmin: computeIsAdmin(session.user.email, session.user),
+        loading: false,
+      });
+    } else if (!firebaseAuth.currentUser) {
+      publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+    }
+  });
+}
+
 export function useAuth() {
-  const [user, setUser] = useState<any | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const checkAdmin = (email: string | null | undefined, userObj?: any) => {
-    if (
-      userObj?.app_metadata?.role === 'admin' ||
-      userObj?.app_metadata?.is_admin === true ||
-      userObj?.user_metadata?.role === 'admin'
-    ) {
-      setIsAdmin(true);
-      return;
-    }
-
-    const adminEmails = [
-      'moviesclip808@gmail.com',
-      'admin@admin.com',
-      'sampat0529@gmail.com',
-      'sampathwork888@gmail.com',
-    ];
-    const adminEmailsConfig = process.env.NEXT_PUBLIC_ADMIN_EMAILS;
-    if (adminEmailsConfig) {
-      adminEmails.push(...adminEmailsConfig.split(',').map((e: string) => e.trim()));
-    }
-    const normalizedEmail = email?.trim().toLowerCase();
-    setIsAdmin(
-      Boolean(
-        normalizedEmail && adminEmails.some((allowed) => allowed.toLowerCase() === normalizedEmail)
-      )
-    );
-  };
+  const [authState, setAuthState] = useState<AuthSnapshot>(() => sharedAuthSnapshot);
 
   useEffect(() => {
-    // 1. Firebase Auth listener
-    const unsubscribeFirebase = onAuthStateChanged(firebaseAuth, (fbUser) => {
-      if (fbUser) {
-        const unifiedUser = {
-          id: fbUser.uid,
-          uid: fbUser.uid,
-          email: fbUser.email,
-          email_verified: fbUser.emailVerified,
-          user_metadata: {
-            avatar_url: fbUser.photoURL || undefined,
-            full_name: fbUser.displayName || undefined,
-            display_name: fbUser.displayName || undefined,
-          },
-        };
-        setUser(unifiedUser);
-        checkAdmin(fbUser.email, unifiedUser);
-        setLoading(false);
-      } else {
-        // Check Supabase if Firebase user is null
-        supabase.auth
-          .getSession()
-          .then(({ data: { session } }) => {
-            if (session?.user) {
-              setUser(session.user);
-              checkAdmin(session.user.email, session.user);
-            } else {
-              setUser(null);
-              setIsAdmin(false);
-            }
-            setLoading(false);
-          })
-          .catch(() => {
-            setLoading(false);
-          });
-      }
-    });
-
-    // 2. Supabase Auth listener
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setUser(session.user);
-        checkAdmin(session.user.email, session.user);
-      } else if (!firebaseAuth.currentUser) {
-        setUser(null);
-        setIsAdmin(false);
-      }
-    });
-
+    initSharedAuthListeners();
+    setAuthState(sharedAuthSnapshot);
+    const listener = (snap: AuthSnapshot) => setAuthState(snap);
+    authSubscribers.add(listener);
     return () => {
-      unsubscribeFirebase();
-      subscription.unsubscribe();
+      authSubscribers.delete(listener);
     };
   }, []);
 
-  return { user, isAdmin, loading };
+  return authState;
 }
 
 export async function signOutUser() {

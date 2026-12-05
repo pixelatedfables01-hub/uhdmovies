@@ -55,6 +55,7 @@ img {
 
 .animate-marquee {
   animation: marquee 40s linear infinite;
+  will-change: transform;
 }
 
 .pause-marquee:hover .animate-marquee {

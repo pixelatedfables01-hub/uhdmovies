@@ -1,17 +1,19 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronUp } from 'lucide-react';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import CookieConsent from './CookieConsent';
-import LoginModal from './LoginModal';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { MediaProvider, useAppContext } from './MediaContext';
 import { ViewState } from '../types';
 import '../i18n';
+
+const CookieConsent = dynamic(() => import('./CookieConsent'), { ssr: false });
+const LoginModal = dynamic(() => import('./LoginModal'), { ssr: false });
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -34,7 +36,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     const handleScroll = () => {
       setShowScrollTop(window.scrollY > 300);
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -63,14 +65,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen text-gray-200 flex flex-col font-sans selection:bg-red-700/50 pb-16 lg:pb-0 relative">
-      {/* Background glass effect */}
-      <div className="fixed inset-0 z-[-2] bg-gradient-to-br from-[#111111] via-[#1a0b14] to-[#0a1128]"></div>
-      <div className="fixed inset-0 z-[-2] opacity-30">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-red-600/40 blur-[120px]"></div>
-        <div className="absolute top-[20%] right-[-10%] w-[30%] h-[50%] rounded-full bg-blue-600/20 blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] left-[20%] w-[50%] h-[40%] rounded-full bg-purple-600/20 blur-[120px]"></div>
-      </div>
-      <div className="fixed inset-0 z-[-1] bg-black/40 backdrop-blur-[60px]"></div>
+      {/* Lightweight CSS radial ambient background (avoids expensive full-viewport backdrop-blur GPU passes) */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-[-1] pointer-events-none bg-[#0d0d10]"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 10% 5%, rgba(220, 38, 38, 0.14), transparent 45%), radial-gradient(circle at 90% 35%, rgba(37, 99, 235, 0.08), transparent 45%), radial-gradient(circle at 45% 95%, rgba(147, 51, 234, 0.08), transparent 45%)',
+        }}
+      />
 
       <Toaster
         position="top-right"
@@ -115,11 +118,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       {showScrollTop && (
         <button
+          type="button"
           onClick={scrollToTop}
-          className="fixed bottom-24 lg:bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-all duration-300 transform hover:scale-110 flex items-center justify-center"
+          className="fixed bottom-24 lg:bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-transform duration-300 hover:scale-110 flex items-center justify-center"
           aria-label="Scroll to top"
         >
-          <ChevronUp className="w-6 h-6" />
+          <ChevronUp className="w-6 h-6" aria-hidden="true" />
         </button>
       )}
     </div>

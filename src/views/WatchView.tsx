@@ -43,43 +43,54 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const { settings } = useSiteSettings();
 
   useEffect(() => {
+    let active = true;
+    const needsFullHydration =
+      propItem &&
+      propItem._isSummary &&
+      !propItem.players &&
+      !propItem.downloads &&
+      (!propItem.seasons || propItem.seasons.length === 0) &&
+      !propItem.articleBody;
+
     if (propItem) {
       setItem(propItem);
       setLoading(false);
-    } else if (id) {
-      // Fetch from API or Firestore
-      setLoading(true);
+    }
+
+    if ((!propItem || needsFullHydration) && id) {
+      if (!propItem) setLoading(true);
       const fetchItem = async () => {
         try {
           if (id.startsWith('wp_') || id.length === 20) {
             const byId = await getMediaById(id);
-            if (byId) {
-              setItem(byId);
+            if (byId && active) {
+              setItem({ ...byId, _isSummary: false });
               return;
             }
           }
-          
-          // Try fetching by slug
+
           const slugData = await getMediaBySlug(id);
-          if (slugData) {
-            setItem(slugData);
+          if (slugData && active) {
+            setItem({ ...slugData, _isSummary: false });
           } else {
             const fallbackById = await getMediaById(id);
-            if (fallbackById) {
-              setItem(fallbackById);
-            } else {
-              console.error("No such document!");
+            if (fallbackById && active) {
+              setItem({ ...fallbackById, _isSummary: false });
             }
           }
         } catch (error) {
           console.error("Error fetching media:", error);
         } finally {
-          setLoading(false);
+          if (active) setLoading(false);
         }
       };
-      
+
       fetchItem();
     }
+
+    return () => {
+      active = false;
+    };
   }, [propItem, id]);
 
   const { user } = useAuth();
@@ -107,7 +118,16 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const [relatedItems, setRelatedItems] = useState<MediaItem[]>([]);
 
   useEffect(() => {
-    if (item) {
+    if (item?.type === "TV" && item.seasons && item.seasons.length > 0 && !selectedSeason) {
+      const firstSeason = item.seasons[0];
+      setSelectedSeason(firstSeason);
+      setSelectedEpisode(firstSeason.episodes?.[0]);
+      setBrowsingSeasonNumber(firstSeason.seasonNumber || null);
+    }
+  }, [item?.type, item?.seasons, selectedSeason]);
+
+  useEffect(() => {
+    if (item?.id) {
       const fetchRelated = async () => {
         try {
           const related = await getRelatedMedia(item.type, item.genre || '', item.id);
@@ -116,10 +136,10 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           console.error("Error fetching related items:", error);
         }
       };
-      
+
       fetchRelated();
     }
-  }, [item]);
+  }, [item?.id, item?.type, item?.genre]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);

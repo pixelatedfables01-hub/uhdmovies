@@ -2,9 +2,11 @@
 
 import { MediaItem } from "../types";
 import Link from "next/link";
+import Image from "next/image";
 import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useSiteSettings } from "../firebase";
+import { useAppContext } from "./MediaContext";
+import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 
 interface PopularOfWeekProps {
   items: MediaItem[];
@@ -12,7 +14,7 @@ interface PopularOfWeekProps {
 
 export default function PopularOfWeek({ items }: PopularOfWeekProps) {
   const { t } = useTranslation();
-  const { settings } = useSiteSettings();
+  const { adDirectLink } = useAppContext();
 
   if (!items || items.length === 0) return null;
 
@@ -33,14 +35,16 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
           const watchPath = item.type?.toLowerCase() === "tv" || item.type?.toLowerCase() === "series" || item.type?.toLowerCase() === "tv_show"
             ? `/tv/${item.slug || item.id}`
             : `/movie/${item.slug || item.id}`;
+          const optimizedSrc = optimizeImageUrl(item.imageUrl, "poster");
+          const canOptimize = isOptimizableImageSrc(optimizedSrc);
 
           return (
             <Link
               key={`${item.id}-${index}`}
               href={watchPath}
-              onClick={(e) => {
-                if (settings?.adDirectLink) {
-                  const newWin = window.open(settings.adDirectLink, '_blank');
+              onClick={() => {
+                if (adDirectLink) {
+                  const newWin = window.open(adDirectLink, '_blank');
                   if (newWin) {
                     newWin.blur();
                     window.focus();
@@ -49,20 +53,28 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
               }}
               className="flex items-center flex-shrink-0 group w-[300px] md:w-[350px] pl-4 md:pl-0"
               aria-hidden={isDuplicate}
+              tabIndex={isDuplicate ? -1 : undefined}
             >
               {/* Number */}
-              <div className="text-[120px] md:text-[180px] font-black leading-none text-[#2a2a2a] select-none tracking-tighter w-[60px] md:w-[90px] flex-shrink-0 -mr-4 md:-mr-8 z-0 flex justify-end overflow-visible">
+              <div aria-hidden="true" className="text-[120px] md:text-[180px] font-black leading-none text-[#2a2a2a] select-none tracking-tighter w-[60px] md:w-[90px] flex-shrink-0 -mr-4 md:-mr-8 z-0 flex justify-end overflow-visible">
                 {number}
               </div>
               
               {/* Poster */}
-              <div className="w-[100px] md:w-[120px] aspect-[2/3] rounded-lg overflow-hidden flex-shrink-0 shadow-[0_0_15px_rgba(0,0,0,0.5)] z-10 bg-[#1a1a1a]">
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  loading="lazy"
-                />
+              <div className="relative w-[100px] md:w-[120px] aspect-[2/3] rounded-lg overflow-hidden flex-shrink-0 shadow-[0_0_15px_rgba(0,0,0,0.5)] z-10 bg-[#1a1a1a]">
+                {canOptimize ? (
+                  <Image
+                    src={optimizedSrc}
+                    alt={item.title}
+                    fill
+                    sizes="120px"
+                    referrerPolicy="no-referrer"
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#1a1a1a]" />
+                )}
               </div>
               
               {/* Details */}

@@ -15,7 +15,9 @@ import CollectionsListView from '../views/CollectionsListView';
 import CollectionDetailView from '../views/CollectionDetailView';
 import ActorView from '../views/ActorView';
 
-export function HomePageClient() {
+import type { MediaItem } from '../types';
+
+export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();
   const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
   return (
@@ -23,6 +25,7 @@ export function HomePageClient() {
       setCurrentView={(v) => router.push(v === 'home' ? '/' : `/${v}`)}
       onSelectMedia={handleSelectMedia}
       customMedia={customMedia}
+      initialMedia={initialMedia}
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}

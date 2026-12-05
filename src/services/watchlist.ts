@@ -204,7 +204,7 @@ export async function clearAllWatchlist(userId?: string | null): Promise<void> {
  */
 export function useWatchlist(user?: { id?: string; uid?: string } | null) {
   const activeUserId = user?.uid || user?.id;
-  const [watchlist, setWatchlist] = useState<MediaItem[]>(() => getLocalWatchlist(activeUserId));
+  const [watchlist, setWatchlist] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Sync state on user change or storage event
