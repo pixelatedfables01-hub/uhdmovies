@@ -637,11 +637,8 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           </VideoPlayerErrorBoundary>
         </div>
 
-        {/* Social Media Movie Alert Channels */}
-        <SocialAlertLinks settings={settings} />
-
         {/* Player Selection */}
-        <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 mb-4 bg-black/40 border border-[#2a2a2a] rounded-lg">
+        <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 bg-black/40 border border-[#2a2a2a] rounded-lg mt-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Select Player:</span>
             <div className="flex flex-wrap gap-2">
@@ -668,6 +665,9 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             </div>
           </div>
         </div>
+
+        {/* Social Media Movie Alert Channels */}
+        <SocialAlertLinks settings={settings} />
 
         {/* Below Player Actions */}
         <div className="flex justify-between items-center py-2 mb-4">

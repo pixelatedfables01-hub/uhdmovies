@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { MediaItem } from "../../types";
-import { Edit2, Trash2, Search, Plus } from "lucide-react";
+import { Edit2, Trash2, Search, Plus, Send, Loader2 } from "lucide-react";
 import { deleteMediaItem } from "../../firebase";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { broadcastMovieAlert } from "../../lib/social-alerts";
 
 interface MediaListProps {
   media: MediaItem[];
@@ -26,6 +27,7 @@ export default function MediaList({
   const [search, setSearch] = useState("");
   const [localTypeFilter, setLocalTypeFilter] = useState<"ALL" | "MOVIE" | "TV">(typeFilter || "ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Published" | "Draft">("ALL");
+  const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
 
   const formatDate = (timestamp?: any) => {
     if (!timestamp) return "-";
@@ -67,6 +69,50 @@ export default function MediaList({
       } catch (error: any) {
         toast.error(`Failed to delete: ${error.message || "Permission denied or item not found"}`);
       }
+    }
+  };
+
+  const handleQuickAlert = async (item: MediaItem) => {
+    setBroadcastingId(item.id);
+    try {
+      const res = await broadcastMovieAlert({
+        id: item.id,
+        slug: item.slug,
+        title: item.title,
+        type: item.type,
+        year: item.year,
+        quality: item.quality,
+        rating: item.rating,
+        genre: item.genre,
+        genres: item.genres,
+        description: item.description,
+        imageUrl: item.imageUrl,
+        bannerUrl: item.bannerUrl,
+      });
+      const labelMap: Record<string, string> = {
+        telegram: "Telegram",
+        discord: "Discord",
+        facebook: "Facebook",
+      };
+      const sent = Object.entries(res.results)
+        .filter(([, r]) => r.status === "sent")
+        .map(([k]) => labelMap[k] || k);
+      const errors = Object.entries(res.results)
+        .filter(([, r]) => r.status === "error")
+        .map(([k, r]) => `${labelMap[k] || k}: ${r.message}`);
+      if (sent.length > 0 && errors.length === 0) {
+        toast.success(`"${item.title}" alert sent to ${sent.join(", ")}!`);
+      } else if (sent.length > 0) {
+        toast.success(`Sent to ${sent.join(", ")}. Issues: ${errors.join(" | ")}`);
+      } else if (errors.length > 0) {
+        toast.error(errors.join(" | "));
+      } else {
+        toast("No channel credentials configured in Admin Panel → Settings.", { icon: "ℹ️" });
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send alert");
+    } finally {
+      setBroadcastingId(null);
     }
   };
 
@@ -196,6 +242,18 @@ export default function MediaList({
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button
+                        onClick={() => handleQuickAlert(item)}
+                        disabled={broadcastingId === item.id}
+                        className="p-2 bg-red-600/20 hover:bg-red-600/40 rounded-full transition-colors text-red-400 disabled:opacity-50"
+                        title="Send Alert to Telegram, Discord & Facebook"
+                      >
+                        {broadcastingId === item.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                      </button>
                       <button
                         onClick={() => onEdit(item)}
                         className="p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors text-white"

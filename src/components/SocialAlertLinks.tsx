@@ -43,25 +43,39 @@ export default function SocialAlertLinks({ settings }: SocialAlertLinksProps) {
       id: 'telegram',
       label: 'Telegram',
       url: telegramUrl,
-      icon: <TelegramIcon className="w-4 h-4 shrink-0" />,
-      activeClasses:
-        'bg-[#26A5E4]/10 border-[#26A5E4]/40 text-[#38bdf8] hover:bg-[#26A5E4]/20 hover:border-[#26A5E4] hover:shadow-[0_0_15px_rgba(38,165,228,0.28)]',
+      icon: (
+        <span className="relative inline-flex items-center justify-center w-5 h-5 shrink-0">
+          <span className="absolute inset-0.5 rounded-full bg-white" aria-hidden="true" />
+          <TelegramIcon className="relative w-5 h-5 text-[#26A5E4]" />
+        </span>
+      ),
+      buttonClasses:
+        'bg-[#26A5E4]/15 border-[#26A5E4]/60 text-white hover:bg-[#26A5E4] hover:border-[#26A5E4] hover:shadow-[0_0_18px_rgba(38,165,228,0.45)]',
     },
     {
       id: 'discord',
       label: 'Discord',
       url: discordUrl,
-      icon: <DiscordIcon className="w-4 h-4 shrink-0" />,
-      activeClasses:
-        'bg-[#5865F2]/10 border-[#5865F2]/40 text-[#818cf8] hover:bg-[#5865F2]/20 hover:border-[#5865F2] hover:shadow-[0_0_15px_rgba(88,101,242,0.28)]',
+      icon: (
+        <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[#5865F2] text-white shrink-0 p-0.5">
+          <DiscordIcon className="w-4 h-4 text-white" />
+        </span>
+      ),
+      buttonClasses:
+        'bg-[#5865F2]/15 border-[#5865F2]/60 text-white hover:bg-[#5865F2] hover:border-[#5865F2] hover:shadow-[0_0_18px_rgba(88,101,242,0.45)]',
     },
     {
       id: 'facebook',
       label: 'Facebook',
       url: facebookUrl,
-      icon: <FacebookIcon className="w-4 h-4 shrink-0" />,
-      activeClasses:
-        'bg-[#1877F2]/10 border-[#1877F2]/40 text-[#60a5fa] hover:bg-[#1877F2]/20 hover:border-[#1877F2] hover:shadow-[0_0_15px_rgba(24,119,242,0.28)]',
+      icon: (
+        <span className="relative inline-flex items-center justify-center w-5 h-5 shrink-0">
+          <span className="absolute inset-0.5 rounded-full bg-white" aria-hidden="true" />
+          <FacebookIcon className="relative w-5 h-5 text-[#1877F2]" />
+        </span>
+      ),
+      buttonClasses:
+        'bg-[#1877F2]/15 border-[#1877F2]/60 text-white hover:bg-[#1877F2] hover:border-[#1877F2] hover:shadow-[0_0_18px_rgba(24,119,242,0.45)]',
     },
   ];
 
@@ -93,7 +107,7 @@ export default function SocialAlertLinks({ settings }: SocialAlertLinksProps) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Join ${channel.label} for movie alerts`}
-              className={`px-3.5 py-2 rounded-lg border font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] ${channel.activeClasses}`}
+              className={`px-3.5 py-2 rounded-lg border font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] ${channel.buttonClasses}`}
             >
               {channel.icon}
               <span>{channel.label}</span>
@@ -108,7 +122,7 @@ export default function SocialAlertLinks({ settings }: SocialAlertLinksProps) {
                 })
               }
               aria-label={`${channel.label} channel link not set`}
-              className="px-3.5 py-2 rounded-lg border border-[#2a2a2a] bg-[#1a1a1a] text-gray-400 hover:text-gray-200 hover:border-gray-600 font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all duration-200 opacity-75 hover:opacity-100"
+              className={`px-3.5 py-2 rounded-lg border font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all duration-200 hover:scale-[1.03] ${channel.buttonClasses}`}
             >
               {channel.icon}
               <span>{channel.label}</span>

@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ChevronUp,
   BellRing,
+  Send,
 } from 'lucide-react';
 import {
   useSiteSettings,
@@ -27,6 +28,13 @@ import {
   isUsingCustomSupabaseEnv,
 } from '../../firebase';
 import { TelegramIcon, DiscordIcon, FacebookIcon } from '../SocialAlertLinks';
+import {
+  SocialAlertConfig,
+  DEFAULT_ALERT_CONFIG,
+  getStoredAlertConfig,
+  saveStoredAlertConfig,
+  broadcastMovieAlert,
+} from '../../lib/social-alerts';
 
 const SUPABASE_ADMIN_SQL = `-- Run in Supabase Dashboard -> SQL Editor
 CREATE TABLE IF NOT EXISTS public.media (
@@ -98,6 +106,9 @@ export default function AdminSettings() {
   const [facebookLink, setFacebookLink] = useState('');
   const [savingSocial, setSavingSocial] = useState(false);
 
+  const [alertConfig, setAlertConfig] = useState<SocialAlertConfig>(DEFAULT_ALERT_CONFIG);
+  const [testingBroadcast, setTestingBroadcast] = useState(false);
+
   const [diagnostics, setDiagnostics] = useState<SupabaseDiagnostics | null>(null);
   const [checkingSupabase, setCheckingSupabase] = useState(false);
   const [showSql, setShowSql] = useState(false);
@@ -159,6 +170,8 @@ export default function AdminSettings() {
     if (tmdbKey) {
       setTmdbApiKey(tmdbKey);
     }
+
+    setAlertConfig(getStoredAlertConfig());
   }, []);
 
   const handleSaveToken = () => {
@@ -520,6 +533,190 @@ export default function AdminSettings() {
               >
                 <Save className="w-4 h-4" />
                 {savingSocial ? 'Saving...' : 'Save Channel Links'}
+              </button>
+            </div>
+          </div>
+
+          {/* Auto-Broadcast Credentials for One-Click Movie Alerts */}
+          <div className="mt-4 pt-6 border-t border-[#2a2a2a] space-y-5">
+            <div>
+              <h4 className="text-base font-bold text-white flex items-center gap-2">
+                <Send className="w-4 h-4 text-red-500" />
+                Auto-Broadcast Credentials (1-Click Movie Alerts)
+              </h4>
+              <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+                Configure bot/webhook credentials so adding a movie can post alerts to Telegram, Discord, and Facebook
+                in one click. Stored securely in your admin browser storage and executed server-side.
+              </p>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                Public Website Base URL (for Watch Links)
+              </label>
+              <input
+                type="url"
+                value={alertConfig.siteBaseUrl}
+                onChange={(e) => setAlertConfig((prev) => ({ ...prev, siteBaseUrl: e.target.value }))}
+                className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
+                placeholder="https://moviezen.me (leave blank to use current domain)"
+              />
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#18181b] border border-[#26A5E4]/25 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <TelegramIcon className="w-4 h-4 text-[#26A5E4]" />
+                Telegram Bot Broadcast
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">Bot Token</label>
+                  <input
+                    type="password"
+                    value={alertConfig.telegramBotToken}
+                    onChange={(e) => setAlertConfig((prev) => ({ ...prev, telegramBotToken: e.target.value }))}
+                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#26A5E4]"
+                    placeholder="123456789:AAH..."
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
+                    Channel Username or ID
+                  </label>
+                  <input
+                    type="text"
+                    value={alertConfig.telegramChatId}
+                    onChange={(e) => setAlertConfig((prev) => ({ ...prev, telegramChatId: e.target.value }))}
+                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#26A5E4]"
+                    placeholder="@yourchannel or -1001234567890"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#18181b] border border-[#5865F2]/25 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <DiscordIcon className="w-4 h-4 text-[#5865F2]" />
+                Discord Webhook Broadcast
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
+                  Channel Webhook URL
+                </label>
+                <input
+                  type="password"
+                  value={alertConfig.discordWebhookUrl}
+                  onChange={(e) => setAlertConfig((prev) => ({ ...prev, discordWebhookUrl: e.target.value }))}
+                  className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#5865F2]"
+                  placeholder="https://discord.com/api/webhooks/..."
+                />
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#18181b] border border-[#1877F2]/25 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <FacebookIcon className="w-4 h-4 text-[#1877F2]" />
+                Facebook Page Auto-Post (Graph API or Webhook)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
+                    Facebook Page ID
+                  </label>
+                  <input
+                    type="text"
+                    value={alertConfig.facebookPageId}
+                    onChange={(e) => setAlertConfig((prev) => ({ ...prev, facebookPageId: e.target.value }))}
+                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#1877F2]"
+                    placeholder="123456789012345"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
+                    Page Access Token
+                  </label>
+                  <input
+                    type="password"
+                    value={alertConfig.facebookPageAccessToken}
+                    onChange={(e) => setAlertConfig((prev) => ({ ...prev, facebookPageAccessToken: e.target.value }))}
+                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#1877F2]"
+                    placeholder="EAABsbCS..."
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
+                  Or Automation Webhook URL (Make / Zapier / IFTTT)
+                </label>
+                <input
+                  type="url"
+                  value={alertConfig.facebookWebhookUrl}
+                  onChange={(e) => setAlertConfig((prev) => ({ ...prev, facebookWebhookUrl: e.target.value }))}
+                  className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg text-white px-3 py-2 text-xs focus:outline-none focus:border-[#1877F2]"
+                  placeholder="https://hook.eu1.make.com/..."
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  saveStoredAlertConfig(alertConfig);
+                  toast.success('Auto-broadcast credentials saved!');
+                }}
+                className="bg-[#222222] hover:bg-[#2a2a2a] border border-white/10 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors flex items-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                Save Broadcast Credentials
+              </button>
+
+              <button
+                type="button"
+                disabled={testingBroadcast}
+                onClick={async () => {
+                  setTestingBroadcast(true);
+                  try {
+                    saveStoredAlertConfig(alertConfig);
+                    const res = await broadcastMovieAlert(
+                      {
+                        title: 'MovieZen Test Alert',
+                        type: 'MOVIE',
+                        year: String(new Date().getFullYear()),
+                        quality: '1080p HD',
+                        rating: '8.5',
+                        genres: ['Action', 'Sci-Fi'],
+                        description: 'Test alert sent from MovieZen Admin Panel to verify your channels.',
+                        customMessage: 'Test broadcast successful!',
+                      },
+                      alertConfig
+                    );
+                    const sent = Object.entries(res.results)
+                      .filter(([, r]) => r.status === 'sent')
+                      .map(([k]) => k);
+                    const failed = Object.entries(res.results)
+                      .filter(([, r]) => r.status === 'error')
+                      .map(([k, r]) => `${k}: ${r.message}`);
+
+                    if (sent.length > 0 && failed.length === 0) {
+                      toast.success(`Test alert sent to: ${sent.join(', ')}!`);
+                    } else if (sent.length > 0) {
+                      toast.success(`Sent to ${sent.join(', ')}. Errors: ${failed.join(' | ')}`);
+                    } else if (failed.length > 0) {
+                      toast.error(failed.join(' | '));
+                    } else {
+                      toast('No broadcast credentials configured yet.', { icon: 'ℹ️' });
+                    }
+                  } catch (err: any) {
+                    toast.error(err?.message || 'Test alert failed');
+                  } finally {
+                    setTestingBroadcast(false);
+                  }
+                }}
+                className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 disabled:opacity-50 text-red-200 px-5 py-2.5 rounded-xl font-bold text-sm transition-colors flex items-center gap-2"
+              >
+                <Send className="w-4 h-4" />
+                {testingBroadcast ? 'Sending Test...' : 'Send Test Alert'}
               </button>
             </div>
           </div>

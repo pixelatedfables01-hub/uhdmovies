@@ -18,9 +18,18 @@ import {
   Loader2,
   Sparkles,
   Database,
+  Send,
+  BellRing,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
+import { TelegramIcon, DiscordIcon, FacebookIcon } from "../SocialAlertLinks";
+import {
+  broadcastMovieAlert,
+  getStoredAlertConfig,
+  getConfiguredChannelFlags,
+  BroadcastResponse,
+} from "../../lib/social-alerts";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -252,6 +261,18 @@ export default function MediaForm({
     }[]
   >([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sendAlertOnSave, setSendAlertOnSave] = useState(false);
+  const [alertCustomMessage, setAlertCustomMessage] = useState("");
+  const [isSendingAlert, setIsSendingAlert] = useState(false);
+  const [channelFlags, setChannelFlags] = useState({
+    telegram: false,
+    discord: false,
+    facebook: false,
+  });
+
+  useEffect(() => {
+    setChannelFlags(getConfiguredChannelFlags(getStoredAlertConfig()));
+  }, []);
 
   useEffect(() => {
     if (initialData) {
@@ -820,13 +841,78 @@ export default function MediaForm({
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const summarizeAlertResult = (res: BroadcastResponse) => {
+    const labelMap: Record<string, string> = {
+      telegram: "Telegram",
+      discord: "Discord",
+      facebook: "Facebook",
+    };
+    const sent = Object.entries(res.results)
+      .filter(([, r]) => r.status === "sent")
+      .map(([k]) => labelMap[k] || k);
+    const errors = Object.entries(res.results)
+      .filter(([, r]) => r.status === "error")
+      .map(([k, r]) => `${labelMap[k] || k}: ${r.message}`);
+
+    if (sent.length > 0 && errors.length === 0) {
+      toast.success(`Movie alert sent to ${sent.join(", ")}!`);
+    } else if (sent.length > 0) {
+      toast.success(`Alert sent to ${sent.join(", ")}. Issues: ${errors.join(" | ")}`);
+    } else if (errors.length > 0) {
+      toast.error(errors.join(" | "));
+    } else {
+      toast("No channel credentials configured. Add bot/webhook keys in Admin Panel → Settings.", {
+        icon: "ℹ️",
+      });
+    }
+  };
+
+  const handleSendAlertOnly = async () => {
+    if (!formData.title.trim()) {
+      toast.error("Please enter a title before sending a movie alert.");
+      return;
+    }
+
+    const slug = `${formData.title} ${formData.year || ""} ${formData.quality || ""}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+
+    setIsSendingAlert(true);
+    try {
+      const res = await broadcastMovieAlert({
+        id: initialData?.id,
+        slug: initialData?.slug || slug,
+        title: formData.title,
+        type: formData.type as "MOVIE" | "TV",
+        year: formData.year,
+        quality: formData.quality,
+        rating: formData.rating,
+        genres: formData.genres.map((g) => g.trim()).filter(Boolean),
+        description: formData.description,
+        imageUrl: formData.imageUrl,
+        bannerUrl: formData.bannerUrl,
+        customMessage: alertCustomMessage,
+      });
+      summarizeAlertResult(res);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send social media alert.");
+    } finally {
+      setIsSendingAlert(false);
+    }
+  };
+
+  const handleSubmit = async (
+    e: React.FormEvent,
+    options?: { sendAlert?: boolean },
+  ) => {
     e.preventDefault();
     if (!formData.title || !formData.imageUrl) {
       toast.error("Title and Image URL are required.");
       return;
     }
 
+    const shouldSendAlert = Boolean(options?.sendAlert || sendAlertOnSave);
     setIsSubmitting(true);
 
     try {
@@ -892,13 +978,38 @@ export default function MediaForm({
         }
       }
 
+      let savedId = initialData?.id;
       if (initialData?.id) {
         await updateMediaItem(initialData.id, itemToSave);
         toast.success("Media item updated successfully!");
       } else {
-        await saveMediaItem(itemToSave);
+        const created = await saveMediaItem(itemToSave);
+        savedId = created?.id;
         toast.success("Media item added successfully!");
       }
+
+      if (shouldSendAlert) {
+        try {
+          const alertRes = await broadcastMovieAlert({
+            id: savedId,
+            slug: itemToSave.slug,
+            title: itemToSave.title,
+            type: itemToSave.type,
+            year: itemToSave.year,
+            quality: itemToSave.quality,
+            rating: itemToSave.rating,
+            genres: itemToSave.genres,
+            description: itemToSave.description,
+            imageUrl: itemToSave.imageUrl,
+            bannerUrl: itemToSave.bannerUrl,
+            customMessage: alertCustomMessage,
+          });
+          summarizeAlertResult(alertRes);
+        } catch (alertErr: any) {
+          toast.error(`Saved, but alert failed: ${alertErr?.message || "Unknown error"}`);
+        }
+      }
+
       if (onRefresh) onRefresh();
       onClose();
     } catch (error: any) {
@@ -916,7 +1027,7 @@ export default function MediaForm({
 
   return (
     <div className="flex flex-col w-full max-w-4xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4">
           <button
             onClick={onClose}
@@ -928,14 +1039,26 @@ export default function MediaForm({
             {initialData ? "Edit Media Item" : "Add New Media"}
           </h2>
         </div>
-        <button
-          onClick={handleSubmit}
-          disabled={isSubmitting}
-          className="flex items-center gap-2 bg-[#222222] hover:bg-[#222222] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/20"
-        >
-          <Save className="w-4 h-4" />
-          {isSubmitting ? "Saving..." : "Save Changes"}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={(e) => handleSubmit(e, { sendAlert: true })}
+            disabled={isSubmitting || isSendingAlert}
+            className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/30"
+          >
+            <Send className="w-4 h-4" />
+            {isSubmitting ? "Saving & Sending..." : "Save & Send Alert (3 Channels)"}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => handleSubmit(e)}
+            disabled={isSubmitting || isSendingAlert}
+            className="flex items-center gap-2 bg-[#222222] hover:bg-[#2a2a2a] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors border border-white/10"
+          >
+            <Save className="w-4 h-4" />
+            {isSubmitting ? "Saving..." : "Save Changes"}
+          </button>
+        </div>
       </div>
 
       <div className="bg-white/5 backdrop-blur-md border border-white/10 p-6 md:p-8 rounded-2xl shadow-xl">
@@ -988,6 +1111,98 @@ export default function MediaForm({
                 <ChevronDown className="w-4 h-4 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </label>
+          </div>
+
+          {/* One-Click Social Media Movie Alert Broadcast */}
+          <div className="p-5 rounded-xl bg-[#141414] border border-red-500/25 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-600/15 border border-red-600/30 flex items-center justify-center shrink-0">
+                  <BellRing className="w-4 h-4 text-red-500" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    1-Click Movie Alert Broadcast (Telegram • Discord • Facebook)
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Post this {formData.type === "TV" ? "TV series" : "movie"} alert to all 3 channels while saving or immediately.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                    channelFlags.telegram
+                      ? "bg-[#26A5E4]/15 border-[#26A5E4]/50 text-[#38bdf8]"
+                      : "bg-white/5 border-white/10 text-gray-400"
+                  }`}
+                >
+                  <TelegramIcon className="w-3.5 h-3.5 text-[#26A5E4]" />
+                  Telegram {channelFlags.telegram ? "Ready" : "Not Set"}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                    channelFlags.discord
+                      ? "bg-[#5865F2]/15 border-[#5865F2]/50 text-[#818cf8]"
+                      : "bg-white/5 border-white/10 text-gray-400"
+                  }`}
+                >
+                  <DiscordIcon className="w-3.5 h-3.5 text-[#5865F2]" />
+                  Discord {channelFlags.discord ? "Ready" : "Not Set"}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                    channelFlags.facebook
+                      ? "bg-[#1877F2]/15 border-[#1877F2]/50 text-[#60a5fa]"
+                      : "bg-white/5 border-white/10 text-gray-400"
+                  }`}
+                >
+                  <FacebookIcon className="w-3.5 h-3.5 text-[#1877F2]" />
+                  Facebook {channelFlags.facebook ? "Ready" : "Not Set"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+              <input
+                type="text"
+                value={alertCustomMessage}
+                onChange={(e) => setAlertCustomMessage(e.target.value)}
+                className="flex-grow bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg text-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-red-500"
+                placeholder="Optional alert tagline (e.g. 🔥 Now Streaming in 1080p HD!)"
+              />
+              <button
+                type="button"
+                onClick={handleSendAlertOnly}
+                disabled={isSendingAlert || isSubmitting || !formData.title.trim()}
+                className="px-4 py-2.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 disabled:opacity-50 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              >
+                {isSendingAlert ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4 text-red-400" />
+                )}
+                {isSendingAlert ? "Sending..." : "Send Alert to All 3 Now"}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label className="flex items-center gap-2.5 cursor-pointer text-gray-200 font-medium">
+                <input
+                  type="checkbox"
+                  checked={sendAlertOnSave}
+                  onChange={(e) => setSendAlertOnSave(e.target.checked)}
+                  className="w-4 h-4 accent-red-600 rounded"
+                />
+                Auto-send alert to Telegram, Discord &amp; Facebook when clicking &quot;Save Changes&quot;
+              </label>
+              {(!channelFlags.telegram || !channelFlags.discord || !channelFlags.facebook) && (
+                <span className="text-gray-400">
+                  Configure missing bot/webhook keys in <strong className="text-gray-200">Settings</strong>.
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
