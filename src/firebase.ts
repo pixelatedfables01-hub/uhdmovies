@@ -933,7 +933,12 @@ export function useAuth() {
       return;
     }
 
-    const adminEmails = ['moviesclip808@gmail.com', 'admin@admin.com'];
+    const adminEmails = [
+      'moviesclip808@gmail.com',
+      'admin@admin.com',
+      'sampat0529@gmail.com',
+      'sampathwork888@gmail.com',
+    ];
     const adminEmailsConfig = process.env.NEXT_PUBLIC_ADMIN_EMAILS;
     if (adminEmailsConfig) {
       adminEmails.push(...adminEmailsConfig.split(',').map((e: string) => e.trim()));
