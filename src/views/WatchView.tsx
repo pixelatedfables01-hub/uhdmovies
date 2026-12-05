@@ -245,10 +245,6 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     return list;
   }, [isSeries, selectedEpisode, item, videoUrls]);
 
-  const downloadsData = useMemo(() => {
-    return isSeries ? selectedEpisode?.downloads : item?.downloads;
-  }, [isSeries, selectedEpisode, item]);
-
   const handleAdClick = () => {
     if (settings?.adDirectLink) {
       const newWin = window.open(settings.adDirectLink, '_blank');
@@ -640,7 +636,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           </VideoPlayerErrorBoundary>
         </div>
 
-        {/* Player & Download Selection */}
+        {/* Player Selection */}
         <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 mb-4 bg-black/40 border border-[#2a2a2a] rounded-lg mt-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Select Player:</span>
@@ -664,33 +660,6 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               })}
               {playersData.length === 0 && (
                 <span className="text-gray-500 text-sm">Main Player Only</span>
-              )}
-            </div>
-          </div>
-          
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Download:</span>
-            <div className="flex flex-wrap gap-2">
-              {downloadsData?.telegram ? (
-                <a href={downloadsData.telegram} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-[#0088cc] border border-[#2a2a2a] hover:border-[#0088cc]/50 transition-colors">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 0A12 12 0 1 0 24 12 12.013 12.013 0 0 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394a.735.735 0 0 1-.585.286l.216-3.076 5.584-5.04c.243-.216-.054-.336-.379-.119L8.33 13.56l-2.978-.933c-.645-.205-.658-.646.135-.957l11.64-4.48c.538-.2 1.008.118.767 1.031z"/></svg>
-                  Telegram
-                </a>
-              ) : null}
-              {downloadsData?.direct ? (
-                <a href={downloadsData.direct} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-green-500 border border-[#2a2a2a] hover:border-green-500/50 transition-colors">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-                  Direct
-                </a>
-              ) : null}
-              {downloadsData?.torrent ? (
-                <a href={downloadsData.torrent} onClick={handleAdClick} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold text-sm bg-[#1a1a1a] text-purple-500 border border-[#2a2a2a] hover:border-purple-500/50 transition-colors">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm-1-6h2v4h-2z"/></svg>
-                  Torrent
-                </a>
-              ) : null}
-              {!downloadsData?.telegram && !downloadsData?.direct && !downloadsData?.torrent && (
-                <span className="text-gray-500 text-sm">No downloads available</span>
               )}
             </div>
           </div>
