@@ -79,13 +79,38 @@ export interface MediaCollection {
   description: string;
   backdropUrl?: string;
   posterUrl?: string;
-  coverImage?: string;
-  bannerImage?: string;
-  status?: string;
   featured?: boolean;
   category?: string; // e.g. "Franchise", "Universe", "Director Spotlight", "Genre Essentials", "Binge-Worthy"
-  itemIds?: string[]; // List of media IDs or titles
+  itemIds: string[]; // List of media IDs or titles
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface MovieCollection {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  coverImage?: string;
+  bannerImage?: string;
+  backdropUrl?: string;
+  posterUrl?: string;
+  featured?: boolean;
+  status?: "Published" | "Draft";
+  category?: string;
   mediaIds?: string[];
+  itemIds?: string[];
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  content?: string;
+  excerpt?: string;
+  coverImage?: string;
   createdAt?: any;
   updatedAt?: any;
 }
@@ -99,6 +124,3 @@ export type ViewState =
   | "admin"
   | "collections"
   | "watchlist";
-
-export type MovieCollection = MediaCollection;
-

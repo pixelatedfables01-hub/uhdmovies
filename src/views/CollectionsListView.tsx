@@ -45,9 +45,8 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
   // Helper to get preview posters for a collection
   const getCollectionPreviewMedia = (col: MediaCollection): MediaItem[] => {
     if (!customMedia || customMedia.length === 0) return [];
-    const ids = col.itemIds || col.mediaIds || [];
-    if (ids.length > 0) {
-      const matched = customMedia.filter((m) => ids.includes(m.id) || ids.includes(m.slug || ''));
+    if (col.itemIds && col.itemIds.length > 0) {
+      const matched = customMedia.filter((m) => col.itemIds.includes(m.id) || col.itemIds.includes(m.slug || ''));
       if (matched.length > 0) return matched.slice(0, 4);
     }
     // If no specific itemIds assigned, derive matching movies by title/genre keywords
@@ -100,7 +99,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
         <div className="relative rounded-3xl overflow-hidden mb-12 border border-white/10 shadow-2xl group">
           <div className="absolute inset-0 z-0">
             <img
-              src={featuredCollection.backdropUrl || featuredCollection.bannerImage || featuredCollection.posterUrl || featuredCollection.coverImage}
+              src={featuredCollection.backdropUrl || featuredCollection.posterUrl}
               alt={featuredCollection.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.4]"
             />
@@ -174,10 +173,10 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                 to={`/collections/${col.slug}`}
                 className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-red-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-red-950/30 hover:-translate-y-1"
               >
-                  {/* Backdrop Cover */}
+                {/* Backdrop Cover */}
                 <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#222222]">
                   <img
-                    src={col.backdropUrl || col.bannerImage || col.posterUrl || col.coverImage}
+                    src={col.backdropUrl || col.posterUrl}
                     alt={col.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
@@ -214,7 +213,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                     <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
                       <span className="font-semibold flex items-center gap-1.5 text-gray-300">
                         <Film className="w-3.5 h-3.5 text-red-500" />
-                        {((col.itemIds?.length ?? 0) > 0 || (col.mediaIds?.length ?? 0) > 0) ? `${col.itemIds?.length || col.mediaIds?.length} Titles` : 'Curated Titles'}
+                        {col.itemIds?.length > 0 ? `${col.itemIds.length} Titles` : 'Curated Titles'}
                       </span>
                       <span className="text-red-400 group-hover:translate-x-1 transition-transform flex items-center gap-0.5 font-bold">
                         View Saga <ChevronRight className="w-3.5 h-3.5" />

@@ -25,10 +25,9 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
   const collectionItems = useMemo(() => {
     if (!collection || !customMedia || customMedia.length === 0) return [];
 
-    const ids = collection.itemIds || collection.mediaIds || [];
-    if (ids.length > 0) {
+    if (collection.itemIds && collection.itemIds.length > 0) {
       const explicit = customMedia.filter((m) =>
-        ids.includes(m.id) || ids.includes(m.slug || '')
+        collection.itemIds.includes(m.id) || collection.itemIds.includes(m.slug || '')
       );
       if (explicit.length > 0) return explicit;
     }
@@ -83,6 +82,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
       <SEO
         title={`${collection.title} - Complete Movie Collection | MovieZen`}
         description={collection.description || `Watch all movies and TV shows from ${collection.title} in HD on MovieZen.`}
+        image={collection.backdropUrl || collection.posterUrl}
       />
 
       {/* Hero Header */}
@@ -90,7 +90,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         {/* Backdrop Image */}
         <div className="absolute inset-0 z-0">
           <img
-            src={collection.backdropUrl || collection.bannerImage || collection.posterUrl || collection.coverImage}
+            src={collection.backdropUrl || collection.posterUrl}
             alt={collection.title}
             className="w-full h-full object-cover brightness-[0.35] scale-105"
           />
@@ -176,7 +176,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
                 <div className="absolute top-2 left-2 z-20 w-6 h-6 rounded-full bg-black/80 backdrop-blur-md text-white text-[11px] font-black flex items-center justify-center border border-white/20 shadow-md">
                   #{idx + 1}
                 </div>
-                <MovieCard item={item} onSelectMedia={onSelectMedia} />
+                <MovieCard item={item} onClick={() => onSelectMedia(item)} />
               </div>
             ))}
           </div>
@@ -211,7 +211,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
                 >
                   <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#222222] mb-3">
                     <img
-                      src={c.backdropUrl || c.bannerImage || c.posterUrl || c.coverImage}
+                      src={c.backdropUrl || c.posterUrl}
                       alt={c.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />

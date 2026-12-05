@@ -19,11 +19,11 @@ export default function CollectionForm({
   const [title, setTitle] = useState(initialData?.title || '');
   const [slug, setSlug] = useState(initialData?.slug || '');
   const [category, setCategory] = useState(initialData?.category || 'Franchise');
-  const [backdropUrl, setBackdropUrl] = useState(initialData?.backdropUrl || initialData?.bannerImage || '');
-  const [posterUrl, setPosterUrl] = useState(initialData?.posterUrl || initialData?.coverImage || '');
+  const [backdropUrl, setBackdropUrl] = useState(initialData?.backdropUrl || '');
+  const [posterUrl, setPosterUrl] = useState(initialData?.posterUrl || '');
   const [description, setDescription] = useState(initialData?.description || '');
   const [featured, setFeatured] = useState(!!initialData?.featured);
-  const [selectedIds, setSelectedIds] = useState<string[]>(initialData?.itemIds || initialData?.mediaIds || []);
+  const [selectedIds, setSelectedIds] = useState<string[]>(initialData?.itemIds || []);
   const [mediaSearch, setMediaSearch] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -227,16 +227,6 @@ export default function CollectionForm({
               onChange={(e) => setBackdropUrl(e.target.value)}
               className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-red-500"
             />
-            {backdropUrl && (
-              <div className="mt-2.5 relative aspect-[16/9] w-full max-w-[280px] rounded-lg overflow-hidden border border-white/10 bg-[#111111]">
-                <img
-                  src={backdropUrl}
-                  alt="Backdrop Preview"
-                  className="w-full h-full object-cover"
-                  onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
-                />
-              </div>
-            )}
           </div>
 
           <div>
@@ -250,16 +240,6 @@ export default function CollectionForm({
               onChange={(e) => setPosterUrl(e.target.value)}
               className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-red-500"
             />
-            {posterUrl && (
-              <div className="mt-2.5 relative aspect-[2/3] w-24 rounded-lg overflow-hidden border border-white/10 bg-[#111111]">
-                <img
-                  src={posterUrl}
-                  alt="Poster Preview"
-                  className="w-full h-full object-cover"
-                  onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
-                />
-              </div>
-            )}
           </div>
         </div>
 

@@ -8,9 +8,10 @@ interface SEOProps {
   item?: MediaItem;
   url?: string;
   keywords?: string[];
+  image?: string;
 }
 
-export default function SEO({ title, description, type = 'website', item, url, keywords }: SEOProps) {
+export default function SEO({ title, description, type = 'website', item, url, keywords, image }: SEOProps) {
   const siteName = "MovieZen";
   const defaultDescription = "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
   
@@ -189,7 +190,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta property="og:description" content={formattedDescription} />
       <meta property="og:site_name" content={siteName} />
       {currentUrl && <meta property="og:url" content={currentUrl} />}
-      <meta property="og:image" content={item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
+      <meta property="og:image" content={image || item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
       <meta property="og:logo" content="https://moviezen.me/logo.png" />
 
       {/* Twitter */}
@@ -197,7 +198,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
       <meta name="twitter:title" content={formattedTitle} />
       <meta name="twitter:description" content={formattedDescription} />
       {currentUrl && <meta name="twitter:url" content={currentUrl} />}
-      <meta name="twitter:image" content={item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
+      <meta name="twitter:image" content={image || item?.bannerUrl || item?.imageUrl || "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png"} />
 
       {/* JSON-LD Schema */}
       {schemaData && (

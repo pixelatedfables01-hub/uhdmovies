@@ -1,6 +1,6 @@
 import { createClient, User } from '@supabase/supabase-js';
 import { useState, useEffect } from 'react';
-import { MediaItem, MovieCollection } from './types';
+import { MediaItem, BlogPost, MovieCollection } from './types';
 import { defaultCollections } from './data/defaultCollections';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { 
@@ -629,13 +629,19 @@ export function useCollectionsData() {
   return { data, loading, refresh: fetchCollections, saveCollection, deleteCollection };
 }
 
+export function useBlogData() {
+  const [data, setData] = useState<BlogPost[]>([]);
+  const [loading, setLoading] = useState(false);
+  return { data, loading, refresh: () => {} };
+}
+
 export function useAuth() {
   const [user, setUser] = useState<any | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const checkAdmin = (email: string | null | undefined) => {
-    const adminEmails = ["moviesclip808@gmail.com", "admin@admin.com", "iqshowdown@gmail.com"];
+    const adminEmails = ["moviesclip808@gmail.com", "admin@admin.com"];
     const adminEmailsConfig = import.meta.env.VITE_ADMIN_EMAILS;
     if (adminEmailsConfig) {
       adminEmails.push(...adminEmailsConfig.split(",").map((e: string) => e.trim()));

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MediaCollection, MediaItem } from '../types';
-import { firestoreDb as db, supabase } from '../firebase';
+import { firestoreDb, supabase } from '../firebase';
 import { collection, getDocs, doc, setDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
 
 export const DEFAULT_COLLECTIONS: MediaCollection[] = [
@@ -100,9 +100,9 @@ export function useCollections() {
     let remoteCollections: MediaCollection[] = [];
 
     // Try Firestore first if available
-    if (db) {
+    if (firestoreDb) {
       try {
-        const colRef = collection(db, 'collections');
+        const colRef = collection(firestoreDb, 'collections');
         const snap = await getDocs(colRef);
         if (!snap.empty) {
           remoteCollections = snap.docs.map((d) => ({
@@ -184,9 +184,9 @@ export function useCollections() {
     });
 
     // Try Firestore update
-    if (db) {
+    if (firestoreDb) {
       try {
-        await setDoc(doc(db, 'collections', id), {
+        await setDoc(doc(firestoreDb, 'collections', id), {
           title: record.title,
           slug: record.slug,
           description: record.description,
@@ -232,9 +232,9 @@ export function useCollections() {
       return updated;
     });
 
-    if (db) {
+    if (firestoreDb) {
       try {
-        await deleteDoc(doc(db, 'collections', id));
+        await deleteDoc(doc(firestoreDb, 'collections', id));
       } catch (err) {
         console.warn('Firestore collection delete:', err);
       }
