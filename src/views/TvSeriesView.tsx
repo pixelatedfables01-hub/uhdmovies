@@ -14,6 +14,7 @@ import { compareMediaByReleaseDateDesc } from "../firebase";
 interface TvSeriesViewProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
+  initialMedia?: MediaItem[];
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
@@ -22,6 +23,7 @@ interface TvSeriesViewProps {
 export default function TvSeriesView({
   onSelectMedia,
   customMedia = [],
+  initialMedia = [],
   hasMore,
   loadMore,
   loadingMore,
@@ -68,9 +70,10 @@ export default function TvSeriesView({
   ];
   const qualities = ["All", "HD", "CAM"];
 
+  const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
   const combined = useMemo(
-    () => customMedia.filter((m) => m.type === "TV" && m.status !== "Draft"),
-    [customMedia]
+    () => catalog.filter((m) => m.type === "TV" && m.status !== "Draft"),
+    [catalog]
   );
 
   const filteredTv = useMemo(() => {
@@ -158,11 +161,13 @@ export default function TvSeriesView({
 
       <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
-            ALL
-          </span>
+          <label htmlFor="tv-quality" className="text-[11px] font-bold text-gray-300 tracking-wider">
+            QUALITY
+          </label>
           <div className="relative">
             <select
+              id="tv-quality"
+              aria-label="Filter by quality"
               value={quality}
               onChange={(e) => setQuality(e.target.value)}
               className={selectClassName}
@@ -173,16 +178,18 @@ export default function TvSeriesView({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
+          <label htmlFor="tv-genre" className="text-[11px] font-bold text-gray-300 tracking-wider">
             GENRE
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="tv-genre"
+              aria-label="Filter by genre"
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               className={selectClassName}
@@ -193,16 +200,18 @@ export default function TvSeriesView({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
+          <label htmlFor="tv-year" className="text-[11px] font-bold text-gray-300 tracking-wider">
             BY YEAR
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="tv-year"
+              aria-label="Filter by year"
               value={year}
               onChange={(e) => setYear(e.target.value)}
               className={selectClassName}
@@ -213,16 +222,18 @@ export default function TvSeriesView({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
+          <label htmlFor="tv-rating" className="text-[11px] font-bold text-gray-300 tracking-wider">
             IMDB RATING
-          </span>
+          </label>
           <div className="h-[42px] flex items-center gap-4 bg-transparent px-2">
             <input
+              id="tv-rating"
+              aria-label="Minimum IMDb rating"
               type="range"
               min="0"
               max="10"
@@ -234,18 +245,20 @@ export default function TvSeriesView({
                 background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
               }}
             />
-            <span className="text-sm font-bold text-yellow-500 w-6">
+            <span className="text-sm font-bold text-yellow-400 w-6">
               {rating}+
             </span>
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
+          <label htmlFor="tv-country" className="text-[11px] font-bold text-gray-300 tracking-wider">
             COUNTRY
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="tv-country"
+              aria-label="Filter by country"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               className={selectClassName}
@@ -256,16 +269,18 @@ export default function TvSeriesView({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <span className="text-[11px] font-bold text-gray-500 tracking-wider">
+          <label htmlFor="tv-network" className="text-[11px] font-bold text-gray-300 tracking-wider">
             NETWORK
-          </span>
+          </label>
           <div className="relative">
             <select
+              id="tv-network"
+              aria-label="Filter by network"
               value={network}
               onChange={(e) => setNetwork(e.target.value)}
               className={selectClassName}
@@ -276,7 +291,7 @@ export default function TvSeriesView({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
       </div>
@@ -291,7 +306,7 @@ export default function TvSeriesView({
             />
           ))
         ) : (
-          <div className="col-span-full flex justify-center py-20 text-gray-500">
+          <div className="col-span-full flex justify-center py-20 text-gray-400">
             No TV series match the selected filters.
           </div>
         )}
@@ -300,6 +315,7 @@ export default function TvSeriesView({
       {totalPages > 1 && (
         <div className="mt-12 flex justify-center items-center gap-2">
           <button
+            type="button"
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
@@ -316,7 +332,7 @@ export default function TvSeriesView({
                 Math.abs(currentPage - 1 - index) > 1
               ) {
                 if (Math.abs(currentPage - 1 - index) === 2) {
-                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-500">...</span>;
+                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-400">...</span>;
                 }
                 return null;
               }

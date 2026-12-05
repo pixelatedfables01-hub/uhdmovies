@@ -2,23 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { MediaItem } from "../types";
-import { 
-  firestoreDb, 
-  firebaseAuth, 
-  handleFirestoreError, 
-  OperationType,
-  supabase 
+import {
+  getFirestoreDbLazy,
+  getCurrentFirebaseUser,
+  supabase,
 } from "../firebase";
-import { 
-  doc, 
-  setDoc, 
-  deleteDoc, 
-  getDocs, 
-  collection, 
-  query, 
-  where, 
-  serverTimestamp 
-} from "firebase/firestore";
 
 const STORAGE_KEY_PREFIX = "moviezen_watchlist_";
 const WATCHLIST_EVENT = "moviezen_watchlist_updated";
@@ -66,7 +54,11 @@ export function setLocalWatchlist(items: MediaItem[], userId?: string | null) {
 export async function fetchRemoteWatchlist(userId: string): Promise<string[]> {
   const path = "watchlist";
   try {
-    const q = query(collection(firestoreDb, path), where("userId", "==", userId));
+    const [dbInstance, { collection, query, where, getDocs }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import("firebase/firestore"),
+    ]);
+    const q = query(collection(dbInstance, path), where("userId", "==", userId));
     const querySnapshot = await getDocs(q);
     const mediaIds: string[] = [];
     querySnapshot.forEach((docSnap) => {
@@ -86,7 +78,7 @@ export async function fetchRemoteWatchlist(userId: string): Promise<string[]> {
  * Add item to watchlist
  */
 export async function addToWatchlist(item: MediaItem, user?: { id?: string; uid?: string } | null): Promise<boolean> {
-  const userId = user?.uid || user?.id || firebaseAuth.currentUser?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  const userId = user?.uid || user?.id || getCurrentFirebaseUser()?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
   
   if (!userId) {
     throw new Error("Please sign in to save titles to your personal Watchlist");
@@ -102,9 +94,12 @@ export async function addToWatchlist(item: MediaItem, user?: { id?: string; uid?
 
   // 2. Sync to Firestore (strictly conforming to isValidWatchlistItem: userId, mediaItemId, createdAt)
   const docId = `wl_${userId}_${item.id}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
-  const docPath = `watchlist/${docId}`;
   try {
-    await setDoc(doc(firestoreDb, "watchlist", docId), {
+    const [dbInstance, { doc, setDoc, serverTimestamp }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import("firebase/firestore"),
+    ]);
+    await setDoc(doc(dbInstance, "watchlist", docId), {
       userId,
       mediaItemId: item.id,
       createdAt: serverTimestamp(),
@@ -129,7 +124,7 @@ export async function addToWatchlist(item: MediaItem, user?: { id?: string; uid?
  * Remove item from watchlist
  */
 export async function removeFromWatchlist(mediaItemId: string, user?: { id?: string; uid?: string } | null): Promise<boolean> {
-  const userId = user?.uid || user?.id || firebaseAuth.currentUser?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  const userId = user?.uid || user?.id || getCurrentFirebaseUser()?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
   
   // 1. Optimistic local update
   const currentItems = getLocalWatchlist(userId);
@@ -139,7 +134,11 @@ export async function removeFromWatchlist(mediaItemId: string, user?: { id?: str
   if (userId) {
     const docId = `wl_${userId}_${mediaItemId}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
     try {
-      await deleteDoc(doc(firestoreDb, "watchlist", docId));
+      const [dbInstance, { doc, deleteDoc }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import("firebase/firestore"),
+      ]);
+      await deleteDoc(doc(dbInstance, "watchlist", docId));
     } catch (error) {
       console.warn("Firestore deleteDoc warning:", error);
     }
@@ -156,7 +155,7 @@ export async function removeFromWatchlist(mediaItemId: string, user?: { id?: str
  * Toggle item in watchlist
  */
 export async function toggleWatchlist(item: MediaItem, user?: { id?: string; uid?: string } | null): Promise<boolean> {
-  const userId = user?.uid || user?.id || firebaseAuth.currentUser?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  const userId = user?.uid || user?.id || getCurrentFirebaseUser()?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
   
   if (!userId) {
     throw new Error("Please sign in to save titles to your personal Watchlist");
@@ -190,10 +189,14 @@ export async function clearAllWatchlist(userId?: string | null): Promise<void> {
   setLocalWatchlist([], userId);
 
   if (userId) {
+    const [dbInstance, { doc, deleteDoc }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import("firebase/firestore"),
+    ]);
     for (const item of currentItems) {
       const docId = `wl_${userId}_${item.id}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
       try {
-        await deleteDoc(doc(firestoreDb, "watchlist", docId));
+        await deleteDoc(doc(dbInstance, "watchlist", docId));
       } catch (_) {}
     }
   }
@@ -245,11 +248,15 @@ export function useWatchlist(user?: { id?: string; uid?: string } | null) {
           // Check if any remote IDs are missing locally
           const missingIds = remoteIds.filter((id) => !localIds.has(id));
           if (missingIds.length > 0) {
+            const [dbInstance, { collection, query, where, getDocs }] = await Promise.all([
+              getFirestoreDbLazy(),
+              import("firebase/firestore"),
+            ]);
             // Fetch missing from media
             const fetchedItems: MediaItem[] = [];
             for (const id of missingIds) {
               try {
-                const docSnap = await getDocs(query(collection(firestoreDb, "media"), where("id", "==", id)));
+                const docSnap = await getDocs(query(collection(dbInstance, "media"), where("id", "==", id)));
                 if (!docSnap.empty) {
                   fetchedItems.push({ id: docSnap.docs[0].id, ...docSnap.docs[0].data() } as MediaItem);
                 }

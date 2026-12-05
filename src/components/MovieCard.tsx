@@ -14,9 +14,10 @@ interface MovieCardProps {
   key?: React.Key;
   onClick?: () => void;
   priority?: boolean;
+  isDuplicate?: boolean;
 }
 
-function MovieCardBase({ item, onClick, priority = false }: MovieCardProps) {
+function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }: MovieCardProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
 
@@ -78,6 +79,7 @@ function MovieCardBase({ item, onClick, priority = false }: MovieCardProps) {
   return (
     <Link
       href={urlPath}
+      tabIndex={isDuplicate ? -1 : undefined}
       className="group cursor-pointer flex flex-col gap-3 relative transition-transform duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:z-10 focus-within:z-10"
       onClick={() => {
         if (adDirectLink) {
@@ -151,13 +153,14 @@ function MovieCardBase({ item, onClick, priority = false }: MovieCardProps) {
           <div className="flex justify-end gap-2 z-20">
             <button
               type="button"
+              tabIndex={isDuplicate ? -1 : undefined}
               onClick={handleToggleFavorite}
               disabled={isFavoriting}
               aria-label={isFavorite ? `Remove ${item.title} from Favorites` : `Add ${item.title} to Favorites`}
               title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              className={`p-1.5 rounded-md flex items-center justify-center transition-colors ${
+              className={`min-w-[28px] min-h-[28px] p-1.5 rounded-md flex items-center justify-center transition-colors ${
                 isFavorite
-                  ? "bg-red-600/90 text-white hover:bg-red-700 border border-transparent"
+                  ? "bg-red-700 text-white hover:bg-red-600 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
@@ -165,13 +168,14 @@ function MovieCardBase({ item, onClick, priority = false }: MovieCardProps) {
             </button>
             <button
               type="button"
+              tabIndex={isDuplicate ? -1 : undefined}
               onClick={handleToggleWatchlist}
               disabled={isAdding}
               aria-label={isAdded ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
               title={isAdded ? "Remove from My List" : "Add to My List"}
-              className={`p-1.5 rounded-md flex items-center justify-center transition-colors ${
+              className={`min-w-[28px] min-h-[28px] p-1.5 rounded-md flex items-center justify-center transition-colors ${
                 isAdded
-                  ? "bg-red-600/90 text-white hover:bg-red-700 shadow-md shadow-red-950/50 border border-transparent"
+                  ? "bg-red-700 text-white hover:bg-red-600 shadow-md shadow-red-950/50 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >

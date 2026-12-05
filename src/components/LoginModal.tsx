@@ -3,8 +3,7 @@
 import toast from "react-hot-toast";
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { saveFormSubmission, auth, firebaseAuth } from "../firebase";
-import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { saveFormSubmission, auth, getFirebaseAuthLazy, ensureAuthInitialized, markAuthSessionHint } from "../firebase";
 
 interface LoginModalProps {
   onClose: () => void;
@@ -19,6 +18,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
   const [isVerified, setIsVerified] = useState(false);
 
   useEffect(() => {
+    ensureAuthInitialized();
     // Simulate Turnstile verification
     const timer = setTimeout(() => {
       setIsVerified(true);
@@ -28,13 +28,19 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   const handleGoogleSignIn = async () => {
     try {
+      const [fbAuth, { signInWithPopup, GoogleAuthProvider }] = await Promise.all([
+        getFirebaseAuthLazy(),
+        import("firebase/auth"),
+      ]);
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(firebaseAuth, provider);
+      await signInWithPopup(fbAuth, provider);
+      markAuthSessionHint(true);
       toast.success("Signed in with Google!");
       onClose();
     } catch (error: any) {
       console.warn("Firebase Google Sign-In attempt:", error);
       try {
+        markAuthSessionHint(true);
         await auth.signInWithOAuth({ provider: 'google' });
         onClose();
       } catch (err: any) {
@@ -67,6 +73,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           }
         });
         if (error) throw error;
+        markAuthSessionHint(true);
         toast.success("Registration successful!");
       } else {
         const { error } = await auth.signInWithPassword({
@@ -74,6 +81,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
           password
         });
         if (error) throw error;
+        markAuthSessionHint(true);
         // Also save form submission for tracking if needed
         await saveFormSubmission(usernameOrEmail).catch(console.error);
         toast.success("Login successful!");

@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { MediaCollection } from '../types';
-import { firestoreDb, supabase } from '../firebase';
-import { collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { getFirestoreDbLazy, supabase } from '../firebase';
 
 export const DEFAULT_COLLECTIONS: MediaCollection[] = [
   {
@@ -155,9 +154,13 @@ export function useCollections() {
     }
 
     // 2. Fallback: Firestore if Supabase had no rows
-    if (remoteCollections.length === 0 && firestoreDb) {
+    if (remoteCollections.length === 0) {
       try {
-        const colRef = collection(firestoreDb, 'collections');
+        const [dbInstance, { collection, getDocs }] = await Promise.all([
+          getFirestoreDbLazy(),
+          import('firebase/firestore'),
+        ]);
+        const colRef = collection(dbInstance, 'collections');
         const snap = await getDocs(colRef);
         if (!snap.empty) {
           remoteCollections = snap.docs.map((d) => ({
@@ -235,25 +238,27 @@ export function useCollections() {
     });
 
     // Optional mirror to Firestore (non-blocking)
-    if (firestoreDb) {
-      try {
-        await setDoc(
-          doc(firestoreDb, 'collections', id),
-          {
-            title: record.title,
-            slug: record.slug,
-            description: record.description,
-            backdropUrl: record.backdropUrl,
-            posterUrl: record.posterUrl,
-            category: record.category,
-            featured: record.featured,
-            itemIds: record.itemIds,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        );
-      } catch (_) {}
-    }
+    try {
+      const [dbInstance, { doc, setDoc }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import('firebase/firestore'),
+      ]);
+      await setDoc(
+        doc(dbInstance, 'collections', id),
+        {
+          title: record.title,
+          slug: record.slug,
+          description: record.description,
+          backdropUrl: record.backdropUrl,
+          posterUrl: record.posterUrl,
+          category: record.category,
+          featured: record.featured,
+          itemIds: record.itemIds,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch (_) {}
 
     return record;
   };
@@ -270,11 +275,13 @@ export function useCollections() {
       return updated;
     });
 
-    if (firestoreDb) {
-      try {
-        await deleteDoc(doc(firestoreDb, 'collections', id));
-      } catch (_) {}
-    }
+    try {
+      const [dbInstance, { doc, deleteDoc }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import('firebase/firestore'),
+      ]);
+      await deleteDoc(doc(dbInstance, 'collections', id));
+    } catch (_) {}
   };
 
   return {

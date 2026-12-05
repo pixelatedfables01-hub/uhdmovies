@@ -1,21 +1,28 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useAppContext } from './MediaContext';
-import HomeView from '../views/HomeView';
-import DiscoverView from '../views/DiscoverView';
-import MoviesView from '../views/MoviesView';
-import TvSeriesView from '../views/TvSeriesView';
-import AdminView from '../views/AdminView';
-import WatchlistView from '../views/WatchlistView';
-import WatchView from '../views/WatchView';
-import CollectionsListView from '../views/CollectionsListView';
-import CollectionDetailView from '../views/CollectionDetailView';
-import ActorView from '../views/ActorView';
-
 import type { MediaItem } from '../types';
+
+const RouteFallback = () => (
+  <div className="flex-grow flex items-center justify-center min-h-[50vh]">
+    <div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
+const HomeView = dynamic(() => import('../views/HomeView'), { loading: RouteFallback });
+const DiscoverView = dynamic(() => import('../views/DiscoverView'), { loading: RouteFallback });
+const MoviesView = dynamic(() => import('../views/MoviesView'), { loading: RouteFallback });
+const TvSeriesView = dynamic(() => import('../views/TvSeriesView'), { loading: RouteFallback });
+const AdminView = dynamic(() => import('../views/AdminView'), { ssr: false, loading: RouteFallback });
+const WatchlistView = dynamic(() => import('../views/WatchlistView'), { ssr: false, loading: RouteFallback });
+const WatchView = dynamic(() => import('../views/WatchView'), { loading: RouteFallback });
+const CollectionsListView = dynamic(() => import('../views/CollectionsListView'), { loading: RouteFallback });
+const CollectionDetailView = dynamic(() => import('../views/CollectionDetailView'), { loading: RouteFallback });
+const ActorView = dynamic(() => import('../views/ActorView'), { loading: RouteFallback });
 
 export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();
@@ -33,33 +40,13 @@ export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem
   );
 }
 
-export function DiscoverPageClient() {
+export function DiscoverPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
   return (
-    <Suspense
-      fallback={
-        <div className="flex-grow flex items-center justify-center min-h-[50vh]">
-          <div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      }
-    >
-      <DiscoverView
-        onSelectMedia={handleSelectMedia}
-        customMedia={customMedia}
-        hasMore={hasMore}
-        loadMore={loadMore}
-        loadingMore={loadingMore}
-      />
-    </Suspense>
-  );
-}
-
-export function MoviesPageClient() {
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
-  return (
-    <MoviesView
+    <DiscoverView
       onSelectMedia={handleSelectMedia}
       customMedia={customMedia}
+      initialMedia={initialMedia}
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
@@ -67,12 +54,27 @@ export function MoviesPageClient() {
   );
 }
 
-export function TvSeriesPageClient() {
+export function MoviesPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
+  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  return (
+    <MoviesView
+      onSelectMedia={handleSelectMedia}
+      customMedia={customMedia}
+      initialMedia={initialMedia}
+      hasMore={hasMore}
+      loadMore={loadMore}
+      loadingMore={loadingMore}
+    />
+  );
+}
+
+export function TvSeriesPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
   return (
     <TvSeriesView
       onSelectMedia={handleSelectMedia}
       customMedia={customMedia}
+      initialMedia={initialMedia}
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}

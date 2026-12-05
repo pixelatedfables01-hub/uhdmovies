@@ -423,13 +423,14 @@ export default function Navbar({
                                 <button
                                   type="button"
                                   title="Fill title into search box"
+                                  aria-label={`Fill ${item.title} into search box`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSearchQuery(item.title);
                                   }}
-                                  className="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white shrink-0 ml-2 transition-colors"
+                                  className="p-1.5 rounded-lg hover:bg-white/10 text-gray-300 hover:text-white shrink-0 ml-2 transition-colors"
                                 >
-                                  <ArrowUpLeft className="w-4 h-4" />
+                                  <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </div>
                             );
@@ -602,32 +603,37 @@ export default function Navbar({
         {user ? (
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
+              type="button"
+              aria-label={t("nav.watchlist", "My Watchlist")}
               onClick={() => setCurrentView("watchlist")}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+              className={`min-w-[28px] min-h-[28px] p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
-                  ? "bg-red-700/80 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
-                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
+                  ? "bg-red-700/90 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
+                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
               title="My Watchlist"
             >
-              <Bookmark className="w-4 h-4 text-red-500 fill-red-500/30 shrink-0" />
+              <Bookmark className="w-4 h-4 text-red-400 fill-red-400/30 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">My List</span>
               {watchlistCount > 0 && (
-                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
                 </span>
               )}
             </button>
-            <div className="flex items-center gap-2 text-sm text-gray-300 shrink-0">
+            <div className="flex items-center gap-2 text-sm text-gray-200 shrink-0">
               {user.user_metadata?.avatar_url ? (
                 <img
                   src={user.user_metadata.avatar_url}
                   alt="User"
+                  width={32}
+                  height={32}
+                  referrerPolicy="no-referrer"
                   className="w-8 h-8 rounded-full border border-[#2a2a2a] shrink-0"
                 />
               ) : (
                 <div className="w-8 h-8 rounded-full bg-[#222222] border border-[#2a2a2a] flex items-center justify-center shrink-0">
-                  <UserIcon className="w-4 h-4" />
+                  <UserIcon className="w-4 h-4" aria-hidden="true" />
                 </div>
               )}
               <span className="max-w-[70px] xl:max-w-[100px] truncate hidden md:inline">
@@ -638,7 +644,7 @@ export default function Navbar({
               type="button"
               onClick={() => signOutUser()}
               aria-label={t("nav.sign_out", "Sign Out")}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-300 hover:text-white p-2 rounded-md transition-colors shrink-0"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-200 hover:text-white p-2 rounded-md transition-colors shrink-0"
               title={t("nav.sign_out", "Sign Out")}
             >
               <LogOut className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" />
@@ -647,25 +653,28 @@ export default function Navbar({
         ) : (
           <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
+              aria-label={t("nav.watchlist", "My Watchlist")}
               onClick={() => setCurrentView("watchlist")}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+              className={`min-w-[28px] min-h-[28px] p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
-                  ? "bg-red-700/80 border-red-500 text-white"
-                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
+                  ? "bg-red-700/90 border-red-500 text-white"
+                  : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
               title="My Watchlist"
             >
-              <Bookmark className="w-4 h-4 text-red-500 shrink-0" />
+              <Bookmark className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">My List</span>
               {watchlistCount > 0 && (
-                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
                 </span>
               )}
             </button>
             <button
+              type="button"
               onClick={onLoginClick}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm inline-flex font-semibold rounded-md transition-all duration-300 whitespace-nowrap shrink-0 hover:scale-105"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm inline-flex font-semibold rounded-md transition-transform duration-200 whitespace-nowrap shrink-0 hover:scale-105"
             >
               {t("nav.sign_in", "Sign In")}
             </button>
@@ -868,13 +877,14 @@ export default function Navbar({
                           <button
                             type="button"
                             title="Auto-fill into search"
+                            aria-label={`Fill ${item.title} into search box`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSearchQuery(item.title);
                             }}
-                            className="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white shrink-0 ml-2"
+                            className="p-2 rounded-lg hover:bg-white/10 text-gray-300 hover:text-white shrink-0 ml-2"
                           >
-                            <ArrowUpLeft className="w-4 h-4" />
+                            <ArrowUpLeft className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       ))}
@@ -1005,45 +1015,55 @@ export default function Navbar({
       className={`lg:hidden fixed bottom-4 left-4 right-4 bg-[#111111]/40 backdrop-blur-xl border border-white/10 rounded-full z-40 px-4 py-2 flex items-center justify-between shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isMobileNavVisible ? 'translate-y-0' : 'translate-y-[150%]'}`}
     >
       <button 
+        type="button"
+        aria-label={t("nav.home", "Home")}
         onClick={() => setCurrentView('home')} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
-        <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'home' && <span className="text-[11px] font-bold tracking-wider">Home</span>}
       </button>
       
       <button 
+        type="button"
+        aria-label={t("nav.discover", "Discover")}
         onClick={() => setCurrentView('discover')} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
-        <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'discover' && <span className="text-[11px] font-bold tracking-wider">Discover</span>}
       </button>
       
       <button 
+        type="button"
+        aria-label={t("nav.movies", "Movies")}
         onClick={() => setCurrentView('movies')} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
-        <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'movies' && <span className="text-[11px] font-bold tracking-wider">Movies</span>}
       </button>
       
       <button 
+        type="button"
+        aria-label={t("nav.tv_series", "TV Series")}
         onClick={() => setCurrentView('tv-series')} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
-        <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} />
+        <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider">TV</span>}
       </button>
 
       <button 
+        type="button"
+        aria-label={t("nav.watchlist", "My List")}
         onClick={() => setCurrentView('watchlist')} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-red-600' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <div className="relative">
-          <Bookmark className={`w-6 h-6 ${currentView === 'watchlist' ? 'mb-1 stroke-[2.5] fill-red-600/30' : 'stroke-2'}`} />
+          <Bookmark className={`w-6 h-6 ${currentView === 'watchlist' ? 'mb-1 stroke-[2.5] fill-red-400/30' : 'stroke-2'}`} aria-hidden="true" />
           {watchlistCount > 0 && (
-            <span className="absolute -top-1 -right-2 bg-red-600 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-2 bg-red-700 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
               {watchlistCount}
             </span>
           )}
@@ -1055,7 +1075,7 @@ export default function Navbar({
         type="button"
         aria-label="Open navigation menu"
         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-500' : 'text-gray-400 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Menu className={`w-6 h-6 ${isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
       </button>

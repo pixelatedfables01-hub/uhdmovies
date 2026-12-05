@@ -14,6 +14,7 @@ import { compareMediaByReleaseDateDesc } from "../firebase";
 interface MoviesViewProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
+  initialMedia?: MediaItem[];
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
@@ -27,11 +28,12 @@ const qualities = ["All", "HD", "CAM"];
 const sortOptions = ["Release Date", "Title", "Rating", "Year"];
 const languages = ["All", "English", "Hindi", "Korean", "Chinese", "Japanese", "Thai", "Telugu", "Tamil", "Kannada", "Malayalam"];
 
-const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
+const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-200 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
 
 export default function MoviesView({
   onSelectMedia,
   customMedia = [],
+  initialMedia = [],
   hasMore,
   loadMore,
   loadingMore,
@@ -45,9 +47,10 @@ export default function MoviesView({
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 24;
 
+  const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
   const combinedMovies = useMemo(
-    () => customMedia.filter((m) => m.type === "MOVIE" && m.status !== "Draft"),
-    [customMedia]
+    () => catalog.filter((m) => m.type === "MOVIE" && m.status !== "Draft"),
+    [catalog]
   );
   
   const filteredMovies = useMemo(() => {
@@ -142,7 +145,7 @@ export default function MoviesView({
 
       <div className="flex flex-wrap gap-4 md:gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="genre-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="genre-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
             {t("discover.genre", "GENRE")}
           </label>
           <div className="relative">
@@ -157,12 +160,12 @@ export default function MoviesView({
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="quality-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="quality-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
             {t("discover.quality", "QUALITY")}
           </label>
           <div className="relative">
@@ -177,12 +180,12 @@ export default function MoviesView({
                 <option key={q} value={q}>{q}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
 
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
-          <label htmlFor="sort-select" className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">
+          <label htmlFor="sort-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
             {t("discover.sort", "SORT BY")}
           </label>
           <div className="relative">
@@ -197,7 +200,7 @@ export default function MoviesView({
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
         </div>
       </div>
@@ -205,12 +208,13 @@ export default function MoviesView({
       <div className="flex gap-3 overflow-x-auto scrollbar-hide mb-8 pb-2 mt-4 snap-x">
         {languages.map((lang) => (
           <button
+            type="button"
             key={lang}
             onClick={() => setLanguage(lang)}
             className={`px-5 py-2 rounded-full font-bold text-sm whitespace-nowrap transition-colors snap-start flex-shrink-0 ${
               language === lang
                 ? "bg-[#e50914] text-white shadow-[0_0_15px_rgba(229,9,20,0.4)]"
-                : "bg-[#1a1a1a] text-gray-400 hover:bg-[#222222] hover:text-white"
+                : "bg-[#1a1a1a] text-gray-300 hover:bg-[#222222] hover:text-white"
             }`}
           >
             {lang}
@@ -231,7 +235,7 @@ export default function MoviesView({
             </div>
           ))
         ) : (
-          <div className="col-span-full flex justify-center py-20 text-gray-500" role="status" aria-live="polite">
+          <div className="col-span-full flex justify-center py-20 text-gray-400" role="status" aria-live="polite">
             {t("movies.no_match", "No movies match the selected filters.")}
           </div>
         )}
@@ -240,6 +244,7 @@ export default function MoviesView({
       {totalPages > 1 && (
         <div className="mt-12 flex justify-center items-center gap-2">
           <button
+            type="button"
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
@@ -257,7 +262,7 @@ export default function MoviesView({
                 Math.abs(currentPage - 1 - index) > 1
               ) {
                 if (Math.abs(currentPage - 1 - index) === 2) {
-                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-500">...</span>;
+                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-400">...</span>;
                 }
                 return null;
               }

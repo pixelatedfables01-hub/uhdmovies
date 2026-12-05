@@ -2,27 +2,89 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { useState, useEffect, useCallback } from 'react';
+import type { FirebaseApp } from 'firebase/app';
+import type { Firestore } from 'firebase/firestore';
+import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import { MediaItem, BlogPost, MovieCollection } from './types';
-import { defaultCollections } from './data/defaultCollections';
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getFirestore,
-  collection,
-  getDocs,
-  query as firestoreQuery,
-  limit as firestoreLimit,
-} from 'firebase/firestore';
-import {
-  getAuth,
-  onAuthStateChanged,
-  signOut as firebaseSignOut,
-} from 'firebase/auth';
-import firebaseConfig from '../firebase-applet-config.json';
 
-// Initialize Firebase
-const firebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-export const firestoreDb = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
-export const firebaseAuth = getAuth(firebaseApp);
+let firebaseAppPromise: Promise<FirebaseApp> | null = null;
+let firestoreDbPromise: Promise<Firestore> | null = null;
+let firebaseAuthPromise: Promise<Auth> | null = null;
+let cachedFirebaseAuth: Auth | null = null;
+let cachedFirebaseUser: FirebaseUser | null = null;
+
+export async function getFirebaseAppLazy(): Promise<FirebaseApp> {
+  if (!firebaseAppPromise) {
+    firebaseAppPromise = (async () => {
+      const [{ initializeApp, getApps, getApp }, configMod] = await Promise.all([
+        import('firebase/app'),
+        import('../firebase-applet-config.json'),
+      ]);
+      const firebaseConfig = configMod.default;
+      return !getApps().length ? initializeApp(firebaseConfig) : getApp();
+    })();
+  }
+  return firebaseAppPromise;
+}
+
+export async function getFirestoreDbLazy(): Promise<Firestore> {
+  if (!firestoreDbPromise) {
+    firestoreDbPromise = (async () => {
+      const [app, { getFirestore }, configMod] = await Promise.all([
+        getFirebaseAppLazy(),
+        import('firebase/firestore'),
+        import('../firebase-applet-config.json'),
+      ]);
+      return getFirestore(app, configMod.default.firestoreDatabaseId);
+    })();
+  }
+  return firestoreDbPromise;
+}
+
+export async function getFirebaseAuthLazy(): Promise<Auth> {
+  if (!firebaseAuthPromise) {
+    firebaseAuthPromise = (async () => {
+      const [app, { getAuth }] = await Promise.all([
+        getFirebaseAppLazy(),
+        import('firebase/auth'),
+      ]);
+      const authInstance = getAuth(app);
+      cachedFirebaseAuth = authInstance;
+      cachedFirebaseUser = authInstance.currentUser;
+      return authInstance;
+    })();
+  }
+  return firebaseAuthPromise;
+}
+
+export function getCurrentFirebaseUser(): FirebaseUser | null {
+  return cachedFirebaseAuth?.currentUser || cachedFirebaseUser;
+}
+
+export function markAuthSessionHint(hasSession: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (hasSession) {
+      localStorage.setItem('moviezen_has_auth', '1');
+    } else {
+      localStorage.removeItem('moviezen_has_auth');
+    }
+  } catch {}
+}
+
+export function hasLikelyAuthSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem('moviezen_has_auth') === '1') return true;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('sb-') || key.startsWith('firebase:authUser'))) {
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -51,16 +113,17 @@ export interface FirestoreErrorInfo {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const currentUser = getCurrentFirebaseUser();
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: firebaseAuth.currentUser?.uid,
-      email: firebaseAuth.currentUser?.email,
-      emailVerified: firebaseAuth.currentUser?.emailVerified,
-      isAnonymous: firebaseAuth.currentUser?.isAnonymous,
-      tenantId: firebaseAuth.currentUser?.tenantId,
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
       providerInfo:
-        firebaseAuth.currentUser?.providerData?.map((provider) => ({
+        currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -71,8 +134,6 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-// Startup testFirestoreConnection removed from hot path to prevent unauthenticated PERMISSION_DENIED console errors and preserve bfcache.
 
 const envSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const envSupabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -193,7 +254,7 @@ export async function saveReport(mediaItemId: string, reason: string, details?: 
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  const userId = session?.user?.id || firebaseAuth.currentUser?.uid || 'anonymous';
+  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid || 'anonymous';
 
   const { error } = await supabase.from('reports').insert({
     id: `report_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
@@ -211,7 +272,7 @@ export async function saveToWatchlist(mediaItemId: string) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
+  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
   if (!userId) throw new Error('User must be authenticated to add to watchlist');
 
   const { error } = await supabase.from('watchlist').upsert({
@@ -227,7 +288,7 @@ export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) 
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
+  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
   if (!userId) throw new Error('User must be authenticated to favorite an item');
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
@@ -251,7 +312,7 @@ export async function checkIsFavorite(mediaItemId: string) {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  const userId = session?.user?.id || firebaseAuth.currentUser?.uid;
+  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
   if (!userId) return false;
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
@@ -260,7 +321,7 @@ export async function checkIsFavorite(mediaItemId: string) {
 }
 
 export async function fetchFavoriteIds(userId?: string | null): Promise<Set<string>> {
-  const activeUserId = userId || firebaseAuth.currentUser?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  const activeUserId = userId || getCurrentFirebaseUser()?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
   if (!activeUserId) return new Set();
   try {
     const { data, error } = await supabase
@@ -888,7 +949,9 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
           // Fallback to Firestore if Supabase is unreachable
           if (!isLoadMore) {
             try {
-              const snap = await getDocs(firestoreQuery(collection(firestoreDb, 'media'), firestoreLimit(pageSize)));
+              const [dbInstance, { collection, getDocs, query: firestoreQuery, limit: firestoreLimit }] =
+                await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
+              const snap = await getDocs(firestoreQuery(collection(dbInstance, 'media'), firestoreLimit(pageSize)));
               sbItems = snap.docs.map((docSnap) => {
                 const raw = docSnap.data();
                 return {
@@ -973,7 +1036,7 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
 }
 
 export function useCollectionsData() {
-  const [data, setData] = useState<MovieCollection[]>(defaultCollections);
+  const [data, setData] = useState<MovieCollection[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchCollections = useCallback(async () => {
@@ -1009,6 +1072,7 @@ export function useCollectionsData() {
       console.warn('Supabase fetchCollections notice:', err);
     }
 
+    const { defaultCollections } = await import('./data/defaultCollections');
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('moviezen_collections');
       if (stored) {
@@ -1139,8 +1203,9 @@ function computeIsAdmin(email: string | null | undefined, userObj?: any): boolea
   );
 }
 
-let sharedAuthSnapshot: AuthSnapshot = { user: null, isAdmin: false, loading: true };
-let authInitialized = false;
+let sharedAuthSnapshot: AuthSnapshot = { user: null, isAdmin: false, loading: false };
+let authInitStarted = false;
+let authIdleScheduled = false;
 const authSubscribers = new Set<(snap: AuthSnapshot) => void>();
 
 function publishAuthSnapshot(next: AuthSnapshot) {
@@ -1148,82 +1213,130 @@ function publishAuthSnapshot(next: AuthSnapshot) {
   authSubscribers.forEach((cb) => cb(next));
 }
 
-function initSharedAuthListeners() {
-  if (authInitialized || typeof window === 'undefined') return;
-  authInitialized = true;
+export async function ensureAuthInitialized() {
+  if (authInitStarted || typeof window === 'undefined') return;
+  authInitStarted = true;
 
-  onAuthStateChanged(firebaseAuth, (fbUser) => {
-    if (fbUser) {
-      const unifiedUser = {
-        id: fbUser.uid,
-        uid: fbUser.uid,
-        email: fbUser.email,
-        email_verified: fbUser.emailVerified,
-        user_metadata: {
-          avatar_url: fbUser.photoURL || undefined,
-          full_name: fbUser.displayName || undefined,
-          display_name: fbUser.displayName || undefined,
-        },
-      };
-      publishAuthSnapshot({
-        user: unifiedUser,
-        isAdmin: computeIsAdmin(fbUser.email, unifiedUser),
-        loading: false,
-      });
-    } else {
-      supabase.auth
-        .getSession()
-        .then(({ data: { session } }) => {
-          if (session?.user) {
-            publishAuthSnapshot({
-              user: session.user,
-              isAdmin: computeIsAdmin(session.user.email, session.user),
-              loading: false,
-            });
-          } else {
-            publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
-          }
-        })
-        .catch(() => {
-          publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+  if (!sharedAuthSnapshot.user) {
+    publishAuthSnapshot({ ...sharedAuthSnapshot, loading: true });
+  }
+
+  try {
+    const [fbAuth, { onAuthStateChanged }] = await Promise.all([
+      getFirebaseAuthLazy(),
+      import('firebase/auth'),
+    ]);
+
+    onAuthStateChanged(fbAuth, (fbUser) => {
+      cachedFirebaseUser = fbUser;
+      if (fbUser) {
+        markAuthSessionHint(true);
+        const unifiedUser = {
+          id: fbUser.uid,
+          uid: fbUser.uid,
+          email: fbUser.email,
+          email_verified: fbUser.emailVerified,
+          user_metadata: {
+            avatar_url: fbUser.photoURL || undefined,
+            full_name: fbUser.displayName || undefined,
+            display_name: fbUser.displayName || undefined,
+          },
+        };
+        publishAuthSnapshot({
+          user: unifiedUser,
+          isAdmin: computeIsAdmin(fbUser.email, unifiedUser),
+          loading: false,
         });
-    }
-  });
+      } else {
+        supabase.auth
+          .getSession()
+          .then(({ data: { session } }) => {
+            if (session?.user) {
+              markAuthSessionHint(true);
+              publishAuthSnapshot({
+                user: session.user,
+                isAdmin: computeIsAdmin(session.user.email, session.user),
+                loading: false,
+              });
+            } else {
+              publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+            }
+          })
+          .catch(() => {
+            publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+          });
+      }
+    });
+  } catch {
+    publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+  }
 
   supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
+      markAuthSessionHint(true);
       publishAuthSnapshot({
         user: session.user,
         isAdmin: computeIsAdmin(session.user.email, session.user),
         loading: false,
       });
-    } else if (!firebaseAuth.currentUser) {
+    } else if (!getCurrentFirebaseUser()) {
+      markAuthSessionHint(false);
       publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
     }
   });
 }
 
-export function useAuth() {
-  const [authState, setAuthState] = useState<AuthSnapshot>(() => sharedAuthSnapshot);
+function scheduleAuthListeners(eager = false) {
+  if (authInitStarted || typeof window === 'undefined') return;
+  if (eager || hasLikelyAuthSession()) {
+    ensureAuthInitialized();
+    return;
+  }
+  if (authIdleScheduled) return;
+  authIdleScheduled = true;
+
+  const trigger = () => {
+    ensureAuthInitialized();
+  };
+
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(trigger, { timeout: 4500 });
+  } else {
+    setTimeout(trigger, 3000);
+  }
+}
+
+export function useAuth(options?: { eager?: boolean }) {
+  const eager = Boolean(options?.eager);
+  const [authState, setAuthState] = useState<AuthSnapshot>(() =>
+    eager && !authInitStarted ? { user: null, isAdmin: false, loading: true } : sharedAuthSnapshot
+  );
 
   useEffect(() => {
-    initSharedAuthListeners();
+    scheduleAuthListeners(eager);
     setAuthState(sharedAuthSnapshot);
     const listener = (snap: AuthSnapshot) => setAuthState(snap);
     authSubscribers.add(listener);
     return () => {
       authSubscribers.delete(listener);
     };
-  }, []);
+  }, [eager]);
 
   return authState;
 }
 
 export async function signOutUser() {
+  markAuthSessionHint(false);
+  cachedFirebaseUser = null;
   try {
-    await firebaseSignOut(firebaseAuth);
+    const [fbAuth, { signOut }] = await Promise.all([
+      getFirebaseAuthLazy(),
+      import('firebase/auth'),
+    ]);
+    await signOut(fbAuth);
   } catch (_) {}
   try {
     await supabase.auth.signOut();
   } catch (_) {}
+  publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
 }

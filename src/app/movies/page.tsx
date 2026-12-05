@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { MoviesPageClient } from "@/components/RouteWrappers";
+import { fetchCatalogInitialMedia } from "@/lib/server-media";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Best Free Movie Streaming Websites for HD Movies",
@@ -15,6 +18,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/movies" },
 };
 
-export default function MoviesPage() {
-  return <MoviesPageClient />;
+export default async function MoviesPage() {
+  const initialMedia = await fetchCatalogInitialMedia("MOVIE");
+  return <MoviesPageClient initialMedia={initialMedia} />;
 }

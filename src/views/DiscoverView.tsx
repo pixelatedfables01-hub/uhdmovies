@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, RotateCcw, Filter, X } from "lucide-react";
-import { useState, useMemo, useEffect } from "react";
+import { Suspense, useCallback, useState, useMemo, useEffect } from "react";
 import MovieCard from "../components/MovieCard";
 import SectionHeader from "../components/SectionHeader";
 import DiscoverHero from "../components/DiscoverHero";
@@ -12,9 +12,27 @@ import SEO from "../components/SEO";
 import PopularOfWeek from "../components/PopularOfWeek";
 import { compareMediaByReleaseDateDesc } from "../firebase";
 
+function DiscoverUrlParamsSync({
+  onSync,
+}: {
+  onSync: (q: string, genre: string, year: string) => void;
+}) {
+  const searchParams = useSearchParams();
+  const q = searchParams.get("q") || "";
+  const g = searchParams.get("genre") || "All";
+  const y = searchParams.get("year") || "All";
+
+  useEffect(() => {
+    onSync(q, g, y);
+  }, [q, g, y, onSync]);
+
+  return null;
+}
+
 interface DiscoverViewProps {
   onSelectMedia: (item: MediaItem) => void;
   customMedia?: MediaItem[];
+  initialMedia?: MediaItem[];
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
@@ -23,26 +41,34 @@ interface DiscoverViewProps {
 export default function DiscoverView({
   onSelectMedia,
   customMedia = [],
+  initialMedia = [],
   hasMore,
   loadMore,
   loadingMore,
 }: DiscoverViewProps) {
   const { t } = useTranslation();
-  const searchParams = useSearchParams();
   const router = useRouter();
-  const queryParam = searchParams.get('q') || "";
-  const genreParam = searchParams.get('genre') || "All";
-  const yearParam = searchParams.get('year') || "All";
-  
+  const [queryParam, setQueryParam] = useState("");
+  const [urlGenreParam, setUrlGenreParam] = useState("All");
+  const [urlYearParam, setUrlYearParam] = useState("All");
+
   const [mediaType, setMediaType] = useState<string>("All");
   const [quality, setQuality] = useState("All");
-  const [genre, setGenre] = useState(genreParam);
-  const [year, setYear] = useState(yearParam);
+  const [genre, setGenre] = useState("All");
+  const [year, setYear] = useState("All");
   const [rating, setRating] = useState(0);
   const [country, setCountry] = useState("All");
   const [network, setNetwork] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 24;
+
+  const handleUrlSync = useCallback((q: string, g: string, y: string) => {
+    setQueryParam(q);
+    setUrlGenreParam(g);
+    setUrlYearParam(y);
+    setGenre(g);
+    setYear(y);
+  }, []);
 
   const genres = [
     "All",
@@ -107,13 +133,18 @@ export default function DiscoverView({
     setRating(0);
     setCountry("All");
     setNetwork("All");
-    if (queryParam || genreParam !== "All" || yearParam !== "All") {
+    if (queryParam || urlGenreParam !== "All" || urlYearParam !== "All") {
       router.push('/discover');
     }
   };
 
+  const catalog = useMemo(
+    () => (customMedia && customMedia.length > 0 ? customMedia : initialMedia),
+    [customMedia, initialMedia]
+  );
+
   const filteredMovies = useMemo(() => {
-    return customMedia
+    return catalog
       .filter((item) => {
         if (item.status === "Draft") return false;
         // Type filter
@@ -154,7 +185,7 @@ export default function DiscoverView({
         return true;
       })
       .sort(compareMediaByReleaseDateDesc);
-  }, [mediaType, quality, genre, year, rating, country, network, customMedia, queryParam]);
+  }, [mediaType, quality, genre, year, rating, country, network, catalog, queryParam]);
 
   // Reset page when any filter changes
   useEffect(() => {
@@ -173,19 +204,22 @@ export default function DiscoverView({
     "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 font-medium hover:border-gray-600 focus:outline-none focus:border-red-600/60 appearance-none cursor-pointer transition-colors shadow-inner";
 
   const heroItems = useMemo(() => {
-    return [...customMedia]
+    return [...catalog]
       .filter((m) => m.heroUrl || m.bannerUrl || m.imageUrl)
       .slice(0, 5);
-  }, [customMedia]);
+  }, [catalog]);
 
   const popularItems = useMemo(() => {
-    return [...customMedia]
+    return [...catalog]
       .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
       .slice(0, 10);
-  }, [customMedia]);
+  }, [catalog]);
 
   return (
-    <div className="p-4 sm:p-6 md:p-10 max-w-[1600px] mx-auto w-full animate-in fade-in duration-500">
+    <div className="p-4 sm:p-6 md:p-10 max-w-[1600px] mx-auto w-full">
+      <Suspense fallback={null}>
+        <DiscoverUrlParamsSync onSync={handleUrlSync} />
+      </Suspense>
       <SEO 
         title="Discover Free Movie Streaming Websites & Collections" 
         description="Explore the best free online movie streaming sites collections. MovieZen is one of the top free sites to watch movies, offering personalized recommendations."
@@ -231,17 +265,18 @@ export default function DiscoverView({
       <div className="bg-[#141414] border border-[#262626] rounded-2xl p-4 sm:p-6 mb-10 shadow-2xl">
         <div className="flex items-center justify-between mb-5 pb-3 border-b border-white/5">
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-red-600" />
+            <Filter className="w-4 h-4 text-red-500" aria-hidden="true" />
             <span className="text-sm font-black uppercase tracking-wider text-white">Filter & Explore</span>
-            <span className="text-xs text-gray-500 font-semibold">({filteredMovies.length} Available)</span>
+            <span className="text-xs text-gray-400 font-semibold">({filteredMovies.length} Available)</span>
           </div>
 
           {hasActiveFilters && (
             <button
+              type="button"
               onClick={handleResetFilters}
-              className="text-xs text-red-500 hover:text-red-400 font-bold flex items-center gap-1.5 transition-colors"
+              className="text-xs text-red-400 hover:text-red-300 font-bold flex items-center gap-1.5 transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset Filters
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Reset Filters
             </button>
           )}
         </div>
@@ -249,11 +284,13 @@ export default function DiscoverView({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           {/* Type Filter */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+            <label htmlFor="discover-type" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
               TYPE
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="discover-type"
+                aria-label="Filter by media type"
                 value={mediaType}
                 onChange={(e) => setMediaType(e.target.value)}
                 className={selectClassName}
@@ -262,17 +299,19 @@ export default function DiscoverView({
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
 
           {/* Quality Filter */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+            <label htmlFor="discover-quality" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
               QUALITY
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="discover-quality"
+                aria-label="Filter by video quality"
                 value={quality}
                 onChange={(e) => setQuality(e.target.value)}
                 className={selectClassName}
@@ -281,17 +320,19 @@ export default function DiscoverView({
                   <option key={q} value={q}>{q === "All" ? "All Qualities" : q}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
 
           {/* Genre Filter */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+            <label htmlFor="discover-genre" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
               GENRE
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="discover-genre"
+                aria-label="Filter by genre"
                 value={genre}
                 onChange={(e) => setGenre(e.target.value)}
                 className={selectClassName}
@@ -300,17 +341,19 @@ export default function DiscoverView({
                   <option key={g} value={g}>{g === "All" ? "All Genres" : g}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
 
           {/* Year Filter */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+            <label htmlFor="discover-year" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
               BY YEAR
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="discover-year"
+                aria-label="Filter by release year"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 className={selectClassName}
@@ -319,18 +362,20 @@ export default function DiscoverView({
                   <option key={y} value={y}>{y === "All" ? "All Years" : y}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
 
           {/* IMDb Rating Slider */}
           <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase flex justify-between">
+            <label htmlFor="discover-rating" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase flex justify-between">
               <span>IMDB RATING</span>
-              <span className="text-yellow-500 font-bold">{rating > 0 ? `${rating}+` : "Any"}</span>
-            </span>
+              <span className="text-yellow-400 font-bold">{rating > 0 ? `${rating}+` : "Any"}</span>
+            </label>
             <div className="h-[42px] flex items-center gap-3 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3">
               <input
+                id="discover-rating"
+                aria-label="Minimum IMDb rating"
                 type="range"
                 min="0"
                 max="10"
@@ -347,11 +392,13 @@ export default function DiscoverView({
 
           {/* Network Filter */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+            <label htmlFor="discover-network" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
               NETWORK
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="discover-network"
+                aria-label="Filter by streaming network"
                 value={network}
                 onChange={(e) => setNetwork(e.target.value)}
                 className={selectClassName}
@@ -360,7 +407,7 @@ export default function DiscoverView({
                   <option key={n} value={n}>{n === "All" ? "All Networks" : n}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -379,7 +426,7 @@ export default function DiscoverView({
               : t("discover.title", "Explore Catalog")
           } 
         />
-        <div className="text-xs text-gray-400 font-medium">
+        <div className="text-xs text-gray-300 font-medium">
           Showing <span className="text-white font-bold">{currentMovies.length}</span> of <span className="text-white font-bold">{filteredMovies.length}</span> titles
         </div>
       </div>
@@ -396,14 +443,15 @@ export default function DiscoverView({
           ))
         ) : (
           <div className="col-span-full flex flex-col items-center justify-center py-24 text-center px-4 bg-[#141414] rounded-2xl border border-white/5 my-4">
-            <Filter className="w-12 h-12 text-gray-600 mb-4 stroke-1" />
+            <Filter className="w-12 h-12 text-gray-400 mb-4 stroke-1" aria-hidden="true" />
             <h3 className="text-lg font-bold text-white mb-2">No matching movies or series found</h3>
-            <p className="text-sm text-gray-400 max-w-md mb-6">
+            <p className="text-sm text-gray-300 max-w-md mb-6">
               We couldn't find any titles that match your active filter selections. Try broadening your criteria or resetting filters.
             </p>
             <button
+              type="button"
               onClick={handleResetFilters}
-              className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-red-600/20"
+              className="px-6 py-2.5 bg-red-700 hover:bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-red-600/20"
             >
               Reset All Filters
             </button>
@@ -415,6 +463,7 @@ export default function DiscoverView({
       {totalPages > 1 && (
         <div className="mt-14 flex justify-center items-center gap-2">
           <button
+            type="button"
             onClick={() => paginate(currentPage - 1)}
             disabled={currentPage === 1}
             className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"
@@ -432,18 +481,21 @@ export default function DiscoverView({
                 Math.abs(currentPage - pageNum) > 1
               ) {
                 if (Math.abs(currentPage - pageNum) === 2) {
-                  return <span key={pageNum} className="w-9 h-9 flex items-center justify-center text-gray-600 text-xs">...</span>;
+                  return <span key={pageNum} className="w-9 h-9 flex items-center justify-center text-gray-400 text-xs">...</span>;
                 }
                 return null;
               }
               return (
                 <button
                   key={pageNum}
+                  type="button"
+                  aria-label={`Page ${pageNum}`}
+                  aria-current={currentPage === pageNum ? "page" : undefined}
                   onClick={() => paginate(pageNum)}
-                  className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg border text-xs sm:text-sm font-bold transition-all ${
+                  className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg border text-xs sm:text-sm font-bold transition-colors ${
                     currentPage === pageNum
-                      ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-600/30'
-                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#252525] hover:text-white'
+                      ? 'bg-red-700 border-red-500 text-white shadow-lg shadow-red-600/30'
+                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-300 hover:bg-[#252525] hover:text-white'
                   } flex items-center justify-center`}
                 >
                   {pageNum}
@@ -453,6 +505,7 @@ export default function DiscoverView({
           </div>
 
           <button
+            type="button"
             onClick={() => paginate(currentPage + 1)}
             disabled={currentPage === totalPages}
             className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"

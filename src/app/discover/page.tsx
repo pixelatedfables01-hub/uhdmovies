@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { DiscoverPageClient } from "@/components/RouteWrappers";
+import { fetchCatalogInitialMedia } from "@/lib/server-media";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Discover Trending on Free Movie Streaming Websites",
@@ -16,6 +19,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/discover" },
 };
 
-export default function DiscoverPage() {
-  return <DiscoverPageClient />;
+export default async function DiscoverPage() {
+  const initialMedia = await fetchCatalogInitialMedia();
+  return <DiscoverPageClient initialMedia={initialMedia} />;
 }

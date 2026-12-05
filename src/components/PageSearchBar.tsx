@@ -81,6 +81,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
     <div className={className || "w-full relative mb-6 md:hidden"} ref={searchRef}>
       <input
         type="text"
+        aria-label={placeholder || t("nav.search", "Search...")}
         placeholder={placeholder || t("nav.search", "Search...")}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
@@ -102,11 +103,11 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
       {isSearchOpen && searchQuery.trim().length >= 3 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
           <div className="p-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
-            <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-4">
+            <h3 className="text-gray-300 text-xs font-bold uppercase tracking-wider mb-4">
               Search Results
             </h3>
             {isSearching ? (
-              <div className="text-center py-8 text-gray-400 text-sm flex items-center justify-center gap-2">
+              <div className="text-center py-8 text-gray-300 text-sm flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
                 Searching...
               </div>
@@ -133,7 +134,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                         decoding="async"
                       />
                       <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
-                        <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />{" "}
+                        <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" aria-hidden="true" />{" "}
                         {item.rating}
                       </div>
                     </div>
@@ -142,10 +143,10 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                         <HighlightMatch text={item.title} highlight={debouncedQuery} />
                       </h4>
                       <div className="flex items-center gap-1 mt-1 justify-between">
-                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-500" : "bg-red-700/20 text-red-600"}`}>
+                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-400" : "bg-red-700/20 text-red-400"}`}>
                           {item.type}
                         </span>
-                        <span className="text-[10px] text-gray-400">
+                        <span className="text-[10px] text-gray-300">
                           {item.year || "-"}
                         </span>
                       </div>
@@ -154,7 +155,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                 ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-500 text-sm">
+              <div className="text-center py-8 text-gray-400 text-sm">
                 No results found for "{searchQuery}"
               </div>
             )}

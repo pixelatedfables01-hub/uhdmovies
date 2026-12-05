@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { TvSeriesPageClient } from "@/components/RouteWrappers";
+import { fetchCatalogInitialMedia } from "@/lib/server-media";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Top Free Online Movie Streaming Sites for TV Series",
@@ -18,6 +21,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/tv-series" },
 };
 
-export default function TvSeriesPage() {
-  return <TvSeriesPageClient />;
+export default async function TvSeriesPage() {
+  const initialMedia = await fetchCatalogInitialMedia("TV");
+  return <TvSeriesPageClient initialMedia={initialMedia} />;
 }

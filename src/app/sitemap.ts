@@ -1,6 +1,11 @@
 import type { MetadataRoute } from "next";
 import { collection, getDocs } from "firebase/firestore";
-import { getServerFirestore, getServerSupabase } from "@/lib/server-media";
+import {
+  getServerFirestore,
+  getServerSupabase,
+  shouldSkipServerSupabase,
+  markServerSupabaseUnhealthy,
+} from "@/lib/server-media";
 
 export const dynamic = "force-dynamic";
 
@@ -17,46 +22,59 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const seenUrls = new Set(entries.map((e) => e.url));
 
   // 1. Include Supabase media & collections
-  try {
-    const supabase = getServerSupabase();
-    const [{ data: mediaRows }, { data: collectionRows }] = await Promise.all([
-      supabase.from("media").select("id, type, custom_slug, created_at").limit(1000),
-      supabase.from("collections").select("id, slug, updated_at, created_at").limit(500),
-    ]);
+  if (!shouldSkipServerSupabase()) {
+    try {
+      const supabase = getServerSupabase();
+      const [mediaRes, colRes] = await Promise.all([
+        supabase.from("media").select("id, type, custom_slug, created_at").limit(1000),
+        supabase.from("collections").select("id, slug, updated_at, created_at").limit(500),
+      ]);
 
-    if (mediaRows) {
-      mediaRows.forEach((item: any) => {
-        const typePath = item.type === "MOVIE" ? "movie" : "tv";
-        const urlPath = item.custom_slug || item.id;
-        const url = `${canonicalDomain}/${typePath}/${urlPath}`;
-        if (!seenUrls.has(url)) {
-          seenUrls.add(url);
-          entries.push({
-            url,
-            lastModified: item.created_at ? new Date(item.created_at) : new Date(),
-            changeFrequency: "weekly",
-            priority: 0.8,
-          });
+      if (mediaRes.error || colRes.error) {
+        const msg = String(mediaRes.error?.message || colRes.error?.message || "");
+        if (msg.includes("ENOTFOUND") || msg.includes("fetch failed")) {
+          markServerSupabaseUnhealthy(true);
         }
-      });
-    }
+      }
 
-    if (collectionRows) {
-      collectionRows.forEach((col: any) => {
-        const url = `${canonicalDomain}/collections/${col.slug || col.id}`;
-        if (!seenUrls.has(url)) {
-          seenUrls.add(url);
-          entries.push({
-            url,
-            lastModified: col.updated_at || col.created_at ? new Date(col.updated_at || col.created_at) : new Date(),
-            changeFrequency: "weekly",
-            priority: 0.8,
-          });
-        }
-      });
+      const mediaRows = mediaRes.data;
+      const collectionRows = colRes.data;
+
+      if (mediaRows) {
+        mediaRows.forEach((item: any) => {
+          const typePath = item.type === "MOVIE" ? "movie" : "tv";
+          const urlPath = item.custom_slug || item.id;
+          const url = `${canonicalDomain}/${typePath}/${urlPath}`;
+          if (!seenUrls.has(url)) {
+            seenUrls.add(url);
+            entries.push({
+              url,
+              lastModified: item.created_at ? new Date(item.created_at) : new Date(),
+              changeFrequency: "weekly",
+              priority: 0.8,
+            });
+          }
+        });
+      }
+
+      if (collectionRows) {
+        collectionRows.forEach((col: any) => {
+          const url = `${canonicalDomain}/collections/${col.slug || col.id}`;
+          if (!seenUrls.has(url)) {
+            seenUrls.add(url);
+            entries.push({
+              url,
+              lastModified: col.updated_at || col.created_at ? new Date(col.updated_at || col.created_at) : new Date(),
+              changeFrequency: "weekly",
+              priority: 0.8,
+            });
+          }
+        });
+      }
+    } catch (error) {
+      markServerSupabaseUnhealthy(true);
+      console.warn("Supabase sitemap query warning:", error);
     }
-  } catch (error) {
-    console.warn("Supabase sitemap query warning:", error);
   }
 
   // 2. Include Firestore entries if present

@@ -43,10 +43,20 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
   const router = useRouter();
 
+  const isPreloadedCatalogRoute =
+    pathname === '/' ||
+    pathname === '/discover' ||
+    pathname === '/movies' ||
+    pathname === '/tv-series';
+  const requiresEagerAuth =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/watchlist') ||
+    pathname.startsWith('/my-list');
+
   const { data: customMedia, hasMore, loadMore, loadingMore, refresh } = useMediaData(250, {
-    defer: pathname === '/',
+    defer: isPreloadedCatalogRoute,
   });
-  const { isAdmin, user, loading: authLoading } = useAuth();
+  const { isAdmin, user, loading: authLoading } = useAuth({ eager: requiresEagerAuth });
   const { settings } = useSiteSettings();
   const {
     count: watchlistCount,

@@ -74,52 +74,58 @@ export default function HeroCarousel({
               <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-white mb-2 drop-shadow-lg tracking-tight line-clamp-1">
                 {item.title}
               </h2>
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-xs text-gray-300 font-medium mb-2.5 drop-shadow-md">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-xs text-gray-200 font-medium mb-2.5 drop-shadow-md">
                 <span className="border border-gray-400/60 px-1.5 py-0.5 rounded text-[9px] bg-black/20 font-bold">
                   IMDb
                 </span>{" "}
                 <span className="text-white font-semibold">{item.rating || "N/A"}</span>
-                <span className="text-gray-500">•</span>
+                <span className="text-gray-400" aria-hidden="true">•</span>
                 <span>
-                  <span className="text-gray-400">Genre:</span>{" "}
+                  <span className="text-gray-300">Genre:</span>{" "}
                   <span className="text-white font-medium">{item.genre || "Various"}</span>
                 </span>
                 {item.duration && (
                   <>
-                    <span className="text-gray-500">•</span>
+                    <span className="text-gray-400" aria-hidden="true">•</span>
                     <span>
-                      <span className="text-gray-400">Duration:</span>{" "}
+                      <span className="text-gray-300">Duration:</span>{" "}
                       <span className="text-white font-medium">{item.duration}</span>
                     </span>
                   </>
                 )}
               </div>
               <div className="flex flex-col mb-4">
-                <p className="text-gray-300 text-xs sm:text-sm line-clamp-2 max-w-xl pointer-events-auto leading-relaxed drop-shadow">
+                <p className="text-gray-200 text-xs sm:text-sm line-clamp-2 max-w-xl pointer-events-auto leading-relaxed drop-shadow">
                   {item.description ||
                     "No description available for this content."}
                 </p>
               </div>
               
               <div className="flex items-center justify-between pointer-events-auto mt-2">
-                <div className="flex gap-1.5 items-center">
+                <div className="flex gap-1 items-center">
                   {items.map((_, idx) => (
                     <button
                       key={idx}
+                      type="button"
                       aria-label={`Go to slide ${idx + 1}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setCurrentIndex(idx);
                       }}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${
-                        idx === currentIndex
-                          ? "bg-red-600 w-5"
-                          : "bg-gray-500 hover:bg-gray-400 w-1.5"
-                      }`}
-                    />
+                      className="min-w-[24px] min-h-[24px] flex items-center justify-center"
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full transition-opacity duration-200 ${
+                          idx === currentIndex
+                            ? "bg-red-500 w-5"
+                            : "bg-gray-400 hover:bg-gray-300 w-2"
+                        }`}
+                      />
+                    </button>
                   ))}
                 </div>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (adDirectLink) {
@@ -131,9 +137,9 @@ export default function HeroCarousel({
                     }
                     onSelectMedia(item);
                   }}
-                  className="bg-red-600 hover:bg-red-500 shadow-[0_4px_14px_rgba(220,38,38,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-300 hover:scale-105 text-sm"
+                  className="bg-red-700 hover:bg-red-600 shadow-[0_4px_14px_rgba(220,38,38,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-200 hover:scale-105 text-sm"
                 >
-                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M8 5v14l11-7z" />
                   </svg>{" "}
                   Watch Now

@@ -52,8 +52,11 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
                 }
               }}
               className="flex items-center flex-shrink-0 group w-[300px] md:w-[350px] pl-4 md:pl-0"
-              aria-hidden={isDuplicate}
+              aria-hidden={isDuplicate || undefined}
               tabIndex={isDuplicate ? -1 : undefined}
+              ref={(el) => {
+                if (el) el.inert = isDuplicate;
+              }}
             >
               {/* Number */}
               <div aria-hidden="true" className="text-[120px] md:text-[180px] font-black leading-none text-[#2a2a2a] select-none tracking-tighter w-[60px] md:w-[90px] flex-shrink-0 -mr-4 md:-mr-8 z-0 flex justify-end overflow-visible">
@@ -80,23 +83,23 @@ export default function PopularOfWeek({ items }: PopularOfWeekProps) {
               {/* Details */}
               <div className="flex flex-col gap-1.5 ml-3 md:ml-4 flex-1 min-w-0 z-10">
                 <div>
-                  <span className="px-1.5 py-0.5 border border-gray-600 rounded text-[10px] font-bold text-gray-300 bg-[#111] bg-opacity-50">
+                  <span className="px-1.5 py-0.5 border border-gray-500 rounded text-[10px] font-bold text-gray-200 bg-[#111]">
                     {item.quality || "HD"}
                   </span>
                 </div>
-                <h3 className="text-white font-bold text-sm md:text-base truncate group-hover:text-yellow-500 transition-colors">
+                <h3 className="text-white font-bold text-sm md:text-base truncate group-hover:text-yellow-400 transition-colors">
                   {item.title}
                 </h3>
-                <div className="flex items-center gap-1.5 text-xs text-gray-400 truncate">
-                  <div className="w-1 h-1 bg-gray-500 flex-shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs text-gray-300 truncate">
+                  <div className="w-1 h-1 bg-gray-400 flex-shrink-0" aria-hidden="true" />
                   <span className="truncate">{displayGenres.join(" • ")}</span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
-                  <div className="flex items-center text-yellow-500 font-medium">
-                    <Star className="w-3.5 h-3.5 fill-current mr-1" />
+                <div className="flex items-center gap-2 text-xs text-gray-300 mt-0.5">
+                  <div className="flex items-center text-yellow-400 font-medium">
+                    <Star className="w-3.5 h-3.5 fill-current mr-1" aria-hidden="true" />
                     {item.rating || "N/A"}
                   </div>
-                  <span>|</span>
+                  <span aria-hidden="true">|</span>
                   <span>{item.type === "MOVIE" ? "Movie" : "TV"}</span>
                 </div>
               </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HomePageClient } from "@/components/RouteWrappers";
+import { HomePageClient } from "@/components/HomePageClient";
 import { fetchHomeTrendingMedia } from "@/lib/server-media";
 
 export const revalidate = 60;

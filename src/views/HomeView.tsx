@@ -409,19 +409,26 @@ export default function HomeView({
           
           <div className="relative w-full">
             <div className="flex w-max animate-marquee gap-3 md:gap-4 px-2 pb-4">
-              {[...trendingMedia, ...trendingMedia].map((media, index) => (
-                <div
-                  key={`${media.id}-${index}`}
-                  className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0"
-                  aria-hidden={index >= trendingMedia.length}
-                >
-                  <MovieCard
-                    item={media}
-                    onClick={() => onSelectMedia(media)}
-                    priority={index < 4}
-                  />
-                </div>
-              ))}
+              {[...trendingMedia, ...trendingMedia].map((media, index) => {
+                const isDuplicate = index >= trendingMedia.length;
+                return (
+                  <div
+                    key={`${media.id}-${index}`}
+                    className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0"
+                    aria-hidden={isDuplicate || undefined}
+                    ref={(el) => {
+                      if (el) el.inert = isDuplicate;
+                    }}
+                  >
+                    <MovieCard
+                      item={media}
+                      onClick={() => onSelectMedia(media)}
+                      priority={index < 4}
+                      isDuplicate={isDuplicate}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
