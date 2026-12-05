@@ -2,74 +2,113 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Megaphone, Settings } from 'lucide-react';
+import { Megaphone, Monitor, Settings, Smartphone } from 'lucide-react';
 import { SiteSettings, sanitizeBannerCode, useSiteSettings } from '../firebase';
 import { useOptionalAppContext } from './MediaContext';
 
 export type AdBannerSlotId = 'header' | 'watchTop' | 'watchBottom' | 'inFeed' | 'footer';
 
-interface SlotMeta {
-  settingKey: keyof Pick<
-    SiteSettings,
-    'adBannerHeader' | 'adBannerWatchTop' | 'adBannerWatchBottom' | 'adBannerInFeed' | 'adBannerFooter'
-  >;
+export type BannerSettingKey = keyof Pick<
+  SiteSettings,
+  | 'adBannerHeader'
+  | 'adBannerHeaderMobile'
+  | 'adBannerWatchTop'
+  | 'adBannerWatchTopMobile'
+  | 'adBannerWatchBottom'
+  | 'adBannerWatchBottomMobile'
+  | 'adBannerInFeed'
+  | 'adBannerInFeedMobile'
+  | 'adBannerFooter'
+  | 'adBannerFooterMobile'
+>;
+
+export interface SlotMeta {
+  desktopKey: BannerSettingKey;
+  mobileKey: BannerSettingKey;
   title: string;
-  recommendedSize: string;
-  defaultHeight: number;
+  locationSummary: string;
+  desktopSize: string;
+  mobileSize: string;
+  desktopHeight: number;
+  mobileHeight: number;
   containerMaxWidthClass: string;
 }
 
 export const AD_SLOT_META: Record<AdBannerSlotId, SlotMeta> = {
   header: {
-    settingKey: 'adBannerHeader',
+    desktopKey: 'adBannerHeader',
+    mobileKey: 'adBannerHeaderMobile',
     title: 'Header Leaderboard Banner',
-    recommendedSize: '728×90 Desktop • 320×50 Mobile',
-    defaultHeight: 90,
-    containerMaxWidthClass: 'max-w-[760px]',
+    locationSummary: 'Home, Discover, Movies, TV Series',
+    desktopSize: '728×90 px (Leaderboard)',
+    mobileSize: '320×50 px (Mobile Banner)',
+    desktopHeight: 90,
+    mobileHeight: 50,
+    containerMaxWidthClass: 'max-w-[740px]',
   },
   watchTop: {
-    settingKey: 'adBannerWatchTop',
+    desktopKey: 'adBannerWatchTop',
+    mobileKey: 'adBannerWatchTopMobile',
     title: 'Player Top Banner',
-    recommendedSize: '728×90 Leaderboard • 320×50 Mobile',
-    defaultHeight: 90,
-    containerMaxWidthClass: 'max-w-[760px]',
+    locationSummary: 'Watch Page — Above Video Player',
+    desktopSize: '728×90 px (Leaderboard)',
+    mobileSize: '320×50 px (Mobile Banner)',
+    desktopHeight: 90,
+    mobileHeight: 50,
+    containerMaxWidthClass: 'max-w-[740px]',
   },
   watchBottom: {
-    settingKey: 'adBannerWatchBottom',
+    desktopKey: 'adBannerWatchBottom',
+    mobileKey: 'adBannerWatchBottomMobile',
     title: 'Below Player Banner',
-    recommendedSize: '728×90 • 468×60 • Responsive Banner',
-    defaultHeight: 90,
-    containerMaxWidthClass: 'max-w-[760px]',
+    locationSummary: 'Watch Page — Below Player & Movie Alerts',
+    desktopSize: '728×90 px or 468×60 px',
+    mobileSize: '320×50 px or 300×250 px',
+    desktopHeight: 90,
+    mobileHeight: 50,
+    containerMaxWidthClass: 'max-w-[740px]',
   },
   inFeed: {
-    settingKey: 'adBannerInFeed',
+    desktopKey: 'adBannerInFeed',
+    mobileKey: 'adBannerInFeedMobile',
     title: 'In-Feed / Catalog Banner',
-    recommendedSize: '728×90 • 300×250 Rectangle',
-    defaultHeight: 110,
-    containerMaxWidthClass: 'max-w-[760px]',
+    locationSummary: 'Catalog Grids & Watch Related Section',
+    desktopSize: '728×90 px or 300×250 px',
+    mobileSize: '300×250 px (Medium Rectangle) or 320×50 px',
+    desktopHeight: 90,
+    mobileHeight: 250,
+    containerMaxWidthClass: 'max-w-[740px]',
   },
   footer: {
-    settingKey: 'adBannerFooter',
+    desktopKey: 'adBannerFooter',
+    mobileKey: 'adBannerFooterMobile',
     title: 'Footer Leaderboard Banner',
-    recommendedSize: '728×90 Desktop • 320×100 Mobile',
-    defaultHeight: 90,
-    containerMaxWidthClass: 'max-w-[760px]',
+    locationSummary: 'Bottom of All Public Pages',
+    desktopSize: '728×90 px (Leaderboard)',
+    mobileSize: '320×100 px or 320×50 px',
+    desktopHeight: 90,
+    mobileHeight: 100,
+    containerMaxWidthClass: 'max-w-[740px]',
   },
 };
 
 function AdBannerFrame({
   slot,
   rawCode,
-  meta,
+  title,
+  defaultHeight,
+  containerMaxWidthClass,
   className,
 }: {
   slot: AdBannerSlotId;
   rawCode: string;
-  meta: SlotMeta;
+  title: string;
+  defaultHeight: number;
+  containerMaxWidthClass: string;
   className: string;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [frameHeight, setFrameHeight] = useState<number>(meta.defaultHeight);
+  const [frameHeight, setFrameHeight] = useState<number>(defaultHeight);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -155,7 +194,7 @@ function AdBannerFrame({
   return (
     <div
       data-ad-slot={slot}
-      className={`w-full ${meta.containerMaxWidthClass} mx-auto flex flex-col items-center overflow-hidden ${className}`}
+      className={`w-full ${containerMaxWidthClass} mx-auto flex flex-col items-center overflow-hidden ${className}`}
     >
       <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold mb-1 select-none">
         Advertisement
@@ -163,7 +202,7 @@ function AdBannerFrame({
       <div className="w-full rounded-xl overflow-hidden bg-[#121215]/70 border border-white/5 flex items-center justify-center">
         <iframe
           ref={iframeRef}
-          title={meta.title}
+          title={title}
           srcDoc={srcDoc}
           sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"
           scrolling="no"
@@ -195,11 +234,29 @@ export default function AdBannerSlot({
   const resolvedSettings = settingsProp ?? hookSettings;
   const resolvedIsAdmin = typeof isAdminProp === 'boolean' ? isAdminProp : Boolean(appCtx?.isAdmin);
 
+  const [viewportState, setViewportState] = useState<{ ready: boolean; isMobile: boolean }>({
+    ready: false,
+    isMobile: false,
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(max-width: 767px)');
+    const syncViewport = () => {
+      setViewportState({ ready: true, isMobile: mql.matches });
+    };
+    syncViewport();
+    mql.addEventListener('change', syncViewport);
+    return () => mql.removeEventListener('change', syncViewport);
+  }, []);
+
   const meta = AD_SLOT_META[slot];
-  const rawCode = sanitizeBannerCode(resolvedSettings?.[meta.settingKey]);
+  const desktopCode = sanitizeBannerCode(resolvedSettings?.[meta.desktopKey]);
+  const mobileCode = sanitizeBannerCode(resolvedSettings?.[meta.mobileKey]);
+  const hasAnyCode = Boolean(desktopCode || mobileCode);
   const showPlaceholders = resolvedSettings?.showAdPlaceholders !== false;
 
-  if (!rawCode) {
+  if (!hasAnyCode) {
     if (!showPlaceholders) return null;
 
     return (
@@ -219,7 +276,16 @@ export default function AdBannerSlot({
                 </span>
                 <span className="text-xs font-bold text-gray-200 truncate">{meta.title}</span>
               </div>
-              <p className="text-[11px] text-gray-400 mt-1">{meta.recommendedSize}</p>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 mt-1.5 text-[11px] text-gray-300">
+                <span className="inline-flex items-center gap-1">
+                  <Monitor className="w-3 h-3 text-amber-400" aria-hidden="true" />
+                  <span>Desktop: {meta.desktopSize}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Smartphone className="w-3 h-3 text-sky-400" aria-hidden="true" />
+                  <span>Mobile: {meta.mobileSize}</span>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -237,5 +303,34 @@ export default function AdBannerSlot({
     );
   }
 
-  return <AdBannerFrame key={rawCode} slot={slot} rawCode={rawCode} meta={meta} className={className} />;
+  if (!viewportState.ready) {
+    return (
+      <div
+        data-ad-slot={slot}
+        className={`w-full ${meta.containerMaxWidthClass} mx-auto min-h-[90px] ${className}`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  const activeCode = viewportState.isMobile ? mobileCode || desktopCode : desktopCode || mobileCode;
+  const activeDefaultHeight = viewportState.isMobile
+    ? mobileCode
+      ? meta.mobileHeight
+      : meta.desktopHeight
+    : desktopCode
+      ? meta.desktopHeight
+      : meta.mobileHeight;
+
+  return (
+    <AdBannerFrame
+      key={`${viewportState.isMobile ? 'm' : 'd'}:${activeCode}`}
+      slot={slot}
+      rawCode={activeCode}
+      title={meta.title}
+      defaultHeight={activeDefaultHeight}
+      containerMaxWidthClass={meta.containerMaxWidthClass}
+      className={className}
+    />
+  );
 }

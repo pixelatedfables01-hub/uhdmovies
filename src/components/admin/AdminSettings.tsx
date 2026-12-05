@@ -20,6 +20,8 @@ import {
   Send,
   Megaphone,
   Trash2,
+  Monitor,
+  Smartphone,
 } from 'lucide-react';
 import {
   useSiteSettings,
@@ -61,18 +63,27 @@ CREATE TABLE IF NOT EXISTS public.collections (
 
 CREATE TABLE IF NOT EXISTS public.settings (
   id text PRIMARY KEY, ad_direct_link text, telegram_link text, discord_link text, facebook_link text,
-  ad_banner_header text, ad_banner_watch_top text, ad_banner_watch_bottom text,
-  ad_banner_in_feed text, ad_banner_footer text, show_ad_placeholders boolean DEFAULT true,
+  ad_banner_header text, ad_banner_header_mobile text,
+  ad_banner_watch_top text, ad_banner_watch_top_mobile text,
+  ad_banner_watch_bottom text, ad_banner_watch_bottom_mobile text,
+  ad_banner_in_feed text, ad_banner_in_feed_mobile text,
+  ad_banner_footer text, ad_banner_footer_mobile text,
+  show_ad_placeholders boolean DEFAULT true,
   created_at timestamptz DEFAULT now()
 );
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS telegram_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS discord_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS facebook_link text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_header text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_header_mobile text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_top text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_top_mobile text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_bottom text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_watch_bottom_mobile text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_in_feed text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_in_feed_mobile text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_footer text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS ad_banner_footer_mobile text;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS show_ad_placeholders boolean DEFAULT true;
 CREATE TABLE IF NOT EXISTS public.reports (
   id text PRIMARY KEY, user_id text, media_item_id text, reason text,
@@ -118,10 +129,15 @@ export default function AdminSettings() {
   const [savingSocial, setSavingSocial] = useState(false);
 
   const [adBannerHeader, setAdBannerHeader] = useState('');
+  const [adBannerHeaderMobile, setAdBannerHeaderMobile] = useState('');
   const [adBannerWatchTop, setAdBannerWatchTop] = useState('');
+  const [adBannerWatchTopMobile, setAdBannerWatchTopMobile] = useState('');
   const [adBannerWatchBottom, setAdBannerWatchBottom] = useState('');
+  const [adBannerWatchBottomMobile, setAdBannerWatchBottomMobile] = useState('');
   const [adBannerInFeed, setAdBannerInFeed] = useState('');
+  const [adBannerInFeedMobile, setAdBannerInFeedMobile] = useState('');
   const [adBannerFooter, setAdBannerFooter] = useState('');
+  const [adBannerFooterMobile, setAdBannerFooterMobile] = useState('');
   const [showAdPlaceholders, setShowAdPlaceholders] = useState(true);
   const [savingBanners, setSavingBanners] = useState(false);
 
@@ -164,10 +180,15 @@ export default function AdminSettings() {
       setDiscordLink(settings.discordLink || '');
       setFacebookLink(settings.facebookLink || '');
       setAdBannerHeader(settings.adBannerHeader || '');
+      setAdBannerHeaderMobile(settings.adBannerHeaderMobile || '');
       setAdBannerWatchTop(settings.adBannerWatchTop || '');
+      setAdBannerWatchTopMobile(settings.adBannerWatchTopMobile || '');
       setAdBannerWatchBottom(settings.adBannerWatchBottom || '');
+      setAdBannerWatchBottomMobile(settings.adBannerWatchBottomMobile || '');
       setAdBannerInFeed(settings.adBannerInFeed || '');
+      setAdBannerInFeedMobile(settings.adBannerInFeedMobile || '');
       setAdBannerFooter(settings.adBannerFooter || '');
+      setAdBannerFooterMobile(settings.adBannerFooterMobile || '');
       setShowAdPlaceholders(settings.showAdPlaceholders !== false);
     }
   }, [settings, settingsLoading]);
@@ -747,16 +768,31 @@ export default function AdminSettings() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
+        <div className="flex flex-col gap-6 max-w-3xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Megaphone className="w-5 h-5 text-amber-400" />
-              Banner Ad Placements
+              Banner Ad Placements (Desktop &amp; Mobile)
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
               Paste your HTML, JavaScript (&lt;script&gt;), iframe, or image banner codes from Adsterra, Monetag,
-              AdSense, or custom advertisers for each placement below. Banner scripts run inside an isolated sandboxed
-              frame so they never interfere with site navigation.
+              HilltopAds, AdSense, or custom advertisers. Only the banner matching each visitor&apos;s device (Desktop
+              or Mobile) will load.
+            </p>
+          </div>
+
+          <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 text-xs text-gray-300 space-y-1.5">
+            <div className="font-bold text-amber-300">Should you add both Desktop and Mobile banner codes?</div>
+            <p>
+              • <strong>Adsterra / Monetag / Fixed-Size Banners:</strong> Paste <strong>both</strong> Desktop (
+              <code className="text-amber-200">728×90 px</code>) and Mobile (
+              <code className="text-sky-300">320×50 px</code> or <code className="text-sky-300">300×250 px</code>)
+              codes so mobile visitors never get a clipped 728px banner.
+            </p>
+            <p>
+              • <strong>Responsive Ads (e.g., AdSense Auto-size):</strong> Paste once in the{' '}
+              <strong>Desktop / Responsive</strong> box and leave Mobile blank — it will automatically display on both
+              Desktop and Mobile.
             </p>
           </div>
 
@@ -764,8 +800,8 @@ export default function AdminSettings() {
             <div>
               <span className="text-sm font-bold text-white block">Show Empty Ad Placeholders on Website</span>
               <span className="text-xs text-gray-400">
-                Display subtle &ldquo;Ad Space&rdquo; placeholder boxes for slots without banner code yet. Turn off to
-                hide empty slots from visitors.
+                Display subtle &ldquo;Ad Space&rdquo; placeholder boxes with exact banner sizes for empty slots. Turn
+                off to hide empty slots from visitors.
               </span>
             </div>
             <input
@@ -781,82 +817,154 @@ export default function AdminSettings() {
               {
                 id: 'ad-banner-header',
                 label: '1. Header Leaderboard (Home, Discover, Movies, TV Series)',
-                recommended: '728×90 Desktop • 320×50 Mobile',
-                value: adBannerHeader,
-                setter: setAdBannerHeader,
+                desktopSize: '728×90 px (Leaderboard)',
+                mobileSize: '320×50 px (Mobile Banner)',
+                desktopValue: adBannerHeader,
+                desktopSetter: setAdBannerHeader,
+                mobileValue: adBannerHeaderMobile,
+                mobileSetter: setAdBannerHeaderMobile,
               },
               {
                 id: 'ad-banner-watch-top',
                 label: '2. Watch Page — Above Video Player',
-                recommended: '728×90 Leaderboard • 320×50 Mobile',
-                value: adBannerWatchTop,
-                setter: setAdBannerWatchTop,
+                desktopSize: '728×90 px (Leaderboard)',
+                mobileSize: '320×50 px (Mobile Banner)',
+                desktopValue: adBannerWatchTop,
+                desktopSetter: setAdBannerWatchTop,
+                mobileValue: adBannerWatchTopMobile,
+                mobileSetter: setAdBannerWatchTopMobile,
               },
               {
                 id: 'ad-banner-watch-bottom',
                 label: '3. Watch Page — Below Player & Movie Alerts',
-                recommended: '728×90 • 468×60 • Responsive Banner',
-                value: adBannerWatchBottom,
-                setter: setAdBannerWatchBottom,
+                desktopSize: '728×90 px (or 468×60 px)',
+                mobileSize: '320×50 px (or 300×250 px)',
+                desktopValue: adBannerWatchBottom,
+                desktopSetter: setAdBannerWatchBottom,
+                mobileValue: adBannerWatchBottomMobile,
+                mobileSetter: setAdBannerWatchBottomMobile,
               },
               {
                 id: 'ad-banner-in-feed',
                 label: '4. Catalog & Watch Page In-Feed (Above Pagination / Related)',
-                recommended: '728×90 • 300×250 Rectangle',
-                value: adBannerInFeed,
-                setter: setAdBannerInFeed,
+                desktopSize: '728×90 px (or 300×250 px)',
+                mobileSize: '300×250 px (Rectangle) or 320×50 px',
+                desktopValue: adBannerInFeed,
+                desktopSetter: setAdBannerInFeed,
+                mobileValue: adBannerInFeedMobile,
+                mobileSetter: setAdBannerInFeedMobile,
               },
               {
                 id: 'ad-banner-footer',
                 label: '5. Footer Leaderboard (All Public Pages)',
-                recommended: '728×90 Desktop • 320×100 Mobile',
-                value: adBannerFooter,
-                setter: setAdBannerFooter,
+                desktopSize: '728×90 px (Leaderboard)',
+                mobileSize: '320×100 px (or 320×50 px)',
+                desktopValue: adBannerFooter,
+                desktopSetter: setAdBannerFooter,
+                mobileValue: adBannerFooterMobile,
+                mobileSetter: setAdBannerFooterMobile,
               },
             ].map((slot) => {
-              const hasCode = slot.value.trim().length > 0;
+              const hasDesktop = slot.desktopValue.trim().length > 0;
+              const hasMobile = slot.mobileValue.trim().length > 0;
+              const isConfigured = hasDesktop || hasMobile;
               return (
-                <div key={slot.id} className="p-4 rounded-xl bg-[#18181b] border border-[#2a2a2a] space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <label htmlFor={slot.id} className="text-xs font-bold text-white block">
-                        {slot.label}
-                      </label>
-                      <span className="text-[11px] text-gray-400">Recommended: {slot.recommended}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
-                          hasCode
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                            : 'bg-white/5 border-white/10 text-gray-400'
-                        }`}
-                      >
-                        {hasCode ? 'Active' : 'Empty'}
-                      </span>
-                      {hasCode && (
-                        <button
-                          type="button"
-                          onClick={() => slot.setter('')}
-                          className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1 px-2 py-0.5 rounded hover:bg-red-500/10 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          Clear
-                        </button>
-                      )}
-                    </div>
+                <div key={slot.id} className="p-4 rounded-xl bg-[#18181b] border border-[#2a2a2a] space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5">
+                    <span className="text-sm font-bold text-white">{slot.label}</span>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${
+                        isConfigured
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-white/5 border-white/10 text-gray-400'
+                      }`}
+                    >
+                      {hasDesktop && hasMobile
+                        ? 'Desktop + Mobile'
+                        : hasDesktop
+                          ? 'Desktop / Fallback'
+                          : hasMobile
+                            ? 'Mobile Only'
+                            : 'Empty'}
+                    </span>
                   </div>
-                  <textarea
-                    id={slot.id}
-                    rows={3}
-                    maxLength={10000}
-                    value={slot.value}
-                    onChange={(e) => slot.setter(e.target.value)}
-                    placeholder={`<!-- Paste HTML / <script> / <iframe> banner code here -->`}
-                    className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl text-gray-100 p-3 text-xs font-mono focus:outline-none focus:border-amber-500 transition-colors resize-y"
-                  />
-                  <div className="flex justify-end text-[10px] text-gray-500">
-                    {slot.value.length.toLocaleString()} / 10,000 chars
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {/* Desktop / Responsive Box */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`${slot.id}-desktop`}
+                          className="text-xs font-bold text-gray-200 flex items-center gap-1.5"
+                        >
+                          <Monitor className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          Desktop / Responsive
+                        </label>
+                        {hasDesktop && (
+                          <button
+                            type="button"
+                            onClick={() => slot.desktopSetter('')}
+                            className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1 inline-block">
+                        Size: {slot.desktopSize}
+                      </div>
+                      <textarea
+                        id={`${slot.id}-desktop`}
+                        rows={3}
+                        maxLength={10000}
+                        value={slot.desktopValue}
+                        onChange={(e) => slot.desktopSetter(e.target.value)}
+                        placeholder="<!-- Paste Desktop (or Responsive) banner code -->"
+                        className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl text-gray-100 p-3 text-xs font-mono focus:outline-none focus:border-amber-500 transition-colors resize-y"
+                      />
+                      <div className="flex justify-end text-[10px] text-gray-500">
+                        {slot.desktopValue.length.toLocaleString()} / 10,000
+                      </div>
+                    </div>
+
+                    {/* Mobile Box */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`${slot.id}-mobile`}
+                          className="text-xs font-bold text-gray-200 flex items-center gap-1.5"
+                        >
+                          <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                          Mobile Banner (Optional)
+                        </label>
+                        {hasMobile && (
+                          <button
+                            type="button"
+                            onClick={() => slot.mobileSetter('')}
+                            className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold text-sky-300/90 bg-sky-500/10 border border-sky-500/20 rounded-lg px-2.5 py-1 inline-block">
+                        Size: {slot.mobileSize}
+                      </div>
+                      <textarea
+                        id={`${slot.id}-mobile`}
+                        rows={3}
+                        maxLength={10000}
+                        value={slot.mobileValue}
+                        onChange={(e) => slot.mobileSetter(e.target.value)}
+                        placeholder="<!-- Optional Mobile-specific banner code -->"
+                        className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl text-gray-100 p-3 text-xs font-mono focus:outline-none focus:border-sky-500 transition-colors resize-y"
+                      />
+                      <div className="flex justify-end text-[10px] text-gray-500">
+                        {slot.mobileValue.length.toLocaleString()} / 10,000
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
@@ -871,10 +979,15 @@ export default function AdminSettings() {
                   try {
                     await saveSiteSettings({
                       adBannerHeader,
+                      adBannerHeaderMobile,
                       adBannerWatchTop,
+                      adBannerWatchTopMobile,
                       adBannerWatchBottom,
+                      adBannerWatchBottomMobile,
                       adBannerInFeed,
+                      adBannerInFeedMobile,
                       adBannerFooter,
+                      adBannerFooterMobile,
                       showAdPlaceholders,
                     });
                     await refreshSettings();

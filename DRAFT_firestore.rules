@@ -41,7 +41,11 @@ service cloud.firestore {
 
     function isAdmin() { 
       return isSignedIn() && (
-        request.auth.token.email == 'moviesclip808@gmail.com' ||
+        (request.auth.token.email_verified == true && (
+          request.auth.token.email == 'moviesclip808@gmail.com' ||
+          request.auth.token.email == 'sampat0529@gmail.com' ||
+          request.auth.token.email == 'sampathwork888@gmail.com'
+        )) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       ); 
     }
@@ -129,10 +133,15 @@ service cloud.firestore {
         'discordLink',
         'facebookLink',
         'adBannerHeader',
+        'adBannerHeaderMobile',
         'adBannerWatchTop',
+        'adBannerWatchTopMobile',
         'adBannerWatchBottom',
+        'adBannerWatchBottomMobile',
         'adBannerInFeed',
+        'adBannerInFeedMobile',
         'adBannerFooter',
+        'adBannerFooterMobile',
         'showAdPlaceholders'
       ]) &&
       (!('adDirectLink' in data) || (data.adDirectLink is string && data.adDirectLink.size() <= 1000)) &&
@@ -140,10 +149,15 @@ service cloud.firestore {
       (!('discordLink' in data) || (data.discordLink is string && data.discordLink.size() <= 1000)) &&
       (!('facebookLink' in data) || (data.facebookLink is string && data.facebookLink.size() <= 1000)) &&
       (!('adBannerHeader' in data) || (data.adBannerHeader is string && data.adBannerHeader.size() <= 10000)) &&
+      (!('adBannerHeaderMobile' in data) || (data.adBannerHeaderMobile is string && data.adBannerHeaderMobile.size() <= 10000)) &&
       (!('adBannerWatchTop' in data) || (data.adBannerWatchTop is string && data.adBannerWatchTop.size() <= 10000)) &&
+      (!('adBannerWatchTopMobile' in data) || (data.adBannerWatchTopMobile is string && data.adBannerWatchTopMobile.size() <= 10000)) &&
       (!('adBannerWatchBottom' in data) || (data.adBannerWatchBottom is string && data.adBannerWatchBottom.size() <= 10000)) &&
+      (!('adBannerWatchBottomMobile' in data) || (data.adBannerWatchBottomMobile is string && data.adBannerWatchBottomMobile.size() <= 10000)) &&
       (!('adBannerInFeed' in data) || (data.adBannerInFeed is string && data.adBannerInFeed.size() <= 10000)) &&
+      (!('adBannerInFeedMobile' in data) || (data.adBannerInFeedMobile is string && data.adBannerInFeedMobile.size() <= 10000)) &&
       (!('adBannerFooter' in data) || (data.adBannerFooter is string && data.adBannerFooter.size() <= 10000)) &&
+      (!('adBannerFooterMobile' in data) || (data.adBannerFooterMobile is string && data.adBannerFooterMobile.size() <= 10000)) &&
       (!('showAdPlaceholders' in data) || data.showAdPlaceholders is bool);
     }
 

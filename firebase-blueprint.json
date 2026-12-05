@@ -117,27 +117,52 @@
         "adBannerHeader": {
           "type": "string",
           "maxLength": 10000,
-          "description": "HTML/script banner ad code for top header leaderboard slot"
+          "description": "HTML/script banner ad code for desktop header leaderboard (728x90)"
+        },
+        "adBannerHeaderMobile": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for mobile header banner (320x50)"
         },
         "adBannerWatchTop": {
           "type": "string",
           "maxLength": 10000,
-          "description": "HTML/script banner ad code for above-player watch slot"
+          "description": "HTML/script banner ad code for desktop above-player watch slot (728x90)"
+        },
+        "adBannerWatchTopMobile": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for mobile above-player watch slot (320x50)"
         },
         "adBannerWatchBottom": {
           "type": "string",
           "maxLength": 10000,
-          "description": "HTML/script banner ad code for below-player watch slot"
+          "description": "HTML/script banner ad code for desktop below-player watch slot (728x90 or 468x60)"
+        },
+        "adBannerWatchBottomMobile": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for mobile below-player watch slot (320x50 or 300x250)"
         },
         "adBannerInFeed": {
           "type": "string",
           "maxLength": 10000,
-          "description": "HTML/script banner ad code for in-feed catalog and watch detail slot"
+          "description": "HTML/script banner ad code for desktop in-feed slot (728x90 or 300x250)"
+        },
+        "adBannerInFeedMobile": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for mobile in-feed slot (300x250 or 320x50)"
         },
         "adBannerFooter": {
           "type": "string",
           "maxLength": 10000,
-          "description": "HTML/script banner ad code for footer leaderboard slot"
+          "description": "HTML/script banner ad code for desktop footer leaderboard slot (728x90)"
+        },
+        "adBannerFooterMobile": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "HTML/script banner ad code for mobile footer banner slot (320x100 or 320x50)"
         },
         "showAdPlaceholders": {
           "type": "boolean",

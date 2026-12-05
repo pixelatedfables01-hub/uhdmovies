@@ -508,10 +508,15 @@ export interface SiteSettings {
   discordLink?: string;
   facebookLink?: string;
   adBannerHeader?: string;
+  adBannerHeaderMobile?: string;
   adBannerWatchTop?: string;
+  adBannerWatchTopMobile?: string;
   adBannerWatchBottom?: string;
+  adBannerWatchBottomMobile?: string;
   adBannerInFeed?: string;
+  adBannerInFeedMobile?: string;
   adBannerFooter?: string;
+  adBannerFooterMobile?: string;
   showAdPlaceholders?: boolean;
   [key: string]: any;
 }
@@ -554,10 +559,15 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
             discordLink: data.discord_link || data.discordLink || '',
             facebookLink: data.facebook_link || data.facebookLink || '',
             adBannerHeader: data.ad_banner_header || data.adBannerHeader || '',
+            adBannerHeaderMobile: data.ad_banner_header_mobile || data.adBannerHeaderMobile || '',
             adBannerWatchTop: data.ad_banner_watch_top || data.adBannerWatchTop || '',
+            adBannerWatchTopMobile: data.ad_banner_watch_top_mobile || data.adBannerWatchTopMobile || '',
             adBannerWatchBottom: data.ad_banner_watch_bottom || data.adBannerWatchBottom || '',
+            adBannerWatchBottomMobile: data.ad_banner_watch_bottom_mobile || data.adBannerWatchBottomMobile || '',
             adBannerInFeed: data.ad_banner_in_feed || data.adBannerInFeed || '',
+            adBannerInFeedMobile: data.ad_banner_in_feed_mobile || data.adBannerInFeedMobile || '',
             adBannerFooter: data.ad_banner_footer || data.adBannerFooter || '',
+            adBannerFooterMobile: data.ad_banner_footer_mobile || data.adBannerFooterMobile || '',
             showAdPlaceholders:
               typeof data.show_ad_placeholders === 'boolean'
                 ? data.show_ad_placeholders
@@ -587,10 +597,15 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
           discordLink: resolved.discordLink || fsData.discordLink || '',
           facebookLink: resolved.facebookLink || fsData.facebookLink || '',
           adBannerHeader: resolved.adBannerHeader || fsData.adBannerHeader || '',
+          adBannerHeaderMobile: resolved.adBannerHeaderMobile || fsData.adBannerHeaderMobile || '',
           adBannerWatchTop: resolved.adBannerWatchTop || fsData.adBannerWatchTop || '',
+          adBannerWatchTopMobile: resolved.adBannerWatchTopMobile || fsData.adBannerWatchTopMobile || '',
           adBannerWatchBottom: resolved.adBannerWatchBottom || fsData.adBannerWatchBottom || '',
+          adBannerWatchBottomMobile: resolved.adBannerWatchBottomMobile || fsData.adBannerWatchBottomMobile || '',
           adBannerInFeed: resolved.adBannerInFeed || fsData.adBannerInFeed || '',
+          adBannerInFeedMobile: resolved.adBannerInFeedMobile || fsData.adBannerInFeedMobile || '',
           adBannerFooter: resolved.adBannerFooter || fsData.adBannerFooter || '',
+          adBannerFooterMobile: resolved.adBannerFooterMobile || fsData.adBannerFooterMobile || '',
           showAdPlaceholders:
             typeof resolved.showAdPlaceholders === 'boolean'
               ? resolved.showAdPlaceholders
@@ -678,10 +693,15 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     discordLink: normalizeExternalUrl(merged.discordLink),
     facebookLink: normalizeExternalUrl(merged.facebookLink),
     adBannerHeader: sanitizeBannerCode(merged.adBannerHeader),
+    adBannerHeaderMobile: sanitizeBannerCode(merged.adBannerHeaderMobile),
     adBannerWatchTop: sanitizeBannerCode(merged.adBannerWatchTop),
+    adBannerWatchTopMobile: sanitizeBannerCode(merged.adBannerWatchTopMobile),
     adBannerWatchBottom: sanitizeBannerCode(merged.adBannerWatchBottom),
+    adBannerWatchBottomMobile: sanitizeBannerCode(merged.adBannerWatchBottomMobile),
     adBannerInFeed: sanitizeBannerCode(merged.adBannerInFeed),
+    adBannerInFeedMobile: sanitizeBannerCode(merged.adBannerInFeedMobile),
     adBannerFooter: sanitizeBannerCode(merged.adBannerFooter),
+    adBannerFooterMobile: sanitizeBannerCode(merged.adBannerFooterMobile),
     showAdPlaceholders: merged.showAdPlaceholders !== false,
   };
 
@@ -698,10 +718,15 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
         discord_link: firestorePayload.discordLink,
         facebook_link: firestorePayload.facebookLink,
         ad_banner_header: firestorePayload.adBannerHeader,
+        ad_banner_header_mobile: firestorePayload.adBannerHeaderMobile,
         ad_banner_watch_top: firestorePayload.adBannerWatchTop,
+        ad_banner_watch_top_mobile: firestorePayload.adBannerWatchTopMobile,
         ad_banner_watch_bottom: firestorePayload.adBannerWatchBottom,
+        ad_banner_watch_bottom_mobile: firestorePayload.adBannerWatchBottomMobile,
         ad_banner_in_feed: firestorePayload.adBannerInFeed,
+        ad_banner_in_feed_mobile: firestorePayload.adBannerInFeedMobile,
         ad_banner_footer: firestorePayload.adBannerFooter,
+        ad_banner_footer_mobile: firestorePayload.adBannerFooterMobile,
         show_ad_placeholders: firestorePayload.showAdPlaceholders,
       });
       if (error) {
