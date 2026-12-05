@@ -211,6 +211,10 @@ async function startServer() {
     });
   });
 
+  app.get(["/blog", "/blog/*"], (req, res) => {
+    res.redirect(301, "/collections");
+  });
+
   app.get("/robots.txt", (req, res) => {
     const protocol = req.headers["x-forwarded-proto"] || "http";
     const domain = `${protocol}://${req.get("host")}`;
@@ -547,6 +551,7 @@ Sitemap: ${canonicalDomain}/sitemap_index.xml
       /^\/tv\/[^\/]+$/,
       /^\/collections\/?$/,
       /^\/collections\/[^\/]+$/,
+      /^\/collection\/[^\/]+$/,
       /^\/dmca\/?$/,
       /^\/disclaimer\/?$/
     ];

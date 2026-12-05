@@ -25,9 +25,10 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
   const collectionItems = useMemo(() => {
     if (!collection || !customMedia || customMedia.length === 0) return [];
 
-    if (collection.itemIds && collection.itemIds.length > 0) {
+    const ids = collection.itemIds || collection.mediaIds || [];
+    if (ids.length > 0) {
       const explicit = customMedia.filter((m) =>
-        collection.itemIds.includes(m.id) || collection.itemIds.includes(m.slug || '')
+        ids.includes(m.id) || ids.includes(m.slug || '')
       );
       if (explicit.length > 0) return explicit;
     }
@@ -82,7 +83,6 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
       <SEO
         title={`${collection.title} - Complete Movie Collection | MovieZen`}
         description={collection.description || `Watch all movies and TV shows from ${collection.title} in HD on MovieZen.`}
-        image={collection.backdropUrl || collection.posterUrl}
       />
 
       {/* Hero Header */}
@@ -90,7 +90,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         {/* Backdrop Image */}
         <div className="absolute inset-0 z-0">
           <img
-            src={collection.backdropUrl || collection.posterUrl}
+            src={collection.backdropUrl || collection.bannerImage || collection.posterUrl || collection.coverImage}
             alt={collection.title}
             className="w-full h-full object-cover brightness-[0.35] scale-105"
           />
@@ -211,7 +211,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
                 >
                   <div className="aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#222222] mb-3">
                     <img
-                      src={c.backdropUrl || c.posterUrl}
+                      src={c.backdropUrl || c.bannerImage || c.posterUrl || c.coverImage}
                       alt={c.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />

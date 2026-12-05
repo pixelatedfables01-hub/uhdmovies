@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MediaCollection, MediaItem } from '../types';
-import { db, supabase } from '../firebase';
+import { firestoreDb as db, supabase } from '../firebase';
 import { collection, getDocs, doc, setDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
 
 export const DEFAULT_COLLECTIONS: MediaCollection[] = [

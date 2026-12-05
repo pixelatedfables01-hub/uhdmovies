@@ -11,10 +11,11 @@ interface MovieCardProps {
   item: MediaItem;
   key?: React.Key;
   onClick?: () => void;
+  onSelectMedia?: (item: MediaItem) => void;
   priority?: boolean;
 }
 
-export default function MovieCard({ item, onClick, priority = false }: MovieCardProps) {
+export default function MovieCard({ item, onClick, onSelectMedia, priority = false }: MovieCardProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
@@ -114,6 +115,9 @@ export default function MovieCard({ item, onClick, priority = false }: MovieCard
 
         if (onClick) {
           onClick();
+        }
+        if (onSelectMedia) {
+          onSelectMedia(item);
         }
       }}
       onMouseEnter={handleMouseEnter}

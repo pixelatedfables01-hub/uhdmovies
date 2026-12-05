@@ -88,6 +88,27 @@
         "duration": { "type": "string" }
       },
       "required": ["title", "type", "imageUrl"]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "Curated movie and TV collection or franchise playlist",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "backdropUrl": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "itemIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["title", "slug"]
     }
   },
   "firestore": {
@@ -102,6 +123,10 @@
     "media/{mediaId}": {
       "schema": { "$ref": "#/entities/MediaItem" },
       "description": "Media items in the platform"
+    },
+    "collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Curated collections and movie sagas"
     }
   }
 }

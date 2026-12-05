@@ -79,9 +79,13 @@ export interface MediaCollection {
   description: string;
   backdropUrl?: string;
   posterUrl?: string;
+  coverImage?: string;
+  bannerImage?: string;
+  status?: string;
   featured?: boolean;
   category?: string; // e.g. "Franchise", "Universe", "Director Spotlight", "Genre Essentials", "Binge-Worthy"
-  itemIds: string[]; // List of media IDs or titles
+  itemIds?: string[]; // List of media IDs or titles
+  mediaIds?: string[];
   createdAt?: any;
   updatedAt?: any;
 }
@@ -95,3 +99,6 @@ export type ViewState =
   | "admin"
   | "collections"
   | "watchlist";
+
+export type MovieCollection = MediaCollection;
+

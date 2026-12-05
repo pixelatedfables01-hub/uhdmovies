@@ -97,7 +97,7 @@ export default function CollectionList({
                   <td className="py-3 px-4">
                     <div className="w-16 h-10 rounded-lg overflow-hidden bg-[#222222] border border-white/10">
                       <img
-                        src={col.backdropUrl || col.posterUrl}
+                        src={col.backdropUrl || col.bannerImage || col.posterUrl || col.coverImage || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80'}
                         alt={col.title}
                         className="w-full h-full object-cover"
                       />
@@ -121,7 +121,7 @@ export default function CollectionList({
                   <td className="py-3 px-4">
                     <span className="flex items-center gap-1 text-xs font-bold text-gray-300">
                       <Film className="w-3.5 h-3.5 text-red-500" />
-                      {col.itemIds?.length || 0} movies
+                      {(col.itemIds?.length ?? col.mediaIds?.length ?? 0)} titles
                     </span>
                   </td>
 

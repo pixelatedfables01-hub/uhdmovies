@@ -1,12 +1,14 @@
 import React, { useMemo } from "react";
-import { MediaItem } from "../../types";
-import { Film, Tv, PlayCircle, TrendingUp } from "lucide-react";
+import { MediaItem, MediaCollection } from "../../types";
+import { Film, Tv, PlayCircle, TrendingUp, Layers } from "lucide-react";
 
 interface DashboardOverviewProps {
   media: MediaItem[];
+  collections?: MediaCollection[];
+  onNavigateTab?: (tab: string) => void;
 }
 
-export default function DashboardOverview({ media }: DashboardOverviewProps) {
+export default function DashboardOverview({ media, collections = [], onNavigateTab }: DashboardOverviewProps) {
   const stats = useMemo(() => {
     const movies = media.filter((m) => m.type === "MOVIE").length;
     const tvShows = media.filter((m) => m.type === "TV").length;
@@ -17,24 +19,28 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
         label: "Total Movies",
         value: movies,
         icon: <Film className="w-6 h-6 text-blue-500" />,
+        tab: "movies",
       },
       {
         label: "Total TV Shows",
         value: tvShows,
         icon: <Tv className="w-6 h-6 text-purple-500" />,
+        tab: "tv",
       },
       {
-        label: "Featured Items",
+        label: "Curated Collections",
+        value: collections.length,
+        icon: <Layers className="w-6 h-6 text-red-500" />,
+        tab: "collections",
+      },
+      {
+        label: "Featured Titles",
         value: featured,
-        icon: <TrendingUp className="w-6 h-6 text-red-600" />,
-      },
-      {
-        label: "Total Media",
-        value: media.length,
-        icon: <PlayCircle className="w-6 h-6 text-red-600" />,
+        icon: <TrendingUp className="w-6 h-6 text-amber-500" />,
+        tab: "movies",
       },
     ];
-  }, [media]);
+  }, [media, collections]);
 
   return (
     <div className="flex flex-col gap-8 w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -53,7 +59,10 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
         {stats.map((stat, idx) => (
           <div
             key={idx}
-            className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 flex items-center justify-between shadow-xl"
+            onClick={() => stat.tab && onNavigateTab && onNavigateTab(stat.tab)}
+            className={`bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 flex items-center justify-between shadow-xl transition-all duration-300 ${
+              onNavigateTab ? 'cursor-pointer hover:border-red-500/50 hover:bg-white/10 hover:scale-[1.02]' : ''
+            }`}
           >
             <div className="flex flex-col gap-2">
               <span className="text-gray-400 font-medium text-sm">

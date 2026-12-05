@@ -80,7 +80,7 @@ export default function App() {
                     : location.pathname.startsWith('/tv-series') ? 'tv-series'
                     : location.pathname.startsWith('/watchlist') || location.pathname.startsWith('/my-list') ? 'watchlist'
                     : location.pathname.startsWith('/admin') ? 'admin'
-                    : location.pathname.startsWith('/collections') ? 'collections'
+                    : location.pathname.startsWith('/collections') || location.pathname.startsWith('/collection') ? 'collections'
                     : location.pathname.startsWith('/movie') || location.pathname.startsWith('/tv') ? 'watch'
                     : 'home';
 
@@ -162,6 +162,7 @@ export default function App() {
               <Route path="/watch/:id" element={<WatchView item={selectedMedia} onBack={() => navigate(-1)} onSelectMedia={handleSelectMedia} />} />
               <Route path="/collections" element={<CollectionsListView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
               <Route path="/collections/:slug" element={<CollectionDetailView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
+              <Route path="/collection/:slug" element={<CollectionDetailView onSelectMedia={handleSelectMedia} customMedia={customMedia} />} />
               <Route path="/blog" element={<Navigate to="/collections" replace />} />
               <Route path="/blog/:slug" element={<Navigate to="/collections" replace />} />
               <Route path="/dmca" element={<DmcaView />} />

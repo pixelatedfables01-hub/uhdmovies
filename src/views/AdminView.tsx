@@ -61,7 +61,7 @@ export default function AdminView() {
 
     switch (activeTab) {
       case 'dashboard':
-        return <DashboardOverview media={media} />;
+        return <DashboardOverview media={media} collections={collections} onNavigateTab={(tab) => setActiveTab(tab as AdminTab)} />;
       case 'movies':
         return (
           <MediaList 
