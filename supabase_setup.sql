@@ -66,8 +66,15 @@ CREATE TABLE IF NOT EXISTS public.blog_posts (
 CREATE TABLE IF NOT EXISTS public.settings (
   id text PRIMARY KEY,
   ad_direct_link text,
+  telegram_link text,
+  discord_link text,
+  facebook_link text,
   created_at timestamptz DEFAULT now()
 );
+
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS telegram_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS discord_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS facebook_link text;
 
 CREATE TABLE IF NOT EXISTS public.reports (
   id text PRIMARY KEY,

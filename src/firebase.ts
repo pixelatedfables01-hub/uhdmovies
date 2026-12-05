@@ -27,15 +27,26 @@ export async function getFirebaseAppLazy(): Promise<FirebaseApp> {
   return firebaseAppPromise;
 }
 
+let firestoreConnectionChecked = false;
+
 export async function getFirestoreDbLazy(): Promise<Firestore> {
   if (!firestoreDbPromise) {
     firestoreDbPromise = (async () => {
-      const [app, { getFirestore }, configMod] = await Promise.all([
+      const [app, { getFirestore, doc, getDocFromServer }, configMod] = await Promise.all([
         getFirebaseAppLazy(),
         import('firebase/firestore'),
         import('../firebase-applet-config.json'),
       ]);
-      return getFirestore(app, configMod.default.firestoreDatabaseId);
+      const dbInstance = getFirestore(app, configMod.default.firestoreDatabaseId);
+      if (!firestoreConnectionChecked && typeof window !== 'undefined') {
+        firestoreConnectionChecked = true;
+        getDocFromServer(doc(dbInstance, 'test', 'connection')).catch((error: unknown) => {
+          if (error instanceof Error && error.message.includes('the client is offline')) {
+            console.error('Please check your Firebase configuration.');
+          }
+        });
+      }
+      return dbInstance;
     })();
   }
   return firestoreDbPromise;
@@ -493,7 +504,18 @@ export async function updateReportStatus(reportId: string, status: 'pending' | '
 
 export interface SiteSettings {
   adDirectLink?: string;
+  telegramLink?: string;
+  discordLink?: string;
+  facebookLink?: string;
   [key: string]: any;
+}
+
+export function normalizeExternalUrl(raw?: string | null): string {
+  const trimmed = String(raw || '').trim().slice(0, 1000);
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
 let cachedSiteSettings: SiteSettings | null = null;
@@ -505,24 +527,53 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
   if (!force && siteSettingsFetchPromise) return siteSettingsFetchPromise;
 
   siteSettingsFetchPromise = (async () => {
+    let resolved: SiteSettings = {};
+
+    if (isUsingCustomSupabaseEnv) {
+      try {
+        const { data, error: sbError } = await supabase
+          .from('settings')
+          .select('*')
+          .eq('id', 'global')
+          .maybeSingle();
+        if (!sbError && data) {
+          resolved = {
+            ...data,
+            adDirectLink: data.ad_direct_link || data.adDirectLink || '',
+            telegramLink: data.telegram_link || data.telegramLink || '',
+            discordLink: data.discord_link || data.discordLink || '',
+            facebookLink: data.facebook_link || data.facebookLink || '',
+          };
+        }
+      } catch {
+        // Fallback to Firestore below
+      }
+    }
+
     try {
-      const { data, error: sbError } = await supabase
-        .from('settings')
-        .select('*')
-        .eq('id', 'global')
-        .maybeSingle();
-      if (!sbError && data) {
-        const next = { adDirectLink: data.ad_direct_link || '', ...data };
-        cachedSiteSettings = next;
-        siteSettingsSubscribers.forEach((cb) => cb(next));
-        return next;
+      const [dbInstance, { doc, getDoc }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import('firebase/firestore'),
+      ]);
+      const snap = await getDoc(doc(dbInstance, 'settings', 'global'));
+      if (snap.exists()) {
+        const fsData = snap.data() || {};
+        resolved = {
+          ...fsData,
+          ...resolved,
+          adDirectLink: resolved.adDirectLink || fsData.adDirectLink || '',
+          telegramLink: resolved.telegramLink || fsData.telegramLink || '',
+          discordLink: resolved.discordLink || fsData.discordLink || '',
+          facebookLink: resolved.facebookLink || fsData.facebookLink || '',
+        };
       }
     } catch {
-      // ignore network fallback errors on settings
+      // Ignore network/offline fallback errors on public settings read
     }
-    const empty: SiteSettings = {};
-    cachedSiteSettings = empty;
-    return empty;
+
+    cachedSiteSettings = resolved;
+    siteSettingsSubscribers.forEach((cb) => cb(resolved));
+    return resolved;
   })().finally(() => {
     siteSettingsFetchPromise = null;
   });
@@ -542,7 +593,7 @@ export function useSiteSettings() {
       const next = await loadSiteSettingsOnce(true);
       setSettings(next);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load settings from Supabase');
+      setError(err?.message || 'Failed to load settings');
     } finally {
       setLoading(false);
     }
@@ -580,11 +631,69 @@ export function useSiteSettings() {
 }
 
 export async function saveSiteSettings(settings: Partial<SiteSettings>) {
-  const { error } = await supabase
-    .from('settings')
-    .upsert({ id: 'global', ad_direct_link: settings.adDirectLink ?? '' });
-  if (error) throw error;
-  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...settings };
+  const merged: SiteSettings = {
+    ...(cachedSiteSettings || {}),
+    ...settings,
+  };
+
+  const firestorePayload = {
+    adDirectLink: normalizeExternalUrl(merged.adDirectLink),
+    telegramLink: normalizeExternalUrl(merged.telegramLink),
+    discordLink: normalizeExternalUrl(merged.discordLink),
+    facebookLink: normalizeExternalUrl(merged.facebookLink),
+  };
+
+  let savedToFirestore = false;
+  let savedToSupabase = false;
+  let lastError: any = null;
+
+  if (isUsingCustomSupabaseEnv) {
+    try {
+      const { error } = await supabase.from('settings').upsert({
+        id: 'global',
+        ad_direct_link: firestorePayload.adDirectLink,
+        telegram_link: firestorePayload.telegramLink,
+        discord_link: firestorePayload.discordLink,
+        facebook_link: firestorePayload.facebookLink,
+      });
+      if (error) {
+        // Fallback if Supabase table hasn't added the new social columns yet
+        const { error: legacyError } = await supabase.from('settings').upsert({
+          id: 'global',
+          ad_direct_link: firestorePayload.adDirectLink,
+        });
+        if (!legacyError) {
+          savedToSupabase = true;
+        } else {
+          lastError = error;
+        }
+      } else {
+        savedToSupabase = true;
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  try {
+    const [dbInstance, { doc, setDoc }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    await setDoc(doc(dbInstance, 'settings', 'global'), firestorePayload, { merge: true });
+    savedToFirestore = true;
+  } catch (err: any) {
+    lastError = err;
+    if (!savedToSupabase && getCurrentFirebaseUser()) {
+      handleFirestoreError(err, OperationType.WRITE, 'settings/global');
+    }
+  }
+
+  if (!savedToFirestore && !savedToSupabase) {
+    throw lastError || new Error('Failed to save settings');
+  }
+
+  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...firestorePayload };
   siteSettingsSubscribers.forEach((cb) => cb(cachedSiteSettings!));
   return true;
 }

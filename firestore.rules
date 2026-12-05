@@ -124,9 +124,18 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    function isValidSiteSettings(data) {
+      return data.keys().hasOnly(['adDirectLink', 'telegramLink', 'discordLink', 'facebookLink']) &&
+             (!('adDirectLink' in data) || (data.adDirectLink is string && data.adDirectLink.size() <= 1000)) &&
+             (!('telegramLink' in data) || (data.telegramLink is string && data.telegramLink.size() <= 1000)) &&
+             (!('discordLink' in data) || (data.discordLink is string && data.discordLink.size() <= 1000)) &&
+             (!('facebookLink' in data) || (data.facebookLink is string && data.facebookLink.size() <= 1000));
+    }
+
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(settingId) && isValidSiteSettings(incoming());
+      allow delete: if isAdmin();
     }
   }
 }

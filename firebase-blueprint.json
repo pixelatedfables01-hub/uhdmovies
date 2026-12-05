@@ -88,6 +88,33 @@
         "duration": { "type": "string" }
       },
       "required": ["title", "type", "imageUrl"]
+    },
+    "SiteSettings": {
+      "title": "Site Settings",
+      "description": "Global site configuration including ad direct link and movie alert social channel URLs",
+      "type": "object",
+      "properties": {
+        "adDirectLink": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional pop-under direct ad URL"
+        },
+        "telegramLink": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Telegram channel URL for movie alerts"
+        },
+        "discordLink": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Discord server or channel invite URL for movie alerts"
+        },
+        "facebookLink": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Facebook page or group URL for movie alerts"
+        }
+      }
     }
   },
   "firestore": {
@@ -102,6 +129,10 @@
     "media/{mediaId}": {
       "schema": { "$ref": "#/entities/MediaItem" },
       "description": "Media items in the platform"
+    },
+    "settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site settings document (e.g. settings/global)"
     }
   }
 }

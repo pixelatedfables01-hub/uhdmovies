@@ -16,6 +16,7 @@ import {
   Copy,
   ChevronDown,
   ChevronUp,
+  BellRing,
 } from 'lucide-react';
 import {
   useSiteSettings,
@@ -25,6 +26,7 @@ import {
   supabaseProjectHost,
   isUsingCustomSupabaseEnv,
 } from '../../firebase';
+import { TelegramIcon, DiscordIcon, FacebookIcon } from '../SocialAlertLinks';
 
 const SUPABASE_ADMIN_SQL = `-- Run in Supabase Dashboard -> SQL Editor
 CREATE TABLE IF NOT EXISTS public.media (
@@ -48,8 +50,11 @@ CREATE TABLE IF NOT EXISTS public.collections (
 );
 
 CREATE TABLE IF NOT EXISTS public.settings (
-  id text PRIMARY KEY, ad_direct_link text, created_at timestamptz DEFAULT now()
+  id text PRIMARY KEY, ad_direct_link text, telegram_link text, discord_link text, facebook_link text, created_at timestamptz DEFAULT now()
 );
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS telegram_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS discord_link text;
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS facebook_link text;
 CREATE TABLE IF NOT EXISTS public.reports (
   id text PRIMARY KEY, user_id text, media_item_id text, reason text,
   details text, status text DEFAULT 'pending', created_at timestamptz DEFAULT now()
@@ -88,6 +93,10 @@ export default function AdminSettings() {
 
   const { settings, loading: settingsLoading, refresh: refreshSettings } = useSiteSettings();
   const [adDirectLink, setAdDirectLink] = useState('');
+  const [telegramLink, setTelegramLink] = useState('');
+  const [discordLink, setDiscordLink] = useState('');
+  const [facebookLink, setFacebookLink] = useState('');
+  const [savingSocial, setSavingSocial] = useState(false);
 
   const [diagnostics, setDiagnostics] = useState<SupabaseDiagnostics | null>(null);
   const [checkingSupabase, setCheckingSupabase] = useState(false);
@@ -121,6 +130,9 @@ export default function AdminSettings() {
   useEffect(() => {
     if (!settingsLoading) {
       setAdDirectLink(settings.adDirectLink || '');
+      setTelegramLink(settings.telegramLink || '');
+      setDiscordLink(settings.discordLink || '');
+      setFacebookLink(settings.facebookLink || '');
     }
   }, [settings, settingsLoading]);
 
@@ -423,12 +435,105 @@ export default function AdminSettings() {
         <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <BellRing className="w-5 h-5 text-red-500" />
+              Movie Alerts &amp; Social Channels
+            </h3>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Set your Telegram, Discord, and Facebook channel URLs so visitors can join for movie alerts and updates.
+              These icons appear directly below the video player.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                Telegram Channel Link
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <TelegramIcon className="h-5 w-5 text-[#26A5E4]" />
+                </div>
+                <input
+                  type="url"
+                  value={telegramLink}
+                  onChange={(e) => setTelegramLink(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-[#26A5E4] focus:bg-[#222222] transition-colors"
+                  placeholder="https://t.me/yourchannel"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                Discord Server / Channel Link
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <DiscordIcon className="h-5 w-5 text-[#5865F2]" />
+                </div>
+                <input
+                  type="url"
+                  value={discordLink}
+                  onChange={(e) => setDiscordLink(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-[#5865F2] focus:bg-[#222222] transition-colors"
+                  placeholder="https://discord.gg/yourinvite"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                Facebook Page / Group Link
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <FacebookIcon className="h-5 w-5 text-[#1877F2]" />
+                </div>
+                <input
+                  type="url"
+                  value={facebookLink}
+                  onChange={(e) => setFacebookLink(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white pl-11 pr-4 py-3 text-sm focus:outline-none focus:border-[#1877F2] focus:bg-[#222222] transition-colors"
+                  placeholder="https://facebook.com/yourpage"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                disabled={savingSocial}
+                onClick={async () => {
+                  setSavingSocial(true);
+                  try {
+                    await saveSiteSettings({ telegramLink, discordLink, facebookLink });
+                    await refreshSettings();
+                    toast.success('Social channel links saved!');
+                  } catch (e: any) {
+                    console.error('Save social links error: ', e);
+                    toast.error(`Failed to save channel links: ${e?.message || 'Unknown error'}`);
+                  } finally {
+                    setSavingSocial(false);
+                  }
+                }}
+                className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-red-900/20 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                {savingSocial ? 'Saving...' : 'Save Channel Links'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
+          <div className="flex flex-col space-y-2">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <LinkIcon className="w-5 h-5 text-green-500" />
               Ad Monetization (Pop-Under)
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
               Configure a direct link (e.g., from Monetag) to open automatically in a new tab when users first click
-              anywhere on the page (Pop-under). Saved directly to Supabase settings.
+              anywhere on the page (Pop-under). Saved directly to site settings.
             </p>
           </div>
 
@@ -454,7 +559,7 @@ export default function AdminSettings() {
                   try {
                     await saveSiteSettings({ adDirectLink });
                     await refreshSettings();
-                    toast.success('Ad Link saved to Supabase!');
+                    toast.success('Ad Link saved!');
                   } catch (e: any) {
                     console.error('Save error: ', e);
                     toast.error(`Failed to save Ad Link: ${e.message}`);
