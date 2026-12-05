@@ -197,6 +197,7 @@ export default function MediaForm({
     subtitle_vtt: "",
     rating: "",
     year: new Date().getFullYear().toString(),
+    releaseDate: "",
     quality: "HD",
     genres: ["", "", ""],
     country: "",
@@ -266,6 +267,7 @@ export default function MediaForm({
         subtitle_vtt: initialData.subtitle_vtt || "",
         rating: initialData.rating || "",
         year: initialData.year || new Date().getFullYear().toString(),
+        releaseDate: initialData.releaseDate || "",
         quality: initialData.quality || "HD",
         genres: initialData.genres && initialData.genres.length > 0 
           ? [initialData.genres[0] || "", initialData.genres[1] || "", initialData.genres[2] || ""] 
@@ -334,6 +336,22 @@ export default function MediaForm({
     if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
+    } else if (name === "releaseDate") {
+      const derivedYear = value && /^\d{4}/.test(value) ? value.slice(0, 4) : undefined;
+      setFormData((prev) => ({
+        ...prev,
+        releaseDate: value,
+        ...(derivedYear ? { year: derivedYear } : {}),
+      }));
+    } else if (name === "year") {
+      setFormData((prev) => ({
+        ...prev,
+        year: value,
+        releaseDate:
+          prev.releaseDate && value && !prev.releaseDate.startsWith(value)
+            ? ""
+            : prev.releaseDate,
+      }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
@@ -566,8 +584,10 @@ export default function MediaForm({
       setFormData(prev => {
         const newData = { ...prev };
         if (detailsData.title || detailsData.name) newData.title = detailsData.title || detailsData.name;
-        if (detailsData.release_date || detailsData.first_air_date) {
-          newData.year = (detailsData.release_date || detailsData.first_air_date).substring(0,4);
+        const tmdbReleaseDate = detailsData.release_date || detailsData.first_air_date || "";
+        if (tmdbReleaseDate) {
+          newData.releaseDate = tmdbReleaseDate;
+          newData.year = tmdbReleaseDate.substring(0, 4);
         }
         if (detailsData.vote_average) newData.rating = detailsData.vote_average.toFixed(1);
         if (detailsData.genres && detailsData.genres.length > 0) {
@@ -637,6 +657,7 @@ export default function MediaForm({
         type: "OBJECT",
         properties: {
           year: { type: "STRING", description: "Release year as a string" },
+          releaseDate: { type: "STRING", description: "Release date in YYYY-MM-DD format if known (e.g. '2024-07-26')" },
           rating: { type: "STRING", description: "IMDb rating as a string. (e.g. '8.5')" },
           genres: { type: "ARRAY", items: { type: "STRING" }, description: "Up to 3 genres as array of strings." },
           country: { type: "STRING", description: "Country of origin. (e.g. 'USA', 'UK')" },
@@ -652,7 +673,12 @@ export default function MediaForm({
       
       setFormData(prev => {
         const newData = { ...prev };
-        if (aiData.year && aiData.year !== "") newData.year = aiData.year;
+        if (aiData.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(aiData.releaseDate)) {
+          newData.releaseDate = aiData.releaseDate;
+          newData.year = aiData.releaseDate.substring(0, 4);
+        } else if (aiData.year && aiData.year !== "") {
+          newData.year = aiData.year;
+        }
         if (aiData.rating && aiData.rating !== "") newData.rating = aiData.rating;
         if (aiData.genres && Array.isArray(aiData.genres)) {
           newData.genres = [
@@ -831,6 +857,10 @@ export default function MediaForm({
       itemToSave.subtitle_vtt = formData.subtitle_vtt || "";
       itemToSave.trailerUrl = formData.trailerUrl || "";
       itemToSave.language = formData.language || "";
+      itemToSave.releaseDate = formData.releaseDate || "";
+      if (!itemToSave.year && formData.releaseDate && /^\d{4}/.test(formData.releaseDate)) {
+        itemToSave.year = formData.releaseDate.slice(0, 4);
+      }
       itemToSave.slug = slug;
       
       const filteredGenres = formData.genres.map(g => g.trim()).filter(Boolean);
@@ -1090,6 +1120,17 @@ export default function MediaForm({
             </div>
 
             <div className="flex flex-col">
+              <label className={labelClass}>Release Date (For Sorting Latest)</label>
+              <input
+                type="date"
+                name="releaseDate"
+                value={formData.releaseDate}
+                onChange={handleChange}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="flex flex-col">
               <label className={labelClass}>Year</label>
               <div className="relative">
                 <select
@@ -1100,8 +1141,8 @@ export default function MediaForm({
                 >
                   <option value="">Select Year...</option>
                   {Array.from(
-                    { length: 50 },
-                    (_, i) => new Date().getFullYear() - i,
+                    { length: 55 },
+                    (_, i) => new Date().getFullYear() + 2 - i,
                   ).map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -1129,6 +1170,23 @@ export default function MediaForm({
                       {r}
                     </option>
                   ))}
+                </select>
+                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label className={labelClass}>Quality</label>
+              <div className="relative">
+                <select
+                  name="quality"
+                  value={formData.quality}
+                  onChange={handleChange}
+                  className={`${inputClass} appearance-none pr-10`}
+                >
+                  <option value="HD">HD</option>
+                  <option value="CAM">CAM</option>
+                  <option value="4K">4K</option>
                 </select>
                 <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -1173,23 +1231,6 @@ export default function MediaForm({
                     <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col">
-              <label className={labelClass}>Quality</label>
-              <div className="relative">
-                <select
-                  name="quality"
-                  value={formData.quality}
-                  onChange={handleChange}
-                  className={`${inputClass} appearance-none pr-10`}
-                >
-                  <option value="HD">HD</option>
-                  <option value="CAM">CAM</option>
-                  <option value="4K">4K</option>
-                </select>
-                <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
@@ -1297,7 +1338,7 @@ export default function MediaForm({
               </div>
             </div>
 
-            <div className="flex flex-col md:col-span-2">
+            <div className="flex flex-col">
               <label className={labelClass}>
                 Duration (e.g. 2h 30m / 120 min)
               </label>

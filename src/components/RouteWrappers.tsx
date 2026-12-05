@@ -13,6 +13,7 @@ import WatchlistView from '../views/WatchlistView';
 import WatchView from '../views/WatchView';
 import CollectionsListView from '../views/CollectionsListView';
 import CollectionDetailView from '../views/CollectionDetailView';
+import ActorView from '../views/ActorView';
 
 export function HomePageClient() {
   const router = useRouter();
@@ -161,4 +162,9 @@ export function CollectionsListPageClient() {
 export function CollectionDetailPageClient() {
   const { customMedia, handleSelectMedia } = useAppContext();
   return <CollectionDetailView onSelectMedia={handleSelectMedia} customMedia={customMedia} />;
+}
+
+export function ActorPageClient() {
+  const { customMedia, handleSelectMedia } = useAppContext();
+  return <ActorView onSelectMedia={handleSelectMedia} customMedia={customMedia} />;
 }

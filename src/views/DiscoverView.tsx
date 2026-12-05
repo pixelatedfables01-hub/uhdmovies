@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams, useRouter } from "next/navigation";
 import SEO from "../components/SEO";
 import PopularOfWeek from "../components/PopularOfWeek";
+import { compareMediaByReleaseDateDesc } from "../firebase";
 
 interface DiscoverViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -112,44 +113,47 @@ export default function DiscoverView({
   };
 
   const filteredMovies = useMemo(() => {
-    return customMedia.filter((item) => {
-      // Type filter
-      if (mediaType === "Movies" && item.type !== "MOVIE") return false;
-      if (mediaType === "TV Series" && item.type === "MOVIE") return false;
+    return customMedia
+      .filter((item) => {
+        if (item.status === "Draft") return false;
+        // Type filter
+        if (mediaType === "Movies" && item.type !== "MOVIE") return false;
+        if (mediaType === "TV Series" && item.type === "MOVIE") return false;
 
-      // Quality filter
-      if (quality !== "All" && item.quality !== quality) return false;
+        // Quality filter
+        if (quality !== "All" && item.quality !== quality) return false;
 
-      // Genre filter
-      if (genre !== "All") {
-        const itemGenres = item.genres && item.genres.length > 0 
-          ? item.genres 
-          : (item.genre ? item.genre.split(',').map(g => g.trim()) : []);
-        if (!itemGenres.some(g => g.toLowerCase() === genre.toLowerCase())) return false;
-      }
+        // Genre filter
+        if (genre !== "All") {
+          const itemGenres = item.genres && item.genres.length > 0 
+            ? item.genres 
+            : (item.genre ? item.genre.split(',').map(g => g.trim()) : []);
+          if (!itemGenres.some(g => g.toLowerCase() === genre.toLowerCase())) return false;
+        }
 
-      // Year filter
-      if (year !== "All" && String(item.year) !== year) return false;
+        // Year filter
+        if (year !== "All" && String(item.year) !== year) return false;
 
-      // Country filter
-      if (country !== "All" && item.country !== country) return false;
+        // Country filter
+        if (country !== "All" && item.country !== country) return false;
 
-      // Network filter
-      if (network !== "All" && item.network !== network) return false;
+        // Network filter
+        if (network !== "All" && item.network !== network) return false;
 
-      // IMDb Rating filter
-      if (parseFloat(String(item.rating) || "0") < rating) return false;
-      
-      // Search query filter
-      if (queryParam) {
-        const q = queryParam.toLowerCase();
-        const titleMatch = item.title?.toLowerCase().includes(q);
-        const descMatch = item.description?.toLowerCase().includes(q);
-        if (!titleMatch && !descMatch) return false;
-      }
-      
-      return true;
-    });
+        // IMDb Rating filter
+        if (parseFloat(String(item.rating) || "0") < rating) return false;
+        
+        // Search query filter
+        if (queryParam) {
+          const q = queryParam.toLowerCase();
+          const titleMatch = item.title?.toLowerCase().includes(q);
+          const descMatch = item.description?.toLowerCase().includes(q);
+          if (!titleMatch && !descMatch) return false;
+        }
+        
+        return true;
+      })
+      .sort(compareMediaByReleaseDateDesc);
   }, [mediaType, quality, genre, year, rating, country, network, customMedia, queryParam]);
 
   // Reset page when any filter changes

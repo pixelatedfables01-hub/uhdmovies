@@ -269,12 +269,17 @@ export async function checkIsFavorite(mediaItemId: string) {
 }
 
 function buildSupabaseMediaPayload(mediaData: any) {
+  const derivedYear =
+    mediaData.year ||
+    (typeof mediaData.releaseDate === 'string' && mediaData.releaseDate.length >= 4
+      ? mediaData.releaseDate.slice(0, 4)
+      : '');
   return {
     title: mediaData.title,
     type: mediaData.type || 'MOVIE',
     image_url: mediaData.imageUrl || '',
     rating: mediaData.rating || '',
-    year: mediaData.year || '',
+    year: derivedYear,
     quality: mediaData.quality || 'HD',
     genre: mediaData.genre || (Array.isArray(mediaData.genres) ? mediaData.genres[0] || '' : ''),
     country: mediaData.country || '',
@@ -296,6 +301,7 @@ function buildSupabaseMediaPayload(mediaData: any) {
       trailerUrl: mediaData.trailerUrl || '',
       language: mediaData.language || '',
       duration: mediaData.duration || '',
+      releaseDate: mediaData.releaseDate || '',
       genres: Array.isArray(mediaData.genres) ? mediaData.genres : [],
       isUpcoming: Boolean(mediaData.isUpcoming),
       status: mediaData.status || 'Published',
@@ -558,6 +564,84 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
   return related.slice(0, 10);
 }
 
+export function normalizeActorName(name: string): string {
+  return decodeURIComponent(name || '')
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function findMatchingActorName(cast: string[] | undefined, queryName: string): string | null {
+  if (!Array.isArray(cast) || cast.length === 0) return null;
+  const target = normalizeActorName(queryName);
+  if (!target) return null;
+  for (const member of cast) {
+    if (typeof member === 'string' && normalizeActorName(member) === target) {
+      return member.trim();
+    }
+  }
+  return null;
+}
+
+export function getCreatedTimestamp(createdAt: any): number {
+  if (!createdAt) return 0;
+  if (typeof createdAt.toMillis === 'function') return createdAt.toMillis();
+  if (typeof createdAt.seconds === 'number') return createdAt.seconds * 1000;
+  const parsed = Date.parse(String(createdAt));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+export function getReleaseTimestamp(item: Pick<MediaItem, 'releaseDate' | 'year'>): number {
+  const rd = String(item.releaseDate || '').trim();
+  if (rd) {
+    const parsed = Date.parse(rd);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const yearMatch = /\b(19|20)\d{2}\b/.exec(String(item.year || ''));
+  if (yearMatch) {
+    const parsedYear = Date.parse(`${yearMatch[0]}-01-01`);
+    if (!Number.isNaN(parsedYear)) return parsedYear;
+  }
+  return 0;
+}
+
+export function compareMediaByReleaseDateDesc(a: MediaItem, b: MediaItem): number {
+  const diff = getReleaseTimestamp(b) - getReleaseTimestamp(a);
+  if (diff !== 0) return diff;
+  return getCreatedTimestamp(b.createdAt) - getCreatedTimestamp(a.createdAt);
+}
+
+export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
+  const target = normalizeActorName(actorName);
+  if (!target) return [];
+
+  const [sbResult, wpItems] = await Promise.all([
+    supabase
+      .from('media')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1000),
+    WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
+  ]);
+
+  const sbItems = (sbResult.data || []).map(mapSupabaseMedia);
+  const allItems = [...sbItems, ...wpItems];
+
+  const seen = new Set<string>();
+  const matched: MediaItem[] = [];
+  for (const item of allItems) {
+    if (seen.has(item.id)) continue;
+    if (item.status === 'Draft') continue;
+    if (findMatchingActorName(item.cast, target)) {
+      seen.add(item.id);
+      matched.push(item);
+    }
+  }
+
+  return matched.sort(compareMediaByReleaseDateDesc);
+}
+
 export const mapSupabaseMedia = (d: any): MediaItem => {
   const extra = d.subtitles && typeof d.subtitles === 'object' ? d.subtitles : {};
   const normalizedType: 'MOVIE' | 'TV' =
@@ -580,7 +664,8 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     type: normalizedType,
     imageUrl: d.image_url || '',
     rating: d.rating || '',
-    year: d.year || '',
+    year: d.year || (extra.releaseDate ? String(extra.releaseDate).slice(0, 4) : ''),
+    releaseDate: d.release_date || extra.releaseDate || '',
     quality: d.quality || 'HD',
     genre: d.genre || genres[0] || '',
     genres,
@@ -645,7 +730,8 @@ export const mapWordPressMedia = (post: any): MediaItem => {
     type: isMovie ? 'MOVIE' : 'TV',
     imageUrl: meta.poster_url || meta.banner_url || '',
     rating: meta.rating || '7.8',
-    year: String(meta.year || ''),
+    year: String(meta.year || (meta.release_date ? String(meta.release_date).slice(0, 4) : '')),
+    releaseDate: meta.release_date || '',
     quality: meta.quality || 'HD',
     genre: Array.isArray(meta.genres) ? meta.genres.join(', ') : meta.genres || '',
     country: meta.country || '',
@@ -706,7 +792,7 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
   }
 }
 
-export function useMediaData(pageSize = 24) {
+export function useMediaData(pageSize = 1000) {
   const [data, setData] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -739,7 +825,7 @@ export function useMediaData(pageSize = 24) {
         const rawResults = sbResults.data || [];
         const sbItems = rawResults.map(mapSupabaseMedia);
 
-        const combined = [...wpItems, ...sbItems];
+        const combined = [...wpItems, ...sbItems].sort(compareMediaByReleaseDateDesc);
 
         if (sbItems.length < pageSize) setHasMore(false);
         else setHasMore(true);
@@ -749,7 +835,7 @@ export function useMediaData(pageSize = 24) {
             const newItems = combined.filter(
               (item) => !prev.some((p) => p.id === item.id || (p.slug && p.slug === item.slug))
             );
-            return [...prev, ...newItems];
+            return [...prev, ...newItems].sort(compareMediaByReleaseDateDesc);
           });
           setPage(currentPage);
         } else {

@@ -9,6 +9,7 @@ import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import SEO from "../components/SEO";
+import { compareMediaByReleaseDateDesc } from "../firebase";
 
 interface TvSeriesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -67,23 +68,29 @@ export default function TvSeriesView({
   ];
   const qualities = ["All", "HD", "CAM"];
 
-  const combined = [...customMedia.filter((m) => m.type === "TV")];
+  const combined = useMemo(
+    () => customMedia.filter((m) => m.type === "TV" && m.status !== "Draft"),
+    [customMedia]
+  );
 
   const filteredTv = useMemo(() => {
-    return combined.filter((tv) => {
-      if (searchTerm && !tv.title.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-      if (quality !== "All" && tv.quality !== quality) return false;
-      if (genre !== "All") {
-        const itemGenres = tv.genres && tv.genres.length > 0 
-          ? tv.genres 
-          : (tv.genre ? tv.genre.split(',').map(g => g.trim()) : []);
-        if (!itemGenres.includes(genre)) return false;
-      }
-      if (year !== "All" && tv.year !== year) return false;
-      if (country !== "All" && tv.country !== country) return false;
-      if (parseFloat(tv.rating as string) < rating) return false;
-      return true;
-    });
+    return combined
+      .filter((tv) => {
+        if (searchTerm && !tv.title.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        if (quality !== "All" && tv.quality !== quality) return false;
+        if (genre !== "All") {
+          const itemGenres = tv.genres && tv.genres.length > 0 
+            ? tv.genres 
+            : (tv.genre ? tv.genre.split(',').map(g => g.trim()) : []);
+          if (!itemGenres.includes(genre)) return false;
+        }
+        if (year !== "All" && tv.year !== year) return false;
+        if (country !== "All" && tv.country !== country) return false;
+        if (network !== "All" && tv.network !== network) return false;
+        if (parseFloat(tv.rating as string) < rating) return false;
+        return true;
+      })
+      .sort(compareMediaByReleaseDateDesc);
   }, [combined, searchTerm, quality, genre, year, rating, country, network]);
 
   // Reset page when filters change

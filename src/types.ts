@@ -28,6 +28,7 @@ export interface MediaItem {
   slug?: string;
   title: string;
   year: string;
+  releaseDate?: string;
   duration?: string;
   rating: string;
   quality: string;

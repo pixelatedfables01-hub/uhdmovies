@@ -777,6 +777,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   ))}
                 </span>
               )}
+              {item.releaseDate && (
+                <span>
+                  <span className="text-gray-500">Released:</span>{" "}
+                  {item.releaseDate}
+                </span>
+              )}
               <span>
                 <span className="text-gray-500">Type:</span>{" "}
                 {item.type === "MOVIE" ? "Movie" : "TV Series"}

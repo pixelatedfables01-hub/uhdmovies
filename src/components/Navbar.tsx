@@ -306,8 +306,8 @@ export default function Navbar({
 
   return (
     <>
-      <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/40 backdrop-blur-xl sticky top-0 z-40 border-b border-white/10 gap-2 lg:gap-4 shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
-      <div className="flex items-center gap-3 lg:gap-6 xl:gap-12 w-[110px] sm:w-auto">
+      <nav className="flex items-center justify-between px-3 md:px-6 py-4 bg-[#111111]/40 backdrop-blur-xl sticky top-0 z-40 border-b border-white/10 gap-3 shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
+      <div className="flex items-center gap-4 lg:gap-6 xl:gap-8 min-w-0 flex-1">
         <div
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
           onClick={() => setCurrentView("home")}
@@ -320,39 +320,31 @@ export default function Navbar({
           </span>
         </div>
 
-        <div className="hidden lg:flex items-center gap-4 xl:gap-8 overflow-hidden">
-          {navItems.map((item) => (
+        <div className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm xl:text-[15px] min-w-0 overflow-x-auto scrollbar-hide">
+          {navItems
+            .filter((item) => item.view !== "watchlist")
+            .map((item) => (
             <button
               key={item.view}
               onClick={() => setCurrentView(item.view)}
-              className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 overflow-hidden group flex items-center gap-1.5 py-1 ${
+              className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 group flex items-center gap-1.5 py-1 ${
                 currentView === item.view ? "text-white font-bold" : "text-gray-400"
               }`}
             >
-              {item.view === "watchlist" && (
-                <Bookmark className={`w-3.5 h-3.5 transition-colors ${currentView === "watchlist" ? "text-red-500 fill-red-500" : "text-gray-400 group-hover:text-white"}`} />
-              )}
               <span>{item.label}</span>
-              {typeof item.badge === "number" && item.badge > 0 && (
-                <span className="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow-sm shadow-red-900/50">
-                  {item.badge}
-                </span>
-              )}
               <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-red-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
             </button>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4 justify-end">
+      <div className="flex items-center gap-2 sm:gap-3 justify-end shrink-0">
         <button
           className="md:hidden text-gray-400 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
           onClick={() => setIsMobileSearchOpen(true)}
         >
           <Search className="w-5 h-5" />
         </button>
-
-
 
         <div className="relative hidden md:flex shrink-0" ref={searchRef}>
           <div
@@ -393,7 +385,7 @@ export default function Navbar({
                 }
               }}
               onFocus={() => setIsSearchOpen(true)}
-              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 lg:w-32 xl:w-48 placeholder:text-sm"
+              className="bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none w-24 lg:w-28 xl:w-44 2xl:w-52 placeholder:text-sm"
             />
             {isSearching && (
               <div className="mx-1 shrink-0">
@@ -402,7 +394,7 @@ export default function Navbar({
             )}
             <button
               onClick={() => handleSearchCommit(searchQuery)}
-              className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0"
+              className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0 whitespace-nowrap"
             >
               Search
             </button>
@@ -415,7 +407,7 @@ export default function Navbar({
           </div>
 
           {isSearchOpen && (
-            <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[340px] sm:w-[540px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#161618] border border-[#2e2e32] rounded-2xl shadow-2xl overflow-hidden z-50">
+            <div className="absolute top-full right-0 mt-2 w-[340px] sm:w-[540px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#161618] border border-[#2e2e32] rounded-2xl shadow-2xl overflow-hidden z-50">
               <div className="p-4 max-h-[75vh] overflow-y-auto custom-scrollbar" id="search-results-container">
                 {searchQuery.trim().length > 0 ? (
                   <div className="flex flex-col gap-3">
@@ -643,17 +635,17 @@ export default function Navbar({
         </div>
 
         {user ? (
-          <div className="flex items-center gap-2 sm:gap-3 ml-1 md:ml-2">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               onClick={() => setCurrentView("watchlist")}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-2 text-xs font-bold ${
+              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
                   ? "bg-red-700/80 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
               }`}
               title="My Watchlist"
             >
-              <Bookmark className="w-4 h-4 text-red-500 fill-red-500/30" />
+              <Bookmark className="w-4 h-4 text-red-500 fill-red-500/30 shrink-0" />
               <span className="hidden sm:inline">My List</span>
               {watchlistCount > 0 && (
                 <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
@@ -661,42 +653,42 @@ export default function Navbar({
                 </span>
               )}
             </button>
-            <div className="flex items-center gap-2 text-sm text-gray-300">
+            <div className="flex items-center gap-2 text-sm text-gray-300 shrink-0">
               {user.user_metadata?.avatar_url ? (
                 <img
                   src={user.user_metadata.avatar_url}
                   alt="User"
-                  className="w-8 h-8 rounded-full border border-[#2a2a2a]"
+                  className="w-8 h-8 rounded-full border border-[#2a2a2a] shrink-0"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-[#222222] border border-[#2a2a2a] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-[#222222] border border-[#2a2a2a] flex items-center justify-center shrink-0">
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
-              <span className="max-w-[70px] md:max-w-[100px] truncate hidden md:inline">
+              <span className="max-w-[70px] xl:max-w-[100px] truncate hidden md:inline">
                 {user.user_metadata?.full_name || user.user_metadata?.display_name || user.email?.split("@")[0]}
               </span>
             </div>
             <button
               onClick={() => signOutUser()}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] text-gray-400 hover:text-white p-2 rounded-md transition-colors shrink-0"
               title={t("nav.sign_out", "Sign Out")}
             >
               <LogOut className="w-4 h-4 md:w-5 md:h-5" />
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setCurrentView("watchlist")}
-              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-semibold ${
+              className={`p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
                   ? "bg-red-700/80 border-red-500 text-white"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-300 hover:text-white"
               }`}
               title="My Watchlist"
             >
-              <Bookmark className="w-4 h-4 text-red-500" />
+              <Bookmark className="w-4 h-4 text-red-500 shrink-0" />
               <span className="hidden sm:inline">My List</span>
               {watchlistCount > 0 && (
                 <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
@@ -706,7 +698,7 @@ export default function Navbar({
             </button>
             <button
               onClick={onLoginClick}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-base inline-flex font-semibold rounded-md transition-all duration-300 ml-1 whitespace-nowrap shrink-0 hover:scale-105"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm inline-flex font-semibold rounded-md transition-all duration-300 whitespace-nowrap shrink-0 hover:scale-105"
             >
               {t("nav.sign_in", "Sign In")}
             </button>

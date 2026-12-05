@@ -53,6 +53,7 @@ function mapSupabaseMediaForSEO(d: any) {
     bannerUrl: d.banner_url,
     description: d.description,
     year: d.year,
+    releaseDate: extra.releaseDate || undefined,
     rating: d.rating,
     genre: d.genre,
     genres: extra.genres,

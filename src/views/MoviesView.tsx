@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown } from "lucide-react";
 import SEO from "../components/SEO";
+import { compareMediaByReleaseDateDesc } from "../firebase";
 
 interface MoviesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -23,7 +24,7 @@ const genres = [
   "All", "Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"
 ];
 const qualities = ["All", "HD", "CAM"];
-const sortOptions = ["Default", "Title", "Rating", "Year"];
+const sortOptions = ["Release Date", "Title", "Rating", "Year"];
 const languages = ["All", "English", "Hindi", "Korean", "Chinese", "Japanese", "Thai", "Telugu", "Tamil", "Kannada", "Malayalam"];
 
 const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-300 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
@@ -39,12 +40,15 @@ export default function MoviesView({
   const [searchTerm, setSearchTerm] = useState("");
   const [genre, setGenre] = useState("All");
   const [quality, setQuality] = useState("All");
-  const [sortBy, setSortBy] = useState("Default");
+  const [sortBy, setSortBy] = useState("Release Date");
   const [language, setLanguage] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 24;
 
-  const combinedMovies = [...customMedia.filter((m) => m.type === "MOVIE")];
+  const combinedMovies = useMemo(
+    () => customMedia.filter((m) => m.type === "MOVIE" && m.status !== "Draft"),
+    [customMedia]
+  );
   
   const filteredMovies = useMemo(() => {
     let result = combinedMovies.filter(m => 
@@ -70,16 +74,12 @@ export default function MoviesView({
       result.sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === "Rating") {
       result.sort((a, b) => parseFloat(String(b.rating || "0")) - parseFloat(String(a.rating || "0")));
-    } else if (sortBy === "Year") {
-      result.sort((a, b) => {
-        const yearA = parseInt(String(a.year || "0")) || 0;
-        const yearB = parseInt(String(b.year || "0")) || 0;
-        return yearB - yearA;
-      });
+    } else {
+      result.sort(compareMediaByReleaseDateDesc);
     }
 
     return result;
-  }, [combinedMovies, searchTerm, genre, quality, sortBy]);
+  }, [combinedMovies, searchTerm, genre, quality, language, sortBy]);
 
   // Reset page when filters change
   useEffect(() => {
