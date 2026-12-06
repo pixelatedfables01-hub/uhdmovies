@@ -537,85 +537,157 @@ let cachedSiteSettings: SiteSettings | null = null;
 let siteSettingsFetchPromise: Promise<SiteSettings> | null = null;
 const siteSettingsSubscribers = new Set<(s: SiteSettings) => void>();
 
+async function getActiveAuthBearerToken(): Promise<string | null> {
+  try {
+    let fbUser = getCurrentFirebaseUser();
+    if (!fbUser && typeof window !== 'undefined') {
+      const fbAuth = await getFirebaseAuthLazy();
+      fbUser = fbAuth.currentUser;
+    }
+    if (fbUser) {
+      return await fbUser.getIdToken();
+    }
+  } catch {
+    // Fallback to Supabase session token below
+  }
+
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      return session.access_token;
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+function normalizeSiteSettingsRecord(raw: any): SiteSettings {
+  if (!raw || typeof raw !== 'object') return {};
+  return {
+    adDirectLink: raw.ad_direct_link || raw.adDirectLink || '',
+    telegramLink: raw.telegram_link || raw.telegramLink || '',
+    discordLink: raw.discord_link || raw.discordLink || '',
+    facebookLink: raw.facebook_link || raw.facebookLink || '',
+    adBannerHeader: raw.ad_banner_header || raw.adBannerHeader || '',
+    adBannerHeaderMobile: raw.ad_banner_header_mobile || raw.adBannerHeaderMobile || '',
+    adBannerWatchTop: raw.ad_banner_watch_top || raw.adBannerWatchTop || '',
+    adBannerWatchTopMobile: raw.ad_banner_watch_top_mobile || raw.adBannerWatchTopMobile || '',
+    adBannerWatchBottom: raw.ad_banner_watch_bottom || raw.adBannerWatchBottom || '',
+    adBannerWatchBottomMobile: raw.ad_banner_watch_bottom_mobile || raw.adBannerWatchBottomMobile || '',
+    adBannerInFeed: raw.ad_banner_in_feed || raw.adBannerInFeed || '',
+    adBannerInFeedMobile: raw.ad_banner_in_feed_mobile || raw.adBannerInFeedMobile || '',
+    adBannerFooter: raw.ad_banner_footer || raw.adBannerFooter || '',
+    adBannerFooterMobile: raw.ad_banner_footer_mobile || raw.adBannerFooterMobile || '',
+    showAdPlaceholders:
+      typeof raw.show_ad_placeholders === 'boolean'
+        ? raw.show_ad_placeholders
+        : typeof raw.showAdPlaceholders === 'boolean'
+          ? raw.showAdPlaceholders
+          : true,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0,
+  };
+}
+
+function mergeNonEmptySettings(base: SiteSettings, overlay: SiteSettings): SiteSettings {
+  const result: SiteSettings = { ...base };
+  const stringKeys: (keyof SiteSettings)[] = [
+    'adDirectLink',
+    'telegramLink',
+    'discordLink',
+    'facebookLink',
+    'adBannerHeader',
+    'adBannerHeaderMobile',
+    'adBannerWatchTop',
+    'adBannerWatchTopMobile',
+    'adBannerWatchBottom',
+    'adBannerWatchBottomMobile',
+    'adBannerInFeed',
+    'adBannerInFeedMobile',
+    'adBannerFooter',
+    'adBannerFooterMobile',
+  ];
+  for (const key of stringKeys) {
+    if (overlay[key]) {
+      result[key] = overlay[key];
+    } else if (typeof result[key] !== 'string') {
+      result[key] = '';
+    }
+  }
+  if (typeof overlay.showAdPlaceholders === 'boolean') {
+    result.showAdPlaceholders = overlay.showAdPlaceholders;
+  } else if (typeof result.showAdPlaceholders !== 'boolean') {
+    result.showAdPlaceholders = true;
+  }
+  return result;
+}
+
 async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
   if (!force && cachedSiteSettings) return cachedSiteSettings;
   if (!force && siteSettingsFetchPromise) return siteSettingsFetchPromise;
 
   siteSettingsFetchPromise = (async () => {
-    let resolved: SiteSettings = {};
+    const [apiResult, sbResult, fsResult] = await Promise.allSettled([
+      typeof window !== 'undefined'
+        ? fetch('/api/settings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+        : Promise.resolve(null),
+      isUsingCustomSupabaseEnv
+        ? supabase.from('settings').select('*').in('id', ['global', 'global_extended_v1'])
+        : Promise.resolve(null),
+      (async () => {
+        const [dbInstance, { doc, getDoc }] = await Promise.all([
+          getFirestoreDbLazy(),
+          import('firebase/firestore'),
+        ]);
+        const snap = await getDoc(doc(dbInstance, 'settings', 'global'));
+        return snap.exists() ? snap.data() : null;
+      })(),
+    ]);
 
-    if (isUsingCustomSupabaseEnv) {
-      try {
-        const { data, error: sbError } = await supabase
-          .from('settings')
-          .select('*')
-          .eq('id', 'global')
-          .maybeSingle();
-        if (!sbError && data) {
-          resolved = {
-            ...data,
-            adDirectLink: data.ad_direct_link || data.adDirectLink || '',
-            telegramLink: data.telegram_link || data.telegramLink || '',
-            discordLink: data.discord_link || data.discordLink || '',
-            facebookLink: data.facebook_link || data.facebookLink || '',
-            adBannerHeader: data.ad_banner_header || data.adBannerHeader || '',
-            adBannerHeaderMobile: data.ad_banner_header_mobile || data.adBannerHeaderMobile || '',
-            adBannerWatchTop: data.ad_banner_watch_top || data.adBannerWatchTop || '',
-            adBannerWatchTopMobile: data.ad_banner_watch_top_mobile || data.adBannerWatchTopMobile || '',
-            adBannerWatchBottom: data.ad_banner_watch_bottom || data.adBannerWatchBottom || '',
-            adBannerWatchBottomMobile: data.ad_banner_watch_bottom_mobile || data.adBannerWatchBottomMobile || '',
-            adBannerInFeed: data.ad_banner_in_feed || data.adBannerInFeed || '',
-            adBannerInFeedMobile: data.ad_banner_in_feed_mobile || data.adBannerInFeedMobile || '',
-            adBannerFooter: data.ad_banner_footer || data.adBannerFooter || '',
-            adBannerFooterMobile: data.ad_banner_footer_mobile || data.adBannerFooterMobile || '',
-            showAdPlaceholders:
-              typeof data.show_ad_placeholders === 'boolean'
-                ? data.show_ad_placeholders
-                : typeof data.showAdPlaceholders === 'boolean'
-                  ? data.showAdPlaceholders
-                  : undefined,
-          };
+    const fsSettings: SiteSettings =
+      fsResult.status === 'fulfilled' && fsResult.value
+        ? normalizeSiteSettingsRecord(fsResult.value)
+        : {};
+
+    let sbGlobalSettings: SiteSettings = {};
+    let sbExtendedSettings: SiteSettings = {};
+    if (sbResult.status === 'fulfilled' && sbResult.value && !sbResult.value.error && Array.isArray(sbResult.value.data)) {
+      const globalRow = sbResult.value.data.find((r: any) => r.id === 'global');
+      const extendedRow = sbResult.value.data.find((r: any) => r.id === 'global_extended_v1');
+      if (globalRow) {
+        sbGlobalSettings = normalizeSiteSettingsRecord(globalRow);
+      }
+      if (extendedRow && typeof extendedRow.ad_direct_link === 'string' && extendedRow.ad_direct_link.trim().startsWith('{')) {
+        try {
+          sbExtendedSettings = normalizeSiteSettingsRecord(JSON.parse(extendedRow.ad_direct_link));
+        } catch {
+          // ignore invalid JSON fallback
         }
-      } catch {
-        // Fallback to Firestore below
       }
     }
 
-    try {
-      const [dbInstance, { doc, getDoc }] = await Promise.all([
-        getFirestoreDbLazy(),
-        import('firebase/firestore'),
-      ]);
-      const snap = await getDoc(doc(dbInstance, 'settings', 'global'));
-      if (snap.exists()) {
-        const fsData = snap.data() || {};
-        resolved = {
-          ...fsData,
-          ...resolved,
-          adDirectLink: resolved.adDirectLink || fsData.adDirectLink || '',
-          telegramLink: resolved.telegramLink || fsData.telegramLink || '',
-          discordLink: resolved.discordLink || fsData.discordLink || '',
-          facebookLink: resolved.facebookLink || fsData.facebookLink || '',
-          adBannerHeader: resolved.adBannerHeader || fsData.adBannerHeader || '',
-          adBannerHeaderMobile: resolved.adBannerHeaderMobile || fsData.adBannerHeaderMobile || '',
-          adBannerWatchTop: resolved.adBannerWatchTop || fsData.adBannerWatchTop || '',
-          adBannerWatchTopMobile: resolved.adBannerWatchTopMobile || fsData.adBannerWatchTopMobile || '',
-          adBannerWatchBottom: resolved.adBannerWatchBottom || fsData.adBannerWatchBottom || '',
-          adBannerWatchBottomMobile: resolved.adBannerWatchBottomMobile || fsData.adBannerWatchBottomMobile || '',
-          adBannerInFeed: resolved.adBannerInFeed || fsData.adBannerInFeed || '',
-          adBannerInFeedMobile: resolved.adBannerInFeedMobile || fsData.adBannerInFeedMobile || '',
-          adBannerFooter: resolved.adBannerFooter || fsData.adBannerFooter || '',
-          adBannerFooterMobile: resolved.adBannerFooterMobile || fsData.adBannerFooterMobile || '',
-          showAdPlaceholders:
-            typeof resolved.showAdPlaceholders === 'boolean'
-              ? resolved.showAdPlaceholders
-              : typeof fsData.showAdPlaceholders === 'boolean'
-                ? fsData.showAdPlaceholders
-                : true,
-        };
-      }
-    } catch {
-      // Ignore network/offline fallback errors on public settings read
+    const apiSettings: SiteSettings =
+      apiResult.status === 'fulfilled' && apiResult.value?.settings
+        ? normalizeSiteSettingsRecord(apiResult.value.settings)
+        : {};
+
+    // Start from Firestore + Supabase column baseline (preserving existing adDirectLink etc.)
+    let resolved = mergeNonEmptySettings(fsSettings, sbGlobalSettings);
+
+    // Apply timestamped sources in chronological order so explicit clears & edits always win
+    const timestampedSources = [sbExtendedSettings, apiSettings]
+      .filter((src) => typeof src.updatedAt === 'number' && src.updatedAt > 0)
+      .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+
+    for (const src of timestampedSources) {
+      resolved = {
+        ...resolved,
+        ...src,
+        adDirectLink: src.adDirectLink || resolved.adDirectLink || '',
+      };
     }
 
     if (typeof resolved.showAdPlaceholders !== 'boolean') {
@@ -682,6 +754,10 @@ export function useSiteSettings() {
 }
 
 export async function saveSiteSettings(settings: Partial<SiteSettings>) {
+  if (!cachedSiteSettings) {
+    await loadSiteSettingsOnce(false).catch(() => ({}));
+  }
+
   const merged: SiteSettings = {
     ...(cachedSiteSettings || {}),
     ...settings,
@@ -705,10 +781,38 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     showAdPlaceholders: merged.showAdPlaceholders !== false,
   };
 
+  const updatedAt = Date.now();
+  let savedToServer = false;
   let savedToFirestore = false;
   let savedToSupabase = false;
   let lastError: any = null;
 
+  // 1. Save to Next.js Server API (/api/settings) so banners work immediately across all visitors
+  if (typeof window !== 'undefined') {
+    try {
+      const token = await getActiveAuthBearerToken();
+      if (token) {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(firestorePayload),
+        });
+        if (res.ok) {
+          savedToServer = true;
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          lastError = new Error(errData?.error || `Settings API failed (HTTP ${res.status})`);
+        }
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // 2. Save to custom Supabase project if configured
   if (isUsingCustomSupabaseEnv) {
     try {
       const { error } = await supabase.from('settings').upsert({
@@ -730,17 +834,27 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
         show_ad_placeholders: firestorePayload.showAdPlaceholders,
       });
       if (error) {
-        // Fallback if Supabase table hasn't added the newer columns yet
-        const { error: legacyError } = await supabase.from('settings').upsert({
-          id: 'global',
-          ad_direct_link: firestorePayload.adDirectLink,
-        });
-        if (!legacyError) {
+        // Store full extended settings in JSON row so banners still persist even before ALTER TABLE is run
+        const [legacyGlobalRes, extendedRes] = await Promise.all([
+          supabase.from('settings').upsert({
+            id: 'global',
+            ad_direct_link: firestorePayload.adDirectLink,
+          }),
+          supabase.from('settings').upsert({
+            id: 'global_extended_v1',
+            ad_direct_link: JSON.stringify({ ...firestorePayload, updatedAt }),
+          }),
+        ]);
+        if (!extendedRes.error && !legacyGlobalRes.error) {
           savedToSupabase = true;
         } else {
-          lastError = error;
+          lastError = extendedRes.error || legacyGlobalRes.error || error;
         }
       } else {
+        await supabase.from('settings').upsert({
+          id: 'global_extended_v1',
+          ad_direct_link: JSON.stringify({ ...firestorePayload, updatedAt }),
+        });
         savedToSupabase = true;
       }
     } catch (err) {
@@ -748,6 +862,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     }
   }
 
+  // 3. Mirror to Firestore when permitted by deployed security rules
   try {
     const [dbInstance, { doc, setDoc }] = await Promise.all([
       getFirestoreDbLazy(),
@@ -757,16 +872,32 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     savedToFirestore = true;
   } catch (err: any) {
     lastError = err;
-    if (!savedToSupabase && getCurrentFirebaseUser()) {
+    // If legacy live rules only allow adDirectLink, keep adDirectLink synced when updating it
+    if (settings.adDirectLink !== undefined) {
+      try {
+        const [dbInstance, { doc, setDoc }] = await Promise.all([
+          getFirestoreDbLazy(),
+          import('firebase/firestore'),
+        ]);
+        await setDoc(
+          doc(dbInstance, 'settings', 'global'),
+          { adDirectLink: firestorePayload.adDirectLink },
+          { merge: true }
+        );
+      } catch {
+        // ignore fallback rejection
+      }
+    }
+    if (!savedToServer && !savedToSupabase && getCurrentFirebaseUser()) {
       handleFirestoreError(err, OperationType.WRITE, 'settings/global');
     }
   }
 
-  if (!savedToFirestore && !savedToSupabase) {
-    throw lastError || new Error('Failed to save settings');
+  if (!savedToServer && !savedToFirestore && !savedToSupabase) {
+    throw lastError || new Error('Failed to save settings. Please ensure you are signed in as an admin.');
   }
 
-  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...firestorePayload };
+  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...firestorePayload, updatedAt };
   siteSettingsSubscribers.forEach((cb) => cb(cachedSiteSettings!));
   return true;
 }
