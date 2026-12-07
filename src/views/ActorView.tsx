@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowLeft, Film, Tv, Clapperboard, User } from 'lucide-react';
 import { MediaItem } from '../types';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../firebase';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
+import { isOptimizableImageSrc } from '../utils/image';
 
 interface ActorViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -36,6 +38,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
   const [actorImage, setActorImage] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'MOVIE' | 'TV'>('ALL');
   const [sortBy, setSortBy] = useState<'default' | 'newest' | 'rating' | 'title'>('default');
+  const [visibleCount, setVisibleCount] = useState(24);
 
   // Query all matching movies & TV shows on the website for this actor
   useEffect(() => {
@@ -161,7 +164,17 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
     return list;
   }, [actorItems, typeFilter, sortBy]);
 
-  const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&size=256&background=222222&color=ffffff`;
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [typeFilter, sortBy, decodedName]);
+
+  const displayedItems = useMemo(
+    () => visibleItems.slice(0, visibleCount),
+    [visibleItems, visibleCount]
+  );
+
+  const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&size=256&background=222222&color=ffffff&format=png`;
+  const portraitSrc = actorImage || fallbackAvatar;
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow animate-in fade-in duration-300">
@@ -181,12 +194,18 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
 
       {/* Actor Header Card */}
       <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl p-6 md:p-8 mb-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
-        <div className="w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-[#111111] border-2 border-[#2a2a2a] shrink-0 shadow-xl">
-          <img
-            src={actorImage || fallbackAvatar}
-            alt={displayName}
-            className="w-full h-full object-cover"
-          />
+        <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-[#111111] border-2 border-[#2a2a2a] shrink-0 shadow-xl">
+          {isOptimizableImageSrc(portraitSrc) && (
+            <Image
+              src={portraitSrc}
+              alt={displayName}
+              fill
+              priority
+              sizes="(max-width: 768px) 112px, 128px"
+              referrerPolicy="no-referrer"
+              className="object-cover"
+            />
+          )}
         </div>
 
         <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-3 flex-grow">
@@ -265,15 +284,28 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
           <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : visibleItems.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-          {visibleItems.map((item) => (
-            <MovieCard
-              key={item.id}
-              item={item}
-              onClick={() => onSelectMedia(item)}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+            {displayedItems.map((item) => (
+              <MovieCard
+                key={item.id}
+                item={item}
+                onClick={() => onSelectMedia(item)}
+              />
+            ))}
+          </div>
+          {visibleCount < visibleItems.length && (
+            <div className="mt-10 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                Load More Titles ({visibleItems.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl p-12 text-center">
           <Film className="w-12 h-12 text-gray-600 mx-auto mb-3" />

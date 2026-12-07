@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Image from 'next/image';
+import { isOptimizableImageSrc, optimizeImageUrl } from '../../utils/image';
 import {
   Download,
   Search,
@@ -1316,14 +1318,20 @@ export default function TvBulkImporter({
                       #{idx + 1}
                     </span>
 
-                    <img
-                      src={show.imageUrl}
-                      alt={show.title}
-                      width={40}
-                      height={60}
-                      loading="lazy"
-                      className="w-10 h-14 object-cover rounded bg-[#222222] shrink-0"
-                    />
+                    <div className="relative w-10 h-14 rounded overflow-hidden bg-[#222222] shrink-0">
+                      {isOptimizableImageSrc(optimizeImageUrl(show.imageUrl, 'thumb')) && (
+                        <Image
+                          src={optimizeImageUrl(show.imageUrl, 'thumb')}
+                          alt={show.title}
+                          width={40}
+                          height={60}
+                          sizes="40px"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">

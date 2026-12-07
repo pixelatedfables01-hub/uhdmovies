@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Image from 'next/image';
 import { MediaCollection, MediaItem } from '../../types';
 import { X, Save, Search, Plus, Trash2, ArrowUp, ArrowDown, Film, Layers, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { isOptimizableImageSrc, optimizeImageUrl } from '../../utils/image';
 
 interface CollectionFormProps {
   initialData?: MediaCollection | null;
@@ -295,11 +297,20 @@ export default function CollectionForm({
                     className="flex items-center justify-between p-2 rounded-lg bg-[#18181b] hover:bg-[#222222] border border-white/5 cursor-pointer transition-colors group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={m.imageUrl}
-                        alt={m.title}
-                        className="w-8 h-10 object-cover rounded bg-[#222222] shrink-0"
-                      />
+                      <div className="relative w-8 h-10 rounded overflow-hidden bg-[#222222] shrink-0">
+                        {isOptimizableImageSrc(optimizeImageUrl(m.imageUrl, 'thumb')) && (
+                          <Image
+                            src={optimizeImageUrl(m.imageUrl, 'thumb')}
+                            alt={m.title}
+                            width={32}
+                            height={40}
+                            sizes="32px"
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
                       <div className="truncate">
                         <div className="text-xs font-semibold text-white truncate group-hover:text-red-400">
                           {m.title}
@@ -344,11 +355,20 @@ export default function CollectionForm({
                       <span className="text-xs font-mono font-bold text-red-500 w-5 text-center">
                         #{idx + 1}
                       </span>
-                      <img
-                        src={m.imageUrl}
-                        alt={m.title}
-                        className="w-8 h-10 object-cover rounded bg-[#222222] shrink-0"
-                      />
+                      <div className="relative w-8 h-10 rounded overflow-hidden bg-[#222222] shrink-0">
+                        {isOptimizableImageSrc(optimizeImageUrl(m.imageUrl, 'thumb')) && (
+                          <Image
+                            src={optimizeImageUrl(m.imageUrl, 'thumb')}
+                            alt={m.title}
+                            width={32}
+                            height={40}
+                            sizes="32px"
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
                       <div className="truncate">
                         <div className="text-xs font-semibold text-white truncate">
                           {m.title}

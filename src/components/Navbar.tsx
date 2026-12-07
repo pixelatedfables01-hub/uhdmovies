@@ -24,10 +24,11 @@ import {
 import { ViewState, MediaItem } from "../types";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signOutUser } from "../firebase";
 import { useAppContext } from "./MediaContext";
-import { optimizeImageUrl } from "../utils/image";
+import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 import { useTranslation } from "react-i18next";
 import FlagIcon from "./FlagIcon";
 import {
@@ -490,15 +491,18 @@ export default function Navbar({
                                 }}
                               >
                                 <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
-                                  <img
-                                    src={optimizeImageUrl(item.imageUrl, "thumb")}
-                                    alt={item.title}
-                                    width={120}
-                                    height={180}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                  />
+                                  {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, "thumb")) && (
+                                    <Image
+                                      src={optimizeImageUrl(item.imageUrl, "thumb")}
+                                      alt={item.title}
+                                      width={120}
+                                      height={180}
+                                      sizes="120px"
+                                      referrerPolicy="no-referrer"
+                                      loading="lazy"
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                    />
+                                  )}
                                   <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
                                     <Star className="w-2 h-2 fill-yellow-500 text-yellow-500" />
                                     {item.rating}
@@ -642,14 +646,15 @@ export default function Navbar({
               )}
             </button>
             <div className="flex items-center gap-2 text-sm text-gray-200 shrink-0">
-              {user.user_metadata?.avatar_url ? (
-                <img
+              {user.user_metadata?.avatar_url && isOptimizableImageSrc(user.user_metadata.avatar_url) ? (
+                <Image
                   src={user.user_metadata.avatar_url}
                   alt="User"
                   width={32}
                   height={32}
+                  sizes="32px"
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full border border-[#2a2a2a] shrink-0"
+                  className="w-8 h-8 rounded-full border border-[#2a2a2a] shrink-0 object-cover"
                 />
               ) : (
                 <div className="w-8 h-8 rounded-full bg-[#222222] border border-[#2a2a2a] flex items-center justify-center shrink-0">
@@ -928,15 +933,18 @@ export default function Navbar({
                             }}
                           >
                             <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
-                              <img
-                                src={optimizeImageUrl(item.imageUrl, "thumb")}
-                                alt={item.title}
-                                width={120}
-                                height={180}
-                                loading="lazy"
-                                decoding="async"
-                                className="w-full h-full object-cover"
-                              />
+                              {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, "thumb")) && (
+                                <Image
+                                  src={optimizeImageUrl(item.imageUrl, "thumb")}
+                                  alt={item.title}
+                                  width={120}
+                                  height={180}
+                                  sizes="120px"
+                                  referrerPolicy="no-referrer"
+                                  loading="lazy"
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
                               <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
                                 <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />
                                 {item.rating}

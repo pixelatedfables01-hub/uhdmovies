@@ -1,10 +1,15 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useAppContext } from './MediaContext';
-import HomeView from '../views/HomeView';
+import { HomeSkeleton } from './Skeletons';
 import type { MediaItem } from '../types';
+
+const HomeView = dynamic(() => import('../views/HomeView'), {
+  loading: () => <HomeSkeleton />,
+});
 
 export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { isOptimizableImageSrc } from '../utils/image';
 
 interface CastMemberProps {
   name: string;
@@ -85,8 +87,9 @@ export default function CastMember({ name }: CastMemberProps) {
     };
   }, [name, isVisible, imageUrl]);
 
-  const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&size=128`;
+  const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&size=128&format=png`;
   const actorHref = `/actor/${encodeURIComponent(name.trim())}`;
+  const avatarSrc = imageUrl || fallbackUrl;
 
   return (
     <Link
@@ -95,16 +98,19 @@ export default function CastMember({ name }: CastMemberProps) {
       className="flex flex-col items-center gap-3 shrink-0 group cursor-pointer focus:outline-none"
       title={`View all movies & TV shows with ${name}`}
     >
-      <div className="w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-red-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(220,38,38,0.35)]">
-        <img
-          src={imageUrl || fallbackUrl}
-          alt={name}
-          width={80}
-          height={80}
-          decoding="async"
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
-        />
+      <div className="relative w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-red-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(220,38,38,0.35)]">
+        {isOptimizableImageSrc(avatarSrc) && (
+          <Image
+            src={avatarSrc}
+            alt={name}
+            width={80}
+            height={80}
+            sizes="80px"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            loading="lazy"
+          />
+        )}
       </div>
       <span className="text-xs font-bold text-white group-hover:text-red-500 transition-colors text-center max-w-[80px] line-clamp-2">
         {name}

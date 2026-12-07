@@ -1,9 +1,9 @@
 'use client';
 
 import { createClient } from '@supabase/supabase-js';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { FirebaseApp } from 'firebase/app';
-import type { Firestore } from 'firebase/firestore';
+import type { Firestore, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import { MediaItem, BlogPost, MovieCollection } from './types';
 
@@ -1374,7 +1374,7 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
         .from('media')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(1000);
+        .limit(120);
       sbItems = (sbResult.data || []).map(mapSupabaseMedia);
     } catch {}
   }
@@ -1385,7 +1385,7 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
         getFirestoreDbLazy(),
         import('firebase/firestore'),
       ]);
-      const snap = await getDocs(query(collection(dbInstance, 'media'), limit(1000)));
+      const snap = await getDocs(query(collection(dbInstance, 'media'), limit(120)));
       sbItems = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
     } catch {}
   }
@@ -1632,7 +1632,7 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
 const LIGHTWEIGHT_MEDIA_COLUMNS =
   'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres, tmdbId:subtitles->>tmdbId, trailerUrl:subtitles->>trailerUrl';
 
-export function useMediaData(pageSize = 250, options?: { defer?: boolean; onDemand?: boolean }) {
+export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDemand?: boolean }) {
   const defer = Boolean(options?.defer);
   const onDemand = Boolean(options?.onDemand);
   const [data, setData] = useState<MediaItem[]>([]);
@@ -1641,12 +1641,16 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean; onDema
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const lastFirestoreDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
   const fetchMedia = useCallback(
     async (isLoadMore = false) => {
       try {
         if (isLoadMore) setLoadingMore(true);
-        else setLoading(true);
+        else {
+          setLoading(true);
+          lastFirestoreDocRef.current = null;
+        }
         setError(null);
 
         const currentPage = isLoadMore ? page + 1 : 0;
@@ -1665,13 +1669,35 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean; onDema
         let sbItems: MediaItem[] = [];
         if (sbResults.error) {
           // Fallback to Firestore if Supabase is not configured or unreachable
-          if (!isLoadMore) {
+          if (!isLoadMore || lastFirestoreDocRef.current) {
             try {
-              const [dbInstance, { collection, getDocs, query: firestoreQuery, limit: firestoreLimit }] =
-                await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
-              const snap = await getDocs(firestoreQuery(collection(dbInstance, 'media'), firestoreLimit(pageSize)));
+              const [
+                dbInstance,
+                {
+                  collection,
+                  getDocs,
+                  query: firestoreQuery,
+                  limit: firestoreLimit,
+                  orderBy: firestoreOrderBy,
+                  documentId,
+                  startAfter,
+                },
+              ] = await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
+
+              const constraints = [
+                firestoreOrderBy(documentId()),
+                ...(isLoadMore && lastFirestoreDocRef.current
+                  ? [startAfter(lastFirestoreDocRef.current)]
+                  : []),
+                firestoreLimit(pageSize),
+              ];
+              const snap = await getDocs(
+                firestoreQuery(collection(dbInstance, 'media'), ...constraints)
+              );
+              lastFirestoreDocRef.current =
+                snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
               sbItems = snap.docs.map((docSnap) => mapFirestoreMedia(docSnap.id, docSnap.data()));
-              if (hasReachableSupabaseConfig && sbItems.length === 0) {
+              if (!isLoadMore && hasReachableSupabaseConfig && sbItems.length === 0) {
                 setError(sbResults.error.message);
               }
             } catch (fsErr: any) {

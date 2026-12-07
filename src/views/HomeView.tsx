@@ -3,13 +3,16 @@
 import { ViewState, MediaItem } from '../types';
 import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
-import AdBannerSlot from '../components/AdBannerSlot';
-import { optimizeImageUrl } from '../utils/image';
+import { optimizeImageUrl, isOptimizableImageSrc } from '../utils/image';
 import { getTrendingRegionLabel } from '../i18n';
+
+const AdBannerSlot = dynamic(() => import('../components/AdBannerSlot'), { ssr: false });
 
 interface HomeViewProps {
   setCurrentView: (view: ViewState) => void;
@@ -290,15 +293,18 @@ export default function HomeView({
                                 }}
                               >
                                 <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222]">
-                                  <img
-                                    src={optimizeImageUrl(item.imageUrl, "thumb")}
-                                    alt={item.title}
-                                    width={120}
-                                    height={180}
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                    loading="lazy"
-                                    decoding="async"
-                                  />
+                                  {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, "thumb")) && (
+                                    <Image
+                                      src={optimizeImageUrl(item.imageUrl, "thumb")}
+                                      alt={item.title}
+                                      width={120}
+                                      height={180}
+                                      sizes="120px"
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                      loading="lazy"
+                                    />
+                                  )}
                                   <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-0.5 font-bold border border-[#2a2a2a]">
                                     <Star className="w-2 h-2 fill-yellow-500 text-yellow-500" aria-hidden="true" />
                                     {item.rating}

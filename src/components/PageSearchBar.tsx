@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import { Search, Star } from "lucide-react";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
+import { isOptimizableImageSrc, optimizeImageUrl } from "../utils/image";
 
 interface PageSearchBarProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -124,15 +126,18 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                     }}
                   >
                     <div className="relative aspect-[2/3] overflow-hidden rounded bg-[#222222]">
-                      <img
-                        src={item.imageUrl?.includes('image.tmdb.org/t/p/') ? item.imageUrl.replace(/\/t\/p\/(?:original|w\d+)\//, '/t/p/w185/') : item.imageUrl}
-                        alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                        width={120}
-                        height={180}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        loading="lazy"
-                        decoding="async"
-                      />
+                      {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, "thumb")) && (
+                        <Image
+                          src={optimizeImageUrl(item.imageUrl, "thumb")}
+                          alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
+                          width={120}
+                          height={180}
+                          sizes="120px"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          loading="lazy"
+                        />
+                      )}
                       <div className="absolute top-1 left-1 bg-[#1a1a1a]/95 text-white text-[9px] px-1 py-0.5 rounded flex items-center gap-1 font-bold border border-[#2a2a2a]">
                         <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" aria-hidden="true" />{" "}
                         {item.rating}

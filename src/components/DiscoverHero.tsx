@@ -238,13 +238,14 @@ export default function DiscoverHero({
                 className="flex-shrink-0 flex items-center justify-center px-2"
               >
                 <div className="relative group flex items-center justify-center min-w-[100px]">
-                  <img
+                  <Image
                     src={p.logoUrl}
                     alt={isDup ? "" : p.name}
                     width={100}
                     height={32}
+                    sizes="100px"
+                    referrerPolicy="no-referrer"
                     loading="lazy"
-                    decoding="async"
                     className={`relative z-10 h-6 lg:h-8 w-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity duration-300 ${(p as any).invert ? 'brightness-0 invert' : ''}`}
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';

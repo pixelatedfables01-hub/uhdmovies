@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { isOptimizableImageSrc, optimizeImageUrl } from '../../utils/image';
 import {
   Radio,
   Play,
@@ -544,13 +546,20 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
           <div className="divide-y divide-white/5 max-h-[420px] overflow-y-auto">
             {previewItems.map((movie) => (
               <div key={movie.tmdbId} className="flex items-center gap-4 p-4 hover:bg-white/[0.02]">
-                <img
-                  src={movie.imageUrl}
-                  alt={movie.title}
-                  width={40}
-                  height={60}
-                  className="w-10 h-14 object-cover rounded bg-[#222222] shrink-0"
-                />
+                <div className="relative w-10 h-14 rounded overflow-hidden bg-[#222222] shrink-0">
+                  {isOptimizableImageSrc(optimizeImageUrl(movie.imageUrl, 'thumb')) && (
+                    <Image
+                      src={optimizeImageUrl(movie.imageUrl, 'thumb')}
+                      alt={movie.title}
+                      width={40}
+                      height={60}
+                      sizes="40px"
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-white text-sm">{movie.title}</span>
@@ -628,13 +637,20 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
           <div className="divide-y divide-white/5 max-h-[420px] overflow-y-auto">
             {syncState.history.map((item) => (
               <div key={`${item.id}-${item.addedAt}`} className="flex items-center gap-4 p-4">
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  width={36}
-                  height={54}
-                  className="w-9 h-12 object-cover rounded bg-[#222222] shrink-0"
-                />
+                <div className="relative w-9 h-12 rounded overflow-hidden bg-[#222222] shrink-0">
+                  {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, 'thumb')) && (
+                    <Image
+                      src={optimizeImageUrl(item.imageUrl, 'thumb')}
+                      alt={item.title}
+                      width={36}
+                      height={54}
+                      sizes="36px"
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-white text-sm truncate">{item.title}</span>

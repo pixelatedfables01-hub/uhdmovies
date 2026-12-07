@@ -58,7 +58,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/watchlist') ||
     pathname.startsWith('/my-list');
 
-  const { data: customMedia, hasMore, loadMore, loadingMore, refresh, ensureLoaded } = useMediaData(250, {
+  const { data: customMedia, hasMore, loadMore, loadingMore, refresh, ensureLoaded } = useMediaData(48, {
     defer: isPreloadedCatalogRoute,
     onDemand: isWatchDetailRoute,
   });

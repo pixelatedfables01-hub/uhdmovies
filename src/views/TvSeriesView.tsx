@@ -1,16 +1,20 @@
 'use client';
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import SectionHeader from "../components/SectionHeader";
 import MovieCard from "../components/MovieCard";
-import HeroCarousel from "../components/HeroCarousel";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import SEO from "../components/SEO";
-import AdBannerSlot from "../components/AdBannerSlot";
 import { compareMediaByReleaseDateDesc } from "../firebase";
+
+const HeroCarousel = dynamic(() => import("../components/HeroCarousel"), {
+  loading: () => <div className="w-full h-[280px] sm:h-[360px] rounded-xl bg-[#1a1a1a] border border-white/5 animate-pulse" />,
+});
+const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), { ssr: false });
 
 interface TvSeriesViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -107,6 +111,9 @@ export default function TvSeriesView({
 
   const paginate = (pageNumber: number) => {
     setCurrentPage(pageNumber);
+    if (pageNumber >= totalPages && hasMore && loadMore && !loadingMore) {
+      loadMore();
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -363,6 +370,20 @@ export default function TvSeriesView({
             className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
           >
             {t("discover.next", "Next")}
+          </button>
+        </div>
+      )}
+
+      {hasMore && loadMore && (
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+          >
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-red-500" />}
+            {loadingMore ? t("discover.loading_more", "Loading more titles...") : t("tv.load_more", "Load More TV Shows")}
           </button>
         </div>
       )}

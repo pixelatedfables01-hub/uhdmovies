@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { MediaCollection } from '../../types';
 import { Layers, Plus, Search, Edit2, Trash2, ExternalLink, Sparkles, Film } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { isOptimizableImageSrc, optimizeImageUrl } from '../../utils/image';
 
 interface CollectionListProps {
   collections: MediaCollection[];
@@ -97,12 +99,18 @@ export default function CollectionList({
                 <tr key={col.id} className="hover:bg-white/5 transition-colors">
                   {/* Thumbnail */}
                   <td className="py-3 px-4">
-                    <div className="w-16 h-10 rounded-lg overflow-hidden bg-[#222222] border border-white/10">
-                      <img
-                        src={col.backdropUrl || col.posterUrl}
-                        alt={col.title}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-[#222222] border border-white/10">
+                      {isOptimizableImageSrc(optimizeImageUrl(col.backdropUrl || col.posterUrl, 'thumb')) && (
+                        <Image
+                          src={optimizeImageUrl(col.backdropUrl || col.posterUrl, 'thumb')}
+                          alt={col.title}
+                          fill
+                          sizes="64px"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="object-cover"
+                        />
+                      )}
                     </div>
                   </td>
 

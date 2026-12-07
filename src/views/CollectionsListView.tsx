@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Layers, Film, Search, Sparkles, ChevronRight, Play } from 'lucide-react';
 import { MediaItem, MediaCollection } from '../types';
 import { useCollections } from '../services/collections';
 import SEO from '../components/SEO';
+import { isOptimizableImageSrc, optimizeImageUrl } from '../utils/image';
 
 interface CollectionsListViewProps {
   onSelectMedia: (item: MediaItem) => void;
@@ -16,6 +18,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
   const { collections, loading } = useCollections();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [visibleCount, setVisibleCount] = useState<number>(12);
 
   // Extract categories
   const categories = useMemo(() => {
@@ -43,6 +46,15 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
       return matchCat && matchQuery;
     });
   }, [collections, selectedCategory, searchQuery]);
+
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [selectedCategory, searchQuery]);
+
+  const displayedCollections = useMemo(
+    () => filteredCollections.slice(0, visibleCount),
+    [filteredCollections, visibleCount]
+  );
 
   // Helper to get preview posters for a collection
   const getCollectionPreviewMedia = (col: MediaCollection): MediaItem[] => {
@@ -100,11 +112,17 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
       {featuredCollection && selectedCategory === 'All' && !searchQuery.trim() && (
         <div className="relative rounded-3xl overflow-hidden mb-12 border border-white/10 shadow-2xl group">
           <div className="absolute inset-0 z-0">
-            <img
-              src={featuredCollection.backdropUrl || featuredCollection.posterUrl}
-              alt={featuredCollection.title}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.4]"
-            />
+            {isOptimizableImageSrc(optimizeImageUrl(featuredCollection.backdropUrl || featuredCollection.posterUrl, 'hero')) && (
+              <Image
+                src={optimizeImageUrl(featuredCollection.backdropUrl || featuredCollection.posterUrl, 'hero')}
+                alt={featuredCollection.title}
+                fill
+                priority
+                sizes="(max-width: 1280px) 100vw, 1280px"
+                referrerPolicy="no-referrer"
+                className="object-cover group-hover:scale-105 transition-transform duration-700 brightness-[0.4]"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/70 to-transparent" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#111111] via-[#111111]/60 to-transparent" />
           </div>
@@ -166,85 +184,112 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
           <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : filteredCollections.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCollections.map((col) => {
-            const previewMedia = getCollectionPreviewMedia(col);
-            return (
-              <Link
-                key={col.id}
-                href={`/collections/${col.slug}`}
-                className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-red-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-red-950/30 hover:-translate-y-1"
-              >
-                {/* Backdrop Cover */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#222222]">
-                  <img
-                    src={col.backdropUrl || col.posterUrl}
-                    alt={col.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#161618] via-[#161618]/30 to-transparent" />
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {displayedCollections.map((col) => {
+              const previewMedia = getCollectionPreviewMedia(col);
+              const coverSrc = optimizeImageUrl(col.backdropUrl || col.posterUrl, 'hero');
+              return (
+                <Link
+                  key={col.id}
+                  href={`/collections/${col.slug}`}
+                  className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-red-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-red-950/30 hover:-translate-y-1"
+                >
+                  {/* Backdrop Cover */}
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#222222]">
+                    {isOptimizableImageSrc(coverSrc) && (
+                      <Image
+                        src={coverSrc}
+                        alt={col.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 400px"
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#161618] via-[#161618]/30 to-transparent" />
 
-                  {col.category && (
-                    <div className="absolute top-3 left-3 bg-[#111111]/80 backdrop-blur-md text-red-400 border border-white/10 text-[10px] font-black uppercase px-2.5 py-1 rounded-md">
-                      {col.category}
-                    </div>
-                  )}
+                    {col.category && (
+                      <div className="absolute top-3 left-3 bg-[#111111]/80 backdrop-blur-md text-red-400 border border-white/10 text-[10px] font-black uppercase px-2.5 py-1 rounded-md">
+                        {col.category}
+                      </div>
+                    )}
 
-                  {col.featured && (
-                    <div className="absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
-                      <Sparkles className="w-2.5 h-2.5" />
-                      Featured
-                    </div>
-                  )}
-                </div>
-
-                {/* Content Info */}
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold text-white group-hover:text-red-400 transition-colors line-clamp-1 mb-2">
-                      {col.title}
-                    </h3>
-                    <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed mb-4">
-                      {col.description}
-                    </p>
-                  </div>
-
-                  {/* Preview poster thumbnails */}
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-                      <span className="font-semibold flex items-center gap-1.5 text-gray-300">
-                        <Film className="w-3.5 h-3.5 text-red-500" />
-                        {col.itemIds?.length > 0 ? `${col.itemIds.length} Titles` : 'Curated Titles'}
-                      </span>
-                      <span className="text-red-400 group-hover:translate-x-1 transition-transform flex items-center gap-0.5 font-bold">
-                        View Saga <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-
-                    {previewMedia.length > 0 && (
-                      <div className="flex items-center gap-2 pt-2 border-t border-[#2a2a2a]/60">
-                        {previewMedia.map((m) => (
-                          <div
-                            key={m.id}
-                            className="w-12 h-16 rounded-md overflow-hidden bg-[#222222] shrink-0 border border-white/5"
-                          >
-                            <img
-                              src={m.imageUrl}
-                              alt={m.title}
-                              className="w-full h-full object-cover"
-                              loading="lazy"
-                            />
-                          </div>
-                        ))}
+                    {col.featured && (
+                      <div className="absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Featured
                       </div>
                     )}
                   </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+
+                  {/* Content Info */}
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-lg font-bold text-white group-hover:text-red-400 transition-colors line-clamp-1 mb-2">
+                        {col.title}
+                      </h3>
+                      <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed mb-4">
+                        {col.description}
+                      </p>
+                    </div>
+
+                    {/* Preview poster thumbnails */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
+                        <span className="font-semibold flex items-center gap-1.5 text-gray-300">
+                          <Film className="w-3.5 h-3.5 text-red-500" />
+                          {col.itemIds?.length > 0 ? `${col.itemIds.length} Titles` : 'Curated Titles'}
+                        </span>
+                        <span className="text-red-400 group-hover:translate-x-1 transition-transform flex items-center gap-0.5 font-bold">
+                          View Saga <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+
+                      {previewMedia.length > 0 && (
+                        <div className="flex items-center gap-2 pt-2 border-t border-[#2a2a2a]/60">
+                          {previewMedia.map((m) => {
+                            const thumbSrc = optimizeImageUrl(m.imageUrl, 'thumb');
+                            return (
+                              <div
+                                key={m.id}
+                                className="relative w-12 h-16 rounded-md overflow-hidden bg-[#222222] shrink-0 border border-white/5"
+                              >
+                                {isOptimizableImageSrc(thumbSrc) && (
+                                  <Image
+                                    src={thumbSrc}
+                                    alt={m.title}
+                                    fill
+                                    sizes="48px"
+                                    referrerPolicy="no-referrer"
+                                    loading="lazy"
+                                    className="object-cover"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          {visibleCount < filteredCollections.length && (
+            <div className="mt-10 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 12)}
+                className="px-6 py-3 rounded-xl bg-[#18181b] hover:bg-[#222222] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                Load More Collections ({filteredCollections.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="text-center py-16 bg-[#161618] border border-[#2a2a2a] rounded-2xl p-8">
           <Layers className="w-12 h-12 text-gray-600 mx-auto mb-3" />

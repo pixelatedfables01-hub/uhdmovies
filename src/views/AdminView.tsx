@@ -1,22 +1,24 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useMediaData, supabaseProjectHost } from '../firebase';
 import { useCollections } from '../services/collections';
 import { useAppContext } from '../components/MediaContext';
+import { SectionSpinner } from '../components/Skeletons';
 import { MediaItem, MediaCollection } from '../types';
 import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers, Database, RefreshCw, Sparkles, Radio, Clapperboard } from 'lucide-react';
 
-import DashboardOverview from '../components/admin/DashboardOverview';
-import MediaList from '../components/admin/MediaList';
-import MediaForm from '../components/admin/MediaForm';
-import ReportList from '../components/admin/ReportList';
-import AdminSettings from '../components/admin/AdminSettings';
-import CollectionList from '../components/admin/CollectionList';
-import CollectionForm from '../components/admin/CollectionForm';
-import BulkImporter from '../components/admin/BulkImporter';
-import TvBulkImporter from '../components/admin/TvBulkImporter';
-import AutoReleaseSync from '../components/admin/AutoReleaseSync';
+const DashboardOverview = dynamic(() => import('../components/admin/DashboardOverview'), { ssr: false, loading: () => <SectionSpinner label="Loading overview..." /> });
+const MediaList = dynamic(() => import('../components/admin/MediaList'), { ssr: false, loading: () => <SectionSpinner label="Loading media list..." /> });
+const MediaForm = dynamic(() => import('../components/admin/MediaForm'), { ssr: false, loading: () => <SectionSpinner label="Loading media editor..." /> });
+const ReportList = dynamic(() => import('../components/admin/ReportList'), { ssr: false, loading: () => <SectionSpinner label="Loading reports..." /> });
+const AdminSettings = dynamic(() => import('../components/admin/AdminSettings'), { ssr: false, loading: () => <SectionSpinner label="Loading settings..." /> });
+const CollectionList = dynamic(() => import('../components/admin/CollectionList'), { ssr: false, loading: () => <SectionSpinner label="Loading collections..." /> });
+const CollectionForm = dynamic(() => import('../components/admin/CollectionForm'), { ssr: false, loading: () => <SectionSpinner label="Loading collection editor..." /> });
+const BulkImporter = dynamic(() => import('../components/admin/BulkImporter'), { ssr: false, loading: () => <SectionSpinner label="Loading bulk importer..." /> });
+const TvBulkImporter = dynamic(() => import('../components/admin/TvBulkImporter'), { ssr: false, loading: () => <SectionSpinner label="Loading TV bulk importer..." /> });
+const AutoReleaseSync = dynamic(() => import('../components/admin/AutoReleaseSync'), { ssr: false, loading: () => <SectionSpinner label="Loading auto-release sync..." /> });
 
 type AdminTab = 'dashboard' | 'movies' | 'tv' | 'bulk-import' | 'tv-bulk-import' | 'auto-releases' | 'collections' | 'reports' | 'settings';
 
@@ -29,7 +31,15 @@ export default function AdminView() {
   const [isAddingCollection, setIsAddingCollection] = useState(false);
 
   const { refreshMedia } = useAppContext();
-  const { data: media, loading, error: mediaError, refresh: refreshAdminMedia } = useMediaData(1000);
+  const {
+    data: media,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMore,
+    error: mediaError,
+    refresh: refreshAdminMedia,
+  } = useMediaData(50);
   const {
     collections,
     loading: collectionsLoading,
@@ -91,6 +101,9 @@ export default function AdminView() {
           <MediaList
             media={media}
             typeFilter="MOVIE"
+            hasMore={hasMore}
+            loadMore={loadMore}
+            loadingMore={loadingMore}
             onEdit={(item) => setEditingItem(item)}
             onAddNew={() => {
               setAddingType('MOVIE');
@@ -109,6 +122,9 @@ export default function AdminView() {
           <MediaList
             media={media}
             typeFilter="TV"
+            hasMore={hasMore}
+            loadMore={loadMore}
+            loadingMore={loadingMore}
             onEdit={(item) => setEditingItem(item)}
             onAddNew={() => {
               setAddingType('TV');

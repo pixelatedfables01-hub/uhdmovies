@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DiscoverPageClient } from "@/components/RouteWrappers";
+import { CatalogSkeleton } from "@/components/Skeletons";
 import { fetchCatalogInitialMedia } from "@/lib/server-media";
 
 export const revalidate = 60;
@@ -19,7 +21,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/discover" },
 };
 
-export default async function DiscoverPage() {
+async function DiscoverContent() {
   const initialMedia = await fetchCatalogInitialMedia();
   return <DiscoverPageClient initialMedia={initialMedia} />;
+}
+
+export default function DiscoverPage() {
+  return (
+    <Suspense fallback={<CatalogSkeleton withHero />}>
+      <DiscoverContent />
+    </Suspense>
+  );
 }

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useMemo } from "react";
+import Image from "next/image";
 import { MediaItem } from "../../types";
 import { Film, Tv, PlayCircle, TrendingUp } from "lucide-react";
+import { isOptimizableImageSrc, optimizeImageUrl } from "../../utils/image";
 
 interface DashboardOverviewProps {
   media: MediaItem[];
@@ -96,11 +98,20 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
                   className="border-b border-white/5 hover:bg-white/5 transition-colors"
                 >
                   <td className="p-4 flex items-center gap-3">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-10 h-10 rounded object-cover"
-                    />
+                    <div className="relative w-10 h-10 rounded overflow-hidden bg-gray-800 shrink-0">
+                      {isOptimizableImageSrc(optimizeImageUrl(item.imageUrl, "thumb")) && (
+                        <Image
+                          src={optimizeImageUrl(item.imageUrl, "thumb")}
+                          alt={item.title}
+                          width={40}
+                          height={40}
+                          sizes="40px"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="w-10 h-10 rounded object-cover"
+                        />
+                      )}
+                    </div>
                     <span className="font-medium text-white">{item.title}</span>
                   </td>
                   <td className="p-4">

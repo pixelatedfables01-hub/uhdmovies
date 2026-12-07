@@ -6,24 +6,27 @@ import { useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useAppContext } from './MediaContext';
 import { hydrateSiteSettingsCache, type SiteSettings } from '../firebase';
+import {
+  HomeSkeleton,
+  CatalogSkeleton,
+  AdminSkeleton,
+  WatchlistSkeleton,
+  WatchSkeleton,
+  CollectionsSkeleton,
+  ActorSkeleton,
+} from './Skeletons';
 import type { MediaItem } from '../types';
 
-const RouteFallback = () => (
-  <div className="flex-grow flex items-center justify-center min-h-[50vh]">
-    <div className="w-12 h-12 border-4 border-[#2a2a2a] border-t-transparent rounded-full animate-spin" />
-  </div>
-);
-
-const HomeView = dynamic(() => import('../views/HomeView'), { loading: RouteFallback });
-const DiscoverView = dynamic(() => import('../views/DiscoverView'), { loading: RouteFallback });
-const MoviesView = dynamic(() => import('../views/MoviesView'), { loading: RouteFallback });
-const TvSeriesView = dynamic(() => import('../views/TvSeriesView'), { loading: RouteFallback });
-const AdminView = dynamic(() => import('../views/AdminView'), { ssr: false, loading: RouteFallback });
-const WatchlistView = dynamic(() => import('../views/WatchlistView'), { ssr: false, loading: RouteFallback });
-const WatchView = dynamic(() => import('../views/WatchView'), { loading: RouteFallback });
-const CollectionsListView = dynamic(() => import('../views/CollectionsListView'), { loading: RouteFallback });
-const CollectionDetailView = dynamic(() => import('../views/CollectionDetailView'), { loading: RouteFallback });
-const ActorView = dynamic(() => import('../views/ActorView'), { loading: RouteFallback });
+const HomeView = dynamic(() => import('../views/HomeView'), { loading: () => <HomeSkeleton /> });
+const DiscoverView = dynamic(() => import('../views/DiscoverView'), { loading: () => <CatalogSkeleton withHero /> });
+const MoviesView = dynamic(() => import('../views/MoviesView'), { loading: () => <CatalogSkeleton withHero /> });
+const TvSeriesView = dynamic(() => import('../views/TvSeriesView'), { loading: () => <CatalogSkeleton withHero /> });
+const AdminView = dynamic(() => import('../views/AdminView'), { ssr: false, loading: () => <AdminSkeleton /> });
+const WatchlistView = dynamic(() => import('../views/WatchlistView'), { ssr: false, loading: () => <WatchlistSkeleton /> });
+const WatchView = dynamic(() => import('../views/WatchView'), { loading: () => <WatchSkeleton /> });
+const CollectionsListView = dynamic(() => import('../views/CollectionsListView'), { loading: () => <CollectionsSkeleton /> });
+const CollectionDetailView = dynamic(() => import('../views/CollectionDetailView'), { loading: () => <CollectionsSkeleton /> });
+const ActorView = dynamic(() => import('../views/ActorView'), { loading: () => <ActorSkeleton /> });
 
 export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();

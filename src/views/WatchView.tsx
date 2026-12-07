@@ -8,6 +8,7 @@ import {
   Plus,
   Check,
   Share2,
+  Heart,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -22,7 +23,6 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import MovieCard from "../components/MovieCard";
 import SocialAlertLinks from "../components/SocialAlertLinks";
-import AdBannerSlot from "../components/AdBannerSlot";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 
 const CustomVideoPlayer = dynamic(() => import("../components/CustomVideoPlayer"), {
@@ -35,6 +35,18 @@ const CustomVideoPlayer = dynamic(() => import("../components/CustomVideoPlayer"
 });
 
 const ShareModal = dynamic(() => import("../components/ShareModal"), {
+  ssr: false,
+});
+
+const ReportModal = dynamic(() => import("../components/ReportModal"), {
+  ssr: false,
+});
+
+const CastMember = dynamic(() => import("../components/CastMember"), {
+  loading: () => <div className="w-20 h-24 rounded-xl bg-[#222222] shrink-0 animate-pulse" />,
+});
+
+const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), {
   ssr: false,
 });
 
@@ -92,8 +104,6 @@ interface WatchViewProps {
   onSelectMedia?: (item: MediaItem) => void;
 }
 
-import CastMember from "../components/CastMember";
-
 export default function WatchView({
   item: propItem,
   initialRelated = [],
@@ -106,6 +116,7 @@ export default function WatchView({
   const router = useRouter();
   const [item, setItem] = useState<MediaItem | null>(propItem);
   const [loading, setLoading] = useState(!propItem);
+  const [isLiked, setIsLiked] = useState(false);
   const { settings } = useSiteSettings(initialSettings);
 
   useEffect(() => {
@@ -834,7 +845,7 @@ export default function WatchView({
         />
       )}
 
-      <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
+      <div className="px-3 py-4 sm:p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
         {/* Breadcrumb Navigation */}
         <Breadcrumbs 
           items={[
@@ -848,20 +859,23 @@ export default function WatchView({
           ]}
         />
 
-        <div className="w-full max-w-6xl flex flex-col gap-6">
+        <div className="w-full max-w-6xl flex flex-col gap-4 sm:gap-6">
         {/* Action bar above player */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           {/* Series Only */}
           {isSeries ? (
-            <div className="flex gap-4">
+            <div className="flex gap-2.5 sm:gap-4">
               <button
                 onClick={onBack}
                 aria-label="Go Back"
-                className="bg-red-700/80 hover:bg-red-600 w-10 h-10 rounded flex items-center justify-center transition-colors"
+                className="bg-red-700/80 hover:bg-red-600 min-w-[44px] min-h-[44px] sm:w-10 sm:h-10 rounded flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronLeft className="text-white w-5 h-5" />
               </button>
-              <button className="bg-red-700 hover:bg-red-600 text-white px-6 py-2 rounded font-semibold text-sm transition-colors">
+              <button
+                onClick={onBack}
+                className="bg-red-700 hover:bg-red-600 text-white px-5 py-2 min-h-[44px] sm:min-h-0 rounded font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
+              >
                 Series Home
               </button>
             </div>
@@ -871,9 +885,9 @@ export default function WatchView({
         {/* Top Banner Ad Slot */}
         <AdBannerSlot slot="watchTop" settings={settings} />
 
-        {/* Video Player Area */}
+        {/* Video Player Area (full-bleed width on mobile phones, rounded card on sm+) */}
         <div 
-          className="w-full bg-black border border-[#2a2a2a] rounded-xl relative overflow-hidden flex items-center justify-center group"
+          className="-mx-3 w-[calc(100%+1.5rem)] sm:mx-0 sm:w-full bg-black border-y sm:border border-[#2a2a2a] rounded-none sm:rounded-xl relative overflow-hidden flex items-center justify-center group touch-manipulation"
           style={{
             aspectRatio: aspectRatio === "auto" || aspectRatio === "stretch" ? "16/9" : aspectRatio.replace(":", "/"),
           }}
@@ -970,12 +984,12 @@ export default function WatchView({
                 )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/45"></div>
 
-              <div className="relative z-10 flex flex-col items-center gap-6">
+              <div className="relative z-10 flex flex-col items-center gap-3 sm:gap-6 px-4">
                 {item.isUpcoming && !currentVideoUrl ? (
-                  <div className="flex flex-col items-center gap-4 bg-black/60 px-8 py-6 rounded-2xl border border-yellow-500/30 backdrop-blur-md shadow-[0_0_50px_rgba(234,179,8,0.15)] max-w-sm text-center">
-                    <span className="text-yellow-500 font-bold uppercase tracking-widest text-sm">UPCOMING</span>
-                    <p className="text-white font-black text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</p>
-                    <p className="text-gray-400 text-sm">
+                  <div className="flex flex-col items-center gap-2 sm:gap-4 bg-black/70 px-5 py-4 sm:px-8 sm:py-6 rounded-2xl border border-yellow-500/30 backdrop-blur-md shadow-[0_0_50px_rgba(234,179,8,0.15)] max-w-sm text-center">
+                    <span className="text-yellow-500 font-bold uppercase tracking-widest text-xs sm:text-sm">UPCOMING</span>
+                    <p className="text-white font-black text-lg sm:text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</p>
+                    <p className="text-gray-400 text-xs sm:text-sm">
                       Check back later when it's officially released!
                     </p>
                   </div>
@@ -984,15 +998,15 @@ export default function WatchView({
                     <button
                       onClick={handlePlay}
                       aria-label="Play Video"
-                      className="w-20 h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                      className="w-16 h-16 sm:w-20 sm:h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 active:scale-95 shadow-[0_0_30px_rgba(255,255,255,0.3)] cursor-pointer"
                     >
-                      <Play className="fill-black w-8 h-8 ml-1" />
+                      <Play className="fill-black w-7 h-7 sm:w-8 sm:h-8 ml-1" />
                     </button>
                     
                     {videoUrls.length > 1 && (
-                      <div className="flex items-center gap-3 bg-black/60 px-4 py-2 rounded-lg border border-white/10 backdrop-blur-sm flex-wrap justify-center">
-                        <span className="text-gray-300 font-medium text-sm">Quality:</span>
-                        <div className="flex gap-2">
+                      <div className="flex items-center gap-2 sm:gap-3 bg-black/70 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg border border-white/10 backdrop-blur-sm flex-wrap justify-center max-w-full">
+                        <span className="text-gray-300 font-medium text-xs sm:text-sm">Quality:</span>
+                        <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
                           {videoUrls.map((url: string, idx: number) => {
                             let label = `Source ${idx + 1}`;
                             if (url.toLowerCase().includes('1080')) label = '1080p';
@@ -1004,7 +1018,7 @@ export default function WatchView({
                               <button 
                                 key={idx} 
                                 onClick={() => setSelectedVideoIndex(idx)}
-                                className={`px-3 py-1.5 rounded font-bold text-sm transition-colors border ${selectedVideoIndex === idx ? 'bg-red-600 text-white border-red-600' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
+                                className={`px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded font-bold text-xs sm:text-sm transition-colors border cursor-pointer ${selectedVideoIndex === idx ? 'bg-red-600 text-white border-red-600' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
                               >
                                 {label}
                               </button>
@@ -1022,10 +1036,10 @@ export default function WatchView({
         </div>
 
         {/* Player Selection */}
-        <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 bg-black/40 border border-[#2a2a2a] rounded-lg mt-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-gray-400 text-sm font-medium">Having trouble? Try another server.</span>
-            <div className="flex flex-wrap gap-2">
+        <div className="w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 sm:gap-4 p-3 sm:py-4 sm:px-3 bg-black/40 border border-[#2a2a2a] rounded-lg mt-1 sm:mt-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full">
+            <span className="text-gray-400 text-xs sm:text-sm font-medium shrink-0">Having trouble? Try another server.</span>
+            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 sm:pb-0 hide-scrollbar w-full sm:w-auto">
               {playersData.map((player, index) => {
                 const isActive =
                   activeServerUrl === player.url ||
@@ -1056,7 +1070,7 @@ export default function WatchView({
                       setActiveServerUrl(player.url);
                       setIsPlaying(true);
                     }}
-                    className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border flex items-center gap-1.5 ${
+                    className={`px-3.5 sm:px-4 py-2 min-h-[42px] sm:min-h-0 rounded-lg font-bold text-xs sm:text-sm transition-all border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 ${
                       isActive
                         ? isEmbedServer
                           ? 'bg-red-600 text-white border-red-500 shadow-[0_0_15px_rgba(220,38,38,0.35)]'
@@ -1083,10 +1097,10 @@ export default function WatchView({
         <AdBannerSlot slot="watchBottom" settings={settings} className="my-2" />
 
         {/* Below Player Actions */}
-        <div className="flex justify-between items-center py-2 mb-4">
+        <div className="flex justify-between items-center py-1 sm:py-2 mb-2 sm:mb-4 gap-2">
           <button 
             onClick={() => setIsReportModalOpen(true)}
-            className="bg-red-900/60 hover:bg-red-900/80 hover:shadow-[0_0_15px_rgba(220,38,38,0.3)] text-white font-medium px-4 py-2 rounded flex items-center gap-2 transition-all duration-300 text-sm hover:scale-[1.05]"
+            className="bg-red-900/60 hover:bg-red-900/80 hover:shadow-[0_0_15px_rgba(220,38,38,0.3)] text-white font-medium px-4 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 transition-all duration-300 text-sm hover:scale-[1.05] cursor-pointer whitespace-nowrap"
           >
             <Flag className="w-4 h-4" /> Report
           </button>
@@ -1094,7 +1108,7 @@ export default function WatchView({
           <div className="flex gap-2">
             <button 
               onClick={handleShare}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap"
             >
               <Share2 className="w-4 h-4" /> Share
             </button>
@@ -1102,14 +1116,14 @@ export default function WatchView({
         </div>
 
         {/* Unified Details Hero Card */}
-        <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
-          <div className="w-40 sm:w-56 aspect-[2/3] shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-[#141414]">
+        <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 sm:p-6 md:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 mb-8">
+          <div className="w-36 sm:w-56 aspect-[2/3] shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-[#141414]">
             {isOptimizableImageSrc(detailsPosterSrc) && (
               <Image
                 src={detailsPosterSrc}
                 alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
                 fill
-                sizes="(max-width: 640px) 160px, 224px"
+                sizes="(max-width: 640px) 144px, 224px"
                 referrerPolicy="no-referrer"
                 loading="lazy"
                 className="object-cover rounded-lg"
@@ -1117,10 +1131,10 @@ export default function WatchView({
             )}
           </div>
           <div className="flex flex-col max-w-3xl w-full">
-            <div className="flex items-center gap-4 mb-2 flex-wrap">
-              <h1 className="text-4xl text-white font-bold">
+            <div className="flex items-center gap-3 sm:gap-4 mb-2 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl text-white font-bold">
                 {item.title}{" "}
-                <span className="text-gray-400 text-3xl">({item.year})</span>
+                <span className="text-gray-400 text-xl sm:text-2xl md:text-3xl">({item.year})</span>
               </h1>
               {isPlaying && (
                 <span className="flex items-center gap-2 bg-[#222222] text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-red-500/50 shadow-[0_0_15px_rgba(220,38,38,0.4)] uppercase tracking-wider">
@@ -1198,7 +1212,7 @@ export default function WatchView({
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-3 sm:gap-4 mb-8">
+            <div className="flex flex-wrap gap-2.5 sm:gap-4 mb-6 sm:mb-8">
               <button 
                 onClick={() => {
                   handleAdClick();
@@ -1210,23 +1224,31 @@ export default function WatchView({
                     alert("No trailer available for this item.");
                   }
                 }}
-                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-gray-500 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] text-white px-4 sm:px-6 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4" /> Trailer
               </button>
-              <button className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-pink-500/50 hover:shadow-[0_0_15px_rgba(236,72,153,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]">
-                <svg
-                  className="w-4 h-4 fill-white flex-shrink-0 group-hover:fill-pink-500 transition-colors duration-300"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                </svg>
-                Like
+              <button
+                onClick={() => {
+                  setIsLiked((prev) => {
+                    const next = !prev;
+                    if (next) toast.success("Liked!");
+                    return next;
+                  });
+                }}
+                className={`border text-white px-4 sm:px-6 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap ${
+                  isLiked
+                    ? "bg-pink-600/20 border-pink-500/60 text-pink-300"
+                    : "bg-[#1a1a1a] hover:bg-black border-[#2a2a2a] hover:border-pink-500/50 hover:shadow-[0_0_15px_rgba(236,72,153,0.2)]"
+                }`}
+              >
+                <Heart className={`w-4 h-4 transition-colors ${isLiked ? "fill-pink-500 text-pink-500" : ""}`} />
+                {isLiked ? "Liked" : "Like"}
               </button>
               <button
                 onClick={handleAddToWatchlist}
                 disabled={isAdding}
-                className={`border text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] ${
+                className={`border text-white px-4 sm:px-6 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap ${
                   isAdded
                     ? "bg-red-700 hover:bg-red-600 border-red-600 shadow-[0_0_15px_rgba(220,38,38,0.4)]"
                     : "bg-[#1a1a1a] hover:bg-black border-[#2a2a2a] hover:border-red-500/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)]"
@@ -1242,7 +1264,7 @@ export default function WatchView({
               </button>
               <button
                 onClick={handleShare}
-                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-6 py-2 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05]"
+                className="bg-[#1a1a1a] hover:bg-black border border-[#2a2a2a] hover:border-blue-500/50 hover:shadow-[0_0_15px_rgba(59,130,246,0.2)] text-white px-4 sm:px-6 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap"
               >
                 <Share2 className="w-4 h-4" /> Share
               </button>
@@ -1421,64 +1443,17 @@ export default function WatchView({
 
       {/* Report Modal */}
       {isReportModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#111111] border border-[#2a2a2a] rounded-xl w-full max-w-md p-6 flex flex-col gap-6 animate-in zoom-in-95">
-            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <Flag className="w-5 h-5 text-red-600" />
-              Report Content
-            </h3>
-            <p className="text-sm text-gray-400">
-              Please let us know why you are reporting this content.
-            </p>
-
-            <form onSubmit={handleReportSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                {[
-                  "Broken video/audio",
-                  "Inappropriate content",
-                  "Spam or misleading",
-                  "Copyright violation",
-                  "Other",
-                ].map((reason) => (
-                  <label
-                    key={reason}
-                    className="flex items-center gap-3 p-3 rounded-lg border border-[#2a2a2a] cursor-pointer hover:bg-[#1a1a1a] transition-colors"
-                  >
-                    <input
-                      type="radio"
-                      name="reportReason"
-                      value={reason}
-                      checked={reportReason === reason}
-                      onChange={(e) => setReportReason(e.target.value)}
-                      className="accent-red-600"
-                    />
-                    <span className="text-white text-sm">{reason}</span>
-                  </label>
-                ))}
-              </div>
-
-              <div className="flex gap-3 justify-end mt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsReportModalOpen(false);
-                    setReportReason("");
-                  }}
-                  className="px-4 py-2 rounded font-medium text-gray-400 hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!reportReason || isSubmittingReport}
-                  className="bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white px-6 py-2 rounded font-medium transition-colors"
-                >
-                  {isSubmittingReport ? "Submitting..." : "Submit Report"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <ReportModal
+          isOpen={isReportModalOpen}
+          reportReason={reportReason}
+          setReportReason={setReportReason}
+          isSubmitting={isSubmittingReport}
+          onSubmit={handleReportSubmit}
+          onClose={() => {
+            setIsReportModalOpen(false);
+            setReportReason("");
+          }}
+        />
       )}
     </div>
     </>

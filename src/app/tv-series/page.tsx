@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { TvSeriesPageClient } from "@/components/RouteWrappers";
+import { CatalogSkeleton } from "@/components/Skeletons";
 import { fetchCatalogInitialMedia } from "@/lib/server-media";
 
 export const revalidate = 60;
@@ -21,7 +23,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://moviezen.me/tv-series" },
 };
 
-export default async function TvSeriesPage() {
+async function TvSeriesContent() {
   const initialMedia = await fetchCatalogInitialMedia("TV");
   return <TvSeriesPageClient initialMedia={initialMedia} />;
+}
+
+export default function TvSeriesPage() {
+  return (
+    <Suspense fallback={<CatalogSkeleton withHero />}>
+      <TvSeriesContent />
+    </Suspense>
+  );
 }

@@ -38,6 +38,7 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"recent" | "rating" | "year" | "title">("recent");
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
 
   // Filter items
   const filteredItems = useMemo(() => {
@@ -82,6 +83,15 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
 
     return result;
   }, [watchlist, activeTab, searchQuery, sortBy]);
+
+  React.useEffect(() => {
+    setVisibleCount(24);
+  }, [activeTab, searchQuery, sortBy]);
+
+  const displayedItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount]
+  );
 
   const movieCount = useMemo(
     () => watchlist.filter((i) => i.type?.toUpperCase() === "MOVIE").length,
@@ -331,24 +341,37 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
         </div>
       ) : (
         /* Grid of Watchlist Items */
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
-          {filteredItems.map((item) => (
-            <div key={item.id} className="relative group">
-              <MovieCard 
-                item={item} 
-                onClick={() => onSelectMedia(item)} 
-              />
-              {/* Quick Remove Overlay button */}
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
+            {displayedItems.map((item) => (
+              <div key={item.id} className="relative group">
+                <MovieCard 
+                  item={item} 
+                  onClick={() => onSelectMedia(item)} 
+                />
+                {/* Quick Remove Overlay button */}
+                <button
+                  onClick={(e) => handleRemove(e, item.id, item.title)}
+                  title="Remove from My List"
+                  className="absolute top-2 left-2 z-30 p-1.5 rounded-md bg-black/80 hover:bg-red-700 text-gray-300 hover:text-white border border-white/20 transition-all opacity-0 group-hover:opacity-100 shadow-lg backdrop-blur-sm cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+          {visibleCount < filteredItems.length && (
+            <div className="mt-10 flex justify-center">
               <button
-                onClick={(e) => handleRemove(e, item.id, item.title)}
-                title="Remove from My List"
-                className="absolute top-2 left-2 z-30 p-1.5 rounded-md bg-black/80 hover:bg-red-700 text-gray-300 hover:text-white border border-white/20 transition-all opacity-0 group-hover:opacity-100 shadow-lg backdrop-blur-sm cursor-pointer"
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-white/10 text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                Load More ({filteredItems.length - visibleCount} remaining)
               </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );

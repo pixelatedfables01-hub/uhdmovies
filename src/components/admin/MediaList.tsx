@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import Image from "next/image";
 import { MediaItem } from "../../types";
 import { Edit2, Trash2, Search, Plus, Send, Loader2, Sparkles } from "lucide-react";
 import { deleteMediaItem } from "../../firebase";
@@ -8,10 +9,14 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getBcp47Locale } from "../../i18n";
 import { broadcastMovieAlert } from "../../lib/social-alerts";
+import { isOptimizableImageSrc, optimizeImageUrl } from "../../utils/image";
 
 interface MediaListProps {
   media: MediaItem[];
   typeFilter?: "MOVIE" | "TV";
+  hasMore?: boolean;
+  loadMore?: () => void;
+  loadingMore?: boolean;
   onEdit: (item: MediaItem) => void;
   onAddNew: () => void;
   onBulkImport?: () => void;
@@ -21,6 +26,9 @@ interface MediaListProps {
 export default function MediaList({
   media,
   typeFilter,
+  hasMore,
+  loadMore,
+  loadingMore,
   onEdit,
   onAddNew,
   onBulkImport,
@@ -31,6 +39,7 @@ export default function MediaList({
   const [localTypeFilter, setLocalTypeFilter] = useState<"ALL" | "MOVIE" | "TV">(typeFilter || "ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Published" | "Draft">("ALL");
   const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(25);
 
   const formatDate = (timestamp?: any) => {
     if (!timestamp) return "-";
@@ -50,18 +59,31 @@ export default function MediaList({
     setLocalTypeFilter(typeFilter || "ALL");
   }, [typeFilter]);
 
-  const filteredMedia = media.filter((m) => {
-    if (localTypeFilter !== "ALL" && m.type !== localTypeFilter) return false;
-    const itemStatus = m.status || "Published";
-    if (statusFilter !== "ALL" && itemStatus !== statusFilter) return false;
-    if (search && !m.title.toLowerCase().includes(search.toLowerCase()))
-      return false;
-    return true;
-  }).sort((a, b) => {
-    const timeA = a.createdAt ? (typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : (a.createdAt.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt).getTime())) : 0;
-    const timeB = b.createdAt ? (typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : (b.createdAt.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt).getTime())) : 0;
-    return timeB - timeA;
-  });
+  React.useEffect(() => {
+    setVisibleCount(25);
+  }, [search, localTypeFilter, statusFilter]);
+
+  const filteredMedia = useMemo(() => {
+    return media
+      .filter((m) => {
+        if (localTypeFilter !== "ALL" && m.type !== localTypeFilter) return false;
+        const itemStatus = m.status || "Published";
+        if (statusFilter !== "ALL" && itemStatus !== statusFilter) return false;
+        if (search && !m.title.toLowerCase().includes(search.toLowerCase()))
+          return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const timeA = a.createdAt ? (typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : (a.createdAt.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt).getTime())) : 0;
+        const timeB = b.createdAt ? (typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : (b.createdAt.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt).getTime())) : 0;
+        return timeB - timeA;
+      });
+  }, [media, localTypeFilter, statusFilter, search]);
+
+  const displayedMedia = useMemo(
+    () => filteredMedia.slice(0, visibleCount),
+    [filteredMedia, visibleCount]
+  );
 
   const handleDelete = async (id: string, title: string) => {
     if (window.confirm(`Are you sure you want to delete "${title}"?`)) {
@@ -207,18 +229,27 @@ export default function MediaList({
               </tr>
             </thead>
             <tbody>
-              {filteredMedia.map((item) => (
+              {displayedMedia.map((item) => {
+                const thumbSrc = optimizeImageUrl(item.imageUrl, "thumb");
+                return (
                 <tr
                   key={item.id}
                   className="border-b border-white/5 hover:bg-white/5 transition-colors group"
                 >
                   <td className="p-4 flex items-center gap-4">
-                    <div className="w-12 h-16 rounded overflow-hidden bg-gray-800 shrink-0">
-                      <img
-                        src={item.imageUrl}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="relative w-12 h-16 rounded overflow-hidden bg-gray-800 shrink-0">
+                      {isOptimizableImageSrc(thumbSrc) && (
+                        <Image
+                          src={thumbSrc}
+                          alt={item.title}
+                          width={48}
+                          height={64}
+                          sizes="48px"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
                     </div>
                     <div className="flex flex-col">
                       <span className="font-bold text-white text-base">
@@ -283,7 +314,8 @@ export default function MediaList({
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
               {filteredMedia.length === 0 && (
                 <tr>
                   <td
@@ -298,6 +330,31 @@ export default function MediaList({
           </table>
         </div>
       </div>
+
+      {(visibleCount < filteredMedia.length || (hasMore && loadMore)) && (
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {visibleCount < filteredMedia.length && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + 25)}
+              className="px-5 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              Show More Rows ({filteredMedia.length - visibleCount} loaded)
+            </button>
+          )}
+          {hasMore && loadMore && (
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="px-5 py-2.5 rounded-full bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-bold transition-colors flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            >
+              {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {loadingMore ? "Loading more from database..." : "Load Next Chunk from Database"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
