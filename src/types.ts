@@ -13,6 +13,9 @@ export interface Episode {
     vidy?: string;
     vidfast?: string;
     embedmaster?: string;
+    vidsrc?: string;
+    vidaeasy?: string;
+    vidnest?: string;
   };
   downloads?: {
     telegram?: string;
@@ -72,6 +75,9 @@ export interface MediaItem {
     vidy?: string;
     vidfast?: string;
     embedmaster?: string;
+    vidsrc?: string;
+    vidaeasy?: string;
+    vidnest?: string;
   };
   downloads?: {
     telegram?: string;

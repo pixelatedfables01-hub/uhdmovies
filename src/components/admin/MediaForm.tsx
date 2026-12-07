@@ -48,6 +48,21 @@ import {
   buildEmbedMasterTvUrl,
   normalizeEmbedMasterInput,
 } from "../../lib/embedmaster";
+import {
+  buildVidSrcMovieUrl,
+  buildVidSrcTvUrl,
+  normalizeVidSrcInput,
+} from "../../lib/vidsrc";
+import {
+  buildVidaeasyMovieUrl,
+  buildVidaeasyTvUrl,
+  normalizeVidaeasyInput,
+} from "../../lib/vidaeasy";
+import {
+  buildVidNestMovieUrl,
+  buildVidNestTvUrl,
+  normalizeVidNestInput,
+} from "../../lib/vidnest";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -250,6 +265,9 @@ export default function MediaForm({
       vidy: "",
       vidfast: "",
       embedmaster: "",
+      vidsrc: "",
+      vidaeasy: "",
+      vidnest: "",
     },
     downloads: {
       telegram: "",
@@ -276,6 +294,9 @@ export default function MediaForm({
           vidy?: string;
           vidfast?: string;
           embedmaster?: string;
+          vidsrc?: string;
+          vidaeasy?: string;
+          vidnest?: string;
         };
         downloads?: {
           telegram?: string;
@@ -344,6 +365,9 @@ export default function MediaForm({
           vidy: source.players?.vidy || "",
           vidfast: source.players?.vidfast || "",
           embedmaster: source.players?.embedmaster || "",
+          vidsrc: source.players?.vidsrc || "",
+          vidaeasy: source.players?.vidaeasy || "",
+          vidnest: source.players?.vidnest || "",
         },
         downloads: {
           telegram: source.downloads?.telegram || "",
@@ -370,6 +394,9 @@ export default function MediaForm({
                 vidy: ep.players?.vidy || "",
                 vidfast: ep.players?.vidfast || "",
                 embedmaster: ep.players?.embedmaster || "",
+                vidsrc: ep.players?.vidsrc || "",
+                vidaeasy: ep.players?.vidaeasy || "",
+                vidnest: ep.players?.vidnest || "",
               },
               downloads: {
                 telegram: ep.downloads?.telegram || "",
@@ -492,6 +519,15 @@ export default function MediaForm({
         const autoEmbedMasterUrl = formData.tmdbId
           ? buildEmbedMasterTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
           : "";
+        const autoVidSrcUrl = formData.tmdbId
+          ? buildVidSrcTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
+        const autoVidaeasyUrl = formData.tmdbId
+          ? buildVidaeasyTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
+        const autoVidNestUrl = formData.tmdbId
+          ? buildVidNestTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
         return {
           ...s,
           episodes: [
@@ -511,6 +547,9 @@ export default function MediaForm({
                 vidy: autoVidyUrl,
                 vidfast: autoVidFastUrl,
                 embedmaster: autoEmbedMasterUrl,
+                vidsrc: autoVidSrcUrl,
+                vidaeasy: autoVidaeasyUrl,
+                vidnest: autoVidNestUrl,
               },
               downloads: {
                 telegram: "",
@@ -732,6 +771,9 @@ export default function MediaForm({
             vidy: prev.players?.vidy || buildVidyMovieUrl(fetchedTmdbId),
             vidfast: prev.players?.vidfast || buildVidFastMovieUrl(fetchedTmdbId),
             embedmaster: prev.players?.embedmaster || buildEmbedMasterMovieUrl(fetchedTmdbId),
+            vidsrc: prev.players?.vidsrc || buildVidSrcMovieUrl(fetchedTmdbId),
+            vidaeasy: prev.players?.vidaeasy || buildVidaeasyMovieUrl(fetchedTmdbId),
+            vidnest: prev.players?.vidnest || buildVidNestMovieUrl(fetchedTmdbId),
           };
         }
         return newData;
@@ -748,6 +790,9 @@ export default function MediaForm({
                 vidy: ep.players?.vidy || buildVidyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
                 vidfast: ep.players?.vidfast || buildVidFastTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
                 embedmaster: ep.players?.embedmaster || buildEmbedMasterTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+                vidsrc: ep.players?.vidsrc || buildVidSrcTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+                vidaeasy: ep.players?.vidaeasy || buildVidaeasyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+                vidnest: ep.players?.vidnest || buildVidNestTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
               },
             })),
           }))
@@ -756,8 +801,8 @@ export default function MediaForm({
 
       toast.success(
         bestTrailer?.key
-          ? 'TMDB details, images, Vidy/VidFast/EmbedMaster IDs, and YouTube trailer fetched!'
-          : 'TMDB details, images, and Vidy/VidFast/EmbedMaster IDs fetched!',
+          ? 'TMDB details, images, Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs, and YouTube trailer fetched!'
+          : 'TMDB details, images, and Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs fetched!',
         { id: toastId }
       );
     } catch (err: any) {
@@ -1079,6 +1124,9 @@ export default function MediaForm({
         vidy: normalizeVidyEmbedInput(formData.players?.vidy),
         vidfast: normalizeVidFastEmbedInput(formData.players?.vidfast),
         embedmaster: normalizeEmbedMasterInput(formData.players?.embedmaster),
+        vidsrc: normalizeVidSrcInput(formData.players?.vidsrc),
+        vidaeasy: normalizeVidaeasyInput(formData.players?.vidaeasy),
+        vidnest: normalizeVidNestInput(formData.players?.vidnest),
       };
 
       if (formData.type === "TV") {
@@ -1091,6 +1139,9 @@ export default function MediaForm({
               vidy: normalizeVidyEmbedInput(ep.players?.vidy),
               vidfast: normalizeVidFastEmbedInput(ep.players?.vidfast),
               embedmaster: normalizeEmbedMasterInput(ep.players?.embedmaster),
+              vidsrc: normalizeVidSrcInput(ep.players?.vidsrc),
+              vidaeasy: normalizeVidaeasyInput(ep.players?.vidaeasy),
+              vidnest: normalizeVidNestInput(ep.players?.vidnest),
             },
           })),
         }));
@@ -1103,6 +1154,9 @@ export default function MediaForm({
                 e.players?.vidy?.trim() ||
                 e.players?.vidfast?.trim() ||
                 e.players?.embedmaster?.trim() ||
+                e.players?.vidsrc?.trim() ||
+                e.players?.vidaeasy?.trim() ||
+                e.players?.vidnest?.trim() ||
                 e.players?.player2?.trim() ||
                 e.players?.player3?.trim() ||
                 e.players?.player4?.trim()
@@ -1118,6 +1172,9 @@ export default function MediaForm({
           itemToSave.players?.vidy?.trim() ||
           itemToSave.players?.vidfast?.trim() ||
           itemToSave.players?.embedmaster?.trim() ||
+          itemToSave.players?.vidsrc?.trim() ||
+          itemToSave.players?.vidaeasy?.trim() ||
+          itemToSave.players?.vidnest?.trim() ||
           formData.players?.player2?.trim() ||
           formData.players?.player3?.trim() ||
           formData.players?.player4?.trim() ||
@@ -1423,7 +1480,7 @@ export default function MediaForm({
             </div>
 
             <div className="flex flex-col">
-              <label className={labelClass}>TMDB ID (Auto-fills Vidy, VidFast &amp; EmbedMaster)</label>
+              <label className={labelClass}>TMDB ID (Auto-fills Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy &amp; VidNest)</label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -1445,7 +1502,10 @@ export default function MediaForm({
                       handlePlayerChange("vidy", buildVidyMovieUrl(cleanId));
                       handlePlayerChange("vidfast", buildVidFastMovieUrl(cleanId));
                       handlePlayerChange("embedmaster", buildEmbedMasterMovieUrl(cleanId));
-                      toast.success("Vidy, VidFast & EmbedMaster Embed URLs generated!");
+                      handlePlayerChange("vidsrc", buildVidSrcMovieUrl(cleanId));
+                      handlePlayerChange("vidaeasy", buildVidaeasyMovieUrl(cleanId));
+                      handlePlayerChange("vidnest", buildVidNestMovieUrl(cleanId));
+                      toast.success("Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy & VidNest Embed URLs generated!");
                     } else {
                       setSeasons((prev) =>
                         prev.map((s) => ({
@@ -1457,15 +1517,18 @@ export default function MediaForm({
                               vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               embedmaster: buildEmbedMasterTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              vidsrc: buildVidSrcTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              vidaeasy: buildVidaeasyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              vidnest: buildVidNestTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                             },
                           })),
                         }))
                       );
-                      toast.success("Vidy, VidFast & EmbedMaster Embed URLs generated for all episodes!");
+                      toast.success("Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy & VidNest Embed URLs generated for all episodes!");
                     }
                   }}
                   className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5"
-                  title="Generate Vidy, VidFast & EmbedMaster embed URLs from TMDB ID"
+                  title="Generate Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy & VidNest embed URLs from TMDB ID"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
                   Fill Embeds
@@ -1929,6 +1992,126 @@ export default function MediaForm({
                   </p>
                 </div>
 
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      VidSrc — Embed Player URL / Code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("vidsrc", buildVidSrcMovieUrl(cleanId));
+                        toast.success("Generated VidSrc embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={formData.players.vidsrc}
+                    onChange={(e) => handlePlayerChange('vidsrc', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeVidSrcInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('vidsrc', normalized);
+                      }
+                    }}
+                    className={`${inputClass} min-h-[72px] resize-y font-mono text-xs`}
+                    placeholder='https://vidsrc.sh/embed/movie/{tmdbOrImdbId} or paste full <iframe src="https://vidsrc.sh/embed/movie/tt1300854" ...></iframe> code'
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://vidsrc.sh/embed/movie/&#123;id&#125;</code> (TMDB or IMDb ID), full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves from TMDB ID.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      Vidaeasy — Embed Player URL / Code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("vidaeasy", buildVidaeasyMovieUrl(cleanId));
+                        toast.success("Generated Vidaeasy embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.players.vidaeasy}
+                    onChange={(e) => handlePlayerChange('vidaeasy', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeVidaeasyInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('vidaeasy', normalized);
+                      }
+                    }}
+                    className={inputClass}
+                    placeholder="https://videasy.xyz/embed/movie/{tmdb_id} or paste <iframe> code"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://videasy.xyz/embed/movie/&#123;tmdb_id&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves from TMDB ID.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      VidNest — Embed Player URL / Code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("vidnest", buildVidNestMovieUrl(cleanId));
+                        toast.success("Generated VidNest embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.players.vidnest}
+                    onChange={(e) => handlePlayerChange('vidnest', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeVidNestInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('vidnest', normalized);
+                      }
+                    }}
+                    className={inputClass}
+                    placeholder="https://vidnest.fun/movie/{tmdb_id} or paste <iframe> code"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://vidnest.fun/movie/&#123;tmdb_id&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves from TMDB ID.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className={labelClass}>Player 2 URL</label>
@@ -2065,11 +2248,14 @@ export default function MediaForm({
                                 vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                                 vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                                 embedmaster: buildEmbedMasterTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                                vidsrc: buildVidSrcTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                                vidaeasy: buildVidaeasyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                                vidnest: buildVidNestTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               },
                             })),
                           }))
                         );
-                        toast.success("Filled Vidy, VidFast & EmbedMaster Embed URLs for all episodes!");
+                        toast.success("Filled Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy & VidNest Embed URLs for all episodes!");
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition"
                     >
@@ -2268,6 +2454,45 @@ export default function MediaForm({
                                   }}
                                   className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
                                   placeholder="EmbedMaster URL or full <iframe> code (e.g. https://embedmaster.link/tv/{tmdbId}/1/1?skin=onyx&welcome_page=off&autoplay=off)"
+                                />
+                                <textarea
+                                  rows={2}
+                                  value={ep.players?.vidsrc || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeVidSrcInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
+                                  placeholder="VidSrc URL or full <iframe> code (e.g. https://vidsrc.sh/embed/tv/1399/1/1)"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.vidaeasy || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeVidaeasyInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
+                                  placeholder="Vidaeasy Embed URL (e.g. https://videasy.xyz/embed/tv/{tmdb_id}/1/1)"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.vidnest || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeVidNestInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
+                                  placeholder="VidNest Embed URL (e.g. https://vidnest.fun/tv/{tmdb_id}/1/1)"
                                 />
                                 <input
                                   type="text"
