@@ -639,45 +639,106 @@ export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Pro
 }
 
 const fetchRelatedPoolCached = unstable_cache(
-  async (type: "MOVIE" | "TV"): Promise<MediaItem[]> => {
-    const db = getServerFirestore();
-    if (!db) return [];
-    try {
-      const snap = await Promise.race([
-        getDocs(query(collection(db, "media"), where("type", "==", type), limit(25))),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
-      ]);
-      if (!snap) return [];
-      const items: MediaItem[] = [];
-      snap.forEach((docSnap) => {
-        const mapped = toSummaryMediaItem({ id: docSnap.id, ...docSnap.data() });
-        if (mapped.status !== "Draft") {
-          items.push(mapped);
+  async (): Promise<MediaItem[]> => {
+    const items: MediaItem[] = [];
+
+    if (hasCustomServerSupabaseEnv()) {
+      const result: any = await runSupabaseWithTimeout(
+        async (supabase) =>
+          supabase
+            .from("media")
+            .select(
+              "id, title, type, image_url, rating, year, quality, genre, custom_slug, featured, trending, created_at, duration:subtitles->>duration, itemStatus:subtitles->>status, itemGenres:subtitles->genres"
+            )
+            .order("created_at", { ascending: false })
+            .limit(60),
+        900
+      );
+      if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
+        for (const row of result.data) {
+          const mapped = toSummaryMediaItem(row);
+          if (mapped.status !== "Draft") {
+            items.push(mapped);
+          }
         }
-      });
-      return items;
-    } catch {
-      return [];
+      }
     }
+
+    if (items.length === 0) {
+      const db = getServerFirestore();
+      if (!db) return [];
+      try {
+        const snap = await getLatestFirestoreMediaDocs(db, 60);
+        if (!snap) return [];
+        snap.forEach((docSnap) => {
+          const mapped = toSummaryMediaItem({ id: docSnap.id, ...docSnap.data() });
+          if (mapped.status !== "Draft") {
+            items.push(mapped);
+          }
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    return items;
   },
-  ["related-pool-v1"],
+  ["related-pool-v2"],
   { revalidate: 120, tags: ["media-catalog"] }
 );
 
+function normalizeGenreSet(genreInput: string | string[]): Set<string> {
+  const rawList = Array.isArray(genreInput) ? genreInput : [genreInput];
+  const out = new Set<string>();
+  for (const entry of rawList) {
+    if (!entry) continue;
+    for (const part of String(entry).split(",")) {
+      const clean = part.trim().toLowerCase();
+      if (clean) out.add(clean);
+    }
+  }
+  return out;
+}
+
 export async function fetchRelatedMediaForServer(
   type: "MOVIE" | "TV",
-  genre: string,
+  genre: string | string[],
   excludeId: string
 ): Promise<MediaItem[]> {
-  const pool = (await fetchRelatedPoolCached(type)).filter((m) => m.id !== excludeId);
+  const pool = (await fetchRelatedPoolCached()).filter((m) => m.id !== excludeId);
   if (pool.length === 0) return [];
-  const lowerGenre = (genre || "").toLowerCase();
-  const sameGenre = lowerGenre
-    ? pool.filter((m) => (m.genre || "").toLowerCase() === lowerGenre)
-    : [];
-  const sameIds = new Set(sameGenre.map((m) => m.id));
-  const others = pool.filter((m) => !sameIds.has(m.id));
-  return [...sameGenre, ...others].slice(0, 10);
+
+  const targetGenres = normalizeGenreSet(genre);
+  const scoreItem = (candidate: MediaItem): number => {
+    let score = 0;
+    if (candidate.type === type) score += 2;
+    const candidateGenres = normalizeGenreSet(
+      candidate.genres && candidate.genres.length > 0 ? candidate.genres : candidate.genre || ""
+    );
+    let sharedGenres = 0;
+    targetGenres.forEach((g) => {
+      if (candidateGenres.has(g)) sharedGenres += 1;
+    });
+    score += sharedGenres * 5;
+    const ratingVal = parseFloat(String(candidate.rating || "0")) || 0;
+    score += Math.min(ratingVal, 10) * 0.1;
+    return score;
+  };
+
+  const ranked = [...pool].sort((a, b) => scoreItem(b) - scoreItem(a));
+  const sameType = ranked.filter((m) => m.type === type).slice(0, 8);
+  const crossType = ranked.filter((m) => m.type !== type).slice(0, 6);
+  const pickedIds = new Set<string>();
+  const combined: MediaItem[] = [];
+
+  for (const m of [...sameType, ...crossType, ...ranked]) {
+    if (pickedIds.has(m.id)) continue;
+    pickedIds.add(m.id);
+    combined.push(m);
+    if (combined.length >= 14) break;
+  }
+
+  return combined;
 }
 
 export const fetchSiteSettingsForServer = unstable_cache(

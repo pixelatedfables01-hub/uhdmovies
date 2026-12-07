@@ -12,7 +12,11 @@ export async function WatchRouteContent({ id }: { id: string }) {
     fetchSiteSettingsForServer(),
   ]);
   const relatedPromise = item
-    ? fetchRelatedMediaForServer(item.type, item.genre || "", item.id)
+    ? fetchRelatedMediaForServer(
+        item.type,
+        item.genres && item.genres.length > 0 ? item.genres : item.genre || "",
+        item.id
+      )
     : Promise.resolve([]);
   const { primarySchema, breadcrumbSchema } = buildWatchJsonLd(item);
 

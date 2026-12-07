@@ -1441,8 +1441,75 @@ export async function getMediaBySlug(slug: string): Promise<MediaItem | null> {
   return request;
 }
 
-export async function getRelatedMedia(type: string, genre: string, excludeId: string): Promise<MediaItem[]> {
-  const cacheKey = `${type}:${genre.toLowerCase()}:${excludeId}`;
+function extractNormalizedGenres(genreInput: string | string[] | undefined): Set<string> {
+  const rawList = Array.isArray(genreInput) ? genreInput : [genreInput || ''];
+  const out = new Set<string>();
+  for (const entry of rawList) {
+    if (!entry) continue;
+    for (const part of String(entry).split(',')) {
+      const clean = part.trim().toLowerCase();
+      if (clean) out.add(clean);
+    }
+  }
+  return out;
+}
+
+function rankRelatedCandidates(
+  candidates: MediaItem[],
+  type: string,
+  genre: string | string[],
+  excludeId: string
+): MediaItem[] {
+  const targetGenres = extractNormalizedGenres(genre);
+  const filtered = candidates.filter((m) => m.id !== excludeId && m.status !== 'Draft');
+  if (filtered.length === 0) return [];
+
+  const scoreItem = (candidate: MediaItem): number => {
+    let score = candidate.type === type ? 2 : 0;
+    const candidateGenres = extractNormalizedGenres(
+      candidate.genres && candidate.genres.length > 0 ? candidate.genres : candidate.genre
+    );
+    let shared = 0;
+    targetGenres.forEach((g) => {
+      if (candidateGenres.has(g)) shared += 1;
+    });
+    score += shared * 5;
+    const ratingVal = parseFloat(String(candidate.rating || '0')) || 0;
+    score += Math.min(ratingVal, 10) * 0.1;
+    return score;
+  };
+
+  const ranked = [...filtered].sort((a, b) => scoreItem(b) - scoreItem(a));
+  const sameType = ranked.filter((m) => m.type === type).slice(0, 8);
+  const crossType = ranked.filter((m) => m.type !== type).slice(0, 6);
+  const pickedIds = new Set<string>();
+  const combined: MediaItem[] = [];
+
+  for (const m of [...sameType, ...crossType, ...ranked]) {
+    if (pickedIds.has(m.id)) continue;
+    pickedIds.add(m.id);
+    combined.push(m);
+    if (combined.length >= 14) break;
+  }
+
+  return combined;
+}
+
+export async function getRelatedMedia(
+  type: string,
+  genre: string | string[],
+  excludeId: string,
+  catalogHint?: MediaItem[]
+): Promise<MediaItem[]> {
+  if (Array.isArray(catalogHint) && catalogHint.length >= 12) {
+    const instant = rankRelatedCandidates(catalogHint, type, genre, excludeId);
+    if (instant.length >= 6) {
+      return instant;
+    }
+  }
+
+  const genreKey = Array.from(extractNormalizedGenres(genre)).sort().join(',');
+  const cacheKey = `${type}:${genreKey}:${excludeId}`;
   const cached = relatedMediaCache.get(cacheKey);
   if (cached && Date.now() <= cached.expiresAt) {
     return cached.value;
@@ -1452,68 +1519,59 @@ export async function getRelatedMedia(type: string, genre: string, excludeId: st
   if (existing) return existing;
 
   const request = (async () => {
-    let related: MediaItem[] = [];
+    let pool: MediaItem[] = [];
 
     if (hasReachableSupabaseConfig) {
       try {
-        const { data: q1 } = await supabase
+        const { data } = await supabase
           .from('media')
-          .select('*')
-          .eq('type', type)
-          .eq('genre', genre)
-          .neq('id', excludeId)
-          .limit(15);
-        related = (q1 || []).map(mapSupabaseMedia);
-
-        if (related.length < 5) {
-          const { data: q2 } = await supabase
-            .from('media')
-            .select('*')
-            .eq('type', type)
-            .neq('id', excludeId)
-            .limit(15);
-          const more = (q2 || []).map(mapSupabaseMedia);
-          const existingIds = new Set(related.map((r) => r.id));
-          for (const m of more) {
-            if (!existingIds.has(m.id)) {
-              related.push(m);
-              existingIds.add(m.id);
-            }
-          }
-        }
+          .select(LIGHTWEIGHT_MEDIA_COLUMNS)
+          .order('created_at', { ascending: false })
+          .limit(60);
+        pool = (data || []).map(mapSupabaseMedia);
       } catch (err) {
         console.warn('Supabase getRelatedMedia fallback:', err);
       }
     }
 
-    if (related.length === 0) {
+    if (pool.length === 0) {
       try {
-        const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
+        const [dbInstance, { collection, getDocs, query, orderBy, limit }] = await Promise.all([
           getFirestoreDbLazy(),
           import('firebase/firestore'),
         ]);
-        const snap = await getDocs(
-          query(collection(dbInstance, 'media'), where('type', '==', type), limit(25))
-        );
-        const fsItems = snap.docs
-          .map((d) => mapFirestoreMedia(d.id, d.data()))
-          .filter((m) => m.id !== excludeId && m.status !== 'Draft');
-        const sameGenre = genre
-          ? fsItems.filter((m) => (m.genre || '').toLowerCase() === genre.toLowerCase())
-          : [];
-        const others = fsItems.filter((m) => !sameGenre.some((s) => s.id === m.id));
-        related = [...sameGenre, ...others];
+        let snap = null as Awaited<ReturnType<typeof getDocs>> | null;
+        try {
+          const ordered = await getDocs(
+            query(collection(dbInstance, 'media'), orderBy('createdAt', 'desc'), limit(60))
+          );
+          if (!ordered.empty) snap = ordered;
+        } catch {}
+        if (!snap) {
+          snap = await getDocs(query(collection(dbInstance, 'media'), limit(60)));
+        }
+        pool = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
       } catch (err) {
         console.warn('Firestore getRelatedMedia fallback:', err);
       }
     }
 
-    const sliced = related.slice(0, 10);
+    const combinedPool = Array.isArray(catalogHint) && catalogHint.length > 0
+      ? [...catalogHint, ...pool]
+      : pool;
+    const dedupMap = new Map<string, MediaItem>();
+    for (const item of combinedPool) {
+      if (item?.id && !dedupMap.has(item.id) && !isMediaRecentlyDeleted(item.id)) {
+        dedupMap.set(item.id, item);
+      }
+    }
+
+    const ranked = rankRelatedCandidates(Array.from(dedupMap.values()), type, genre, excludeId);
     relatedMediaCache.set(cacheKey, {
-      value: sliced,
+      value: ranked,
       expiresAt: Date.now() + CLIENT_MEDIA_CACHE_TTL_MS,
     });
-    return sliced;
+    return ranked;
   })().finally(() => {
     inFlightRelatedLookups.delete(cacheKey);
   });

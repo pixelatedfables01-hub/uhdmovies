@@ -21,7 +21,7 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import MovieCard from "../components/MovieCard";
+import { RelatedMediaSkeleton } from "../components/RelatedMediaSection";
 import SocialAlertLinks from "../components/SocialAlertLinks";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 
@@ -52,6 +52,10 @@ const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), {
 
 const Markdown = dynamic(() => import("react-markdown"), {
   ssr: false,
+});
+
+const RelatedMediaSection = dynamic(() => import("../components/RelatedMediaSection"), {
+  loading: () => <RelatedMediaSkeleton />,
 });
 import {
   buildVidyMovieUrl,
@@ -126,53 +130,23 @@ function preloadCustomPlayerChunk() {
   void import("../components/CustomVideoPlayer");
 }
 
-function RelatedSectionSkeleton() {
-  return (
-    <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8 animate-pulse">
-      <div className="h-7 w-44 bg-white/10 rounded mb-6" />
-      <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <div key={idx} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0 aspect-[2/3] rounded-xl bg-[#222222]" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function RelatedItemsCarousel({
-  items,
-  onSelectRelated,
-}: {
-  items: MediaItem[];
-  onSelectRelated: (relatedItem: MediaItem) => void;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-      <h2 className="text-white font-bold text-xl mb-6">You May Also Like</h2>
-      <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
-        {items.map((relatedItem) => (
-          <div key={relatedItem.id} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
-            <MovieCard
-              item={relatedItem}
-              onClick={() => onSelectRelated(relatedItem)}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function StreamedRelatedSection({
   relatedPromise,
+  currentType,
   onSelectRelated,
 }: {
   relatedPromise: Promise<MediaItem[]>;
+  currentType: "MOVIE" | "TV";
   onSelectRelated: (relatedItem: MediaItem) => void;
 }) {
   const items = use(relatedPromise);
-  return <RelatedItemsCarousel items={items} onSelectRelated={onSelectRelated} />;
+  return (
+    <RelatedMediaSection
+      items={items}
+      currentType={currentType}
+      onSelectRelated={onSelectRelated}
+    />
+  );
 }
 
 export default function WatchView({
@@ -253,6 +227,9 @@ export default function WatchView({
   const [browsingSeasonNumber, setBrowsingSeasonNumber] = useState(defaultSeason?.seasonNumber || null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [relatedItems, setRelatedItems] = useState<MediaItem[]>(initialRelated);
+  const [relatedLoaded, setRelatedLoaded] = useState(initialRelated.length > 0);
+  const [shouldLoadClientRelated, setShouldLoadClientRelated] = useState(false);
+  const relatedContainerRef = useRef<HTMLDivElement>(null);
   const shouldUseStreamedRelated = Boolean(initialRelatedPromise && propItem?.id === item?.id);
 
   useEffect(() => {
@@ -265,19 +242,74 @@ export default function WatchView({
   }, [item?.type, item?.seasons, selectedSeason]);
 
   useEffect(() => {
+    setShouldLoadClientRelated(false);
+    setRelatedLoaded(initialRelated.length > 0 && propItem?.id === item?.id);
+  }, [item?.id, initialRelated.length, propItem?.id]);
+
+  useEffect(() => {
+    if (!item?.id || shouldUseStreamedRelated || shouldLoadClientRelated) return;
+
+    const trigger = () => setShouldLoadClientRelated(true);
+    const el = relatedContainerRef.current;
+    let observer: IntersectionObserver | null = null;
+
+    if (el && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            trigger();
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: "400px 0px" }
+      );
+      observer.observe(el);
+    }
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    if (win.requestIdleCallback) {
+      idleId = win.requestIdleCallback(trigger, { timeout: 2500 });
+    } else {
+      timerId = setTimeout(trigger, 1500);
+    }
+
+    return () => {
+      observer?.disconnect();
+      if (idleId !== null) win.cancelIdleCallback?.(idleId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [item?.id, shouldUseStreamedRelated, shouldLoadClientRelated]);
+
+  useEffect(() => {
     if (!item?.id) return;
     if (initialRelatedPromise && propItem?.id === item.id) return;
     if (initialRelated.length > 0 && propItem?.id === item.id) {
       setRelatedItems(initialRelated);
+      setRelatedLoaded(true);
       return;
     }
+    if (!shouldLoadClientRelated) return;
+
     let active = true;
+    const genreArg = item.genres && item.genres.length > 0 ? item.genres : item.genre || "";
+    const catalogHint = appContext?.customMedia;
+
     const fetchRelated = async () => {
       try {
-        const related = await getRelatedMedia(item.type, item.genre || '', item.id);
-        if (active) setRelatedItems(related);
+        const related = await getRelatedMedia(item.type, genreArg, item.id, catalogHint);
+        if (active) {
+          setRelatedItems(related);
+          setRelatedLoaded(true);
+        }
       } catch (error) {
         console.error("Error fetching related items:", error);
+        if (active) setRelatedLoaded(true);
       }
     };
 
@@ -285,7 +317,17 @@ export default function WatchView({
     return () => {
       active = false;
     };
-  }, [item?.id, item?.type, item?.genre, initialRelated, initialRelatedPromise, propItem?.id]);
+  }, [
+    item?.id,
+    item?.type,
+    item?.genre,
+    item?.genres,
+    initialRelated,
+    initialRelatedPromise,
+    propItem?.id,
+    shouldLoadClientRelated,
+    appContext?.customMedia,
+  ]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
@@ -1518,20 +1560,26 @@ export default function WatchView({
         {/* In-Feed Banner Ad Slot above Related Items */}
         <AdBannerSlot slot="inFeed" settings={settings} className="mt-6 mb-2" />
 
-        {/* Related Items Section */}
-        {shouldUseStreamedRelated && initialRelatedPromise ? (
-          <Suspense fallback={<RelatedSectionSkeleton />}>
-            <StreamedRelatedSection
-              relatedPromise={initialRelatedPromise}
+        {/* Related Movies & TV Shows Section (streamed or viewport-lazy loaded) */}
+        <div ref={relatedContainerRef} className="w-full">
+          {shouldUseStreamedRelated && initialRelatedPromise ? (
+            <Suspense fallback={<RelatedMediaSkeleton />}>
+              <StreamedRelatedSection
+                relatedPromise={initialRelatedPromise}
+                currentType={item.type}
+                onSelectRelated={handleSelectRelated}
+              />
+            </Suspense>
+          ) : relatedLoaded ? (
+            <RelatedMediaSection
+              items={relatedItems}
+              currentType={item.type}
               onSelectRelated={handleSelectRelated}
             />
-          </Suspense>
-        ) : (
-          <RelatedItemsCarousel
-            items={relatedItems}
-            onSelectRelated={handleSelectRelated}
-          />
-        )}
+          ) : (
+            <RelatedMediaSkeleton />
+          )}
+        </div>
       </div>
 
       {/* Report Modal */}
