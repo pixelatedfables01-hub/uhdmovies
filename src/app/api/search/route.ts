@@ -9,8 +9,8 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const q = request.nextUrl.searchParams.get("q") || "";
-    if (!q || q.length < 3) {
+    const q = (request.nextUrl.searchParams.get("q") || "").trim();
+    if (q.length < 2) {
       return NextResponse.json({ results: [] });
     }
 
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
           .from("media")
           .select("*")
           .ilike("title", `%${q}%`)
-          .limit(10);
+          .limit(20);
         if (error) {
           const msg = String(error?.message || error?.details || "");
           if (msg.includes("ENOTFOUND") || msg.includes("fetch failed") || msg.includes("AbortError")) {
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Also include Firestore items if available and not duplicated
-    if (results.length < 10) {
+    if (results.length < 12) {
       const db = getServerFirestore();
       if (db) {
         try {
@@ -68,7 +68,8 @@ export async function GET(request: NextRequest) {
           querySnapshot.forEach((docSnapshot) => {
             if (seenIds.has(docSnapshot.id)) return;
             const data = docSnapshot.data();
-            if (data.title && String(data.title).toLowerCase().includes(queryLower)) {
+            const titleStr = String(data.title || "").toLowerCase();
+            if (titleStr.includes(queryLower)) {
               seenIds.add(docSnapshot.id);
               results.push({ id: docSnapshot.id, ...data });
             }
@@ -79,7 +80,19 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ results: results.slice(0, 10) });
+    results.sort((a, b) => {
+      const aTitle = String(a.title || "").toLowerCase();
+      const bTitle = String(b.title || "").toLowerCase();
+      const aStarts = aTitle.startsWith(queryLower);
+      const bStarts = bTitle.startsWith(queryLower);
+      if (aStarts && !bStarts) return -1;
+      if (!aStarts && bStarts) return 1;
+      const aRating = parseFloat(String(a.rating || 0)) || 0;
+      const bRating = parseFloat(String(b.rating || 0)) || 0;
+      return bRating - aRating || aTitle.localeCompare(bTitle);
+    });
+
+    return NextResponse.json({ results: results.slice(0, 12) });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

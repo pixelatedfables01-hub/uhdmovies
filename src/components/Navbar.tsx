@@ -62,7 +62,10 @@ export default function Navbar({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [remoteSuggestions, setRemoteSuggestions] = useState<MediaItem[]>([]);
+  const [isRemoteSearching, setIsRemoteSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -178,13 +181,84 @@ export default function Navbar({
     router.prefetch(target);
   };
 
-  // Real-time movie title suggestions computed only while search is active
+  // Debounced API search fallback so search finds titles across the full catalog (not just loaded 48 items)
+  useEffect(() => {
+    if (!isSearchOpen && !isMobileSearchOpen) return;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setRemoteSuggestions([]);
+      setIsRemoteSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsRemoteSearching(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : { results: [] }))
+        .then((data) => {
+          if (!controller.signal.aborted && Array.isArray(data?.results)) {
+            setRemoteSuggestions(data.results);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setIsRemoteSearching(false);
+        });
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, isSearchOpen, isMobileSearchOpen]);
+
+  // Global keyboard shortcut: Ctrl+K / Cmd+K or "/" focuses search
+  useEffect(() => {
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      const activeTag = document.activeElement?.tagName;
+      const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (window.innerWidth < 768) {
+          setIsMobileSearchOpen(true);
+        } else {
+          setIsSearchOpen(true);
+          desktopInputRef.current?.focus();
+        }
+      } else if (e.key === "/" && !isTyping) {
+        e.preventDefault();
+        if (window.innerWidth < 768) {
+          setIsMobileSearchOpen(true);
+        } else {
+          setIsSearchOpen(true);
+          desktopInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleGlobalKey);
+    return () => window.removeEventListener("keydown", handleGlobalKey);
+  }, []);
+
+  // Real-time movie title suggestions combining loaded catalog + remote API results
   const titleSuggestions = useMemo(() => {
     if (!isSearchOpen && !isMobileSearchOpen) return [];
     const q = searchQuery.trim().toLowerCase();
-    if (!q || !customMedia || customMedia.length === 0) return [];
+    if (!q) return [];
 
-    const matches = customMedia.filter((item) => item.title && item.title.toLowerCase().includes(q));
+    const combinedMap = new Map<string, MediaItem>();
+    for (const item of customMedia || []) {
+      if (item.title && item.title.toLowerCase().includes(q)) {
+        combinedMap.set(item.id, item);
+      }
+    }
+    for (const item of remoteSuggestions) {
+      if (item?.id && item.title && !combinedMap.has(item.id)) {
+        combinedMap.set(item.id, item);
+      }
+    }
+
+    const matches = Array.from(combinedMap.values());
 
     matches.sort((a, b) => {
       const aTitle = a.title.toLowerCase();
@@ -207,7 +281,7 @@ export default function Navbar({
     });
 
     return matches.slice(0, 8);
-  }, [searchQuery, customMedia, isSearchOpen, isMobileSearchOpen]);
+  }, [searchQuery, customMedia, remoteSuggestions, isSearchOpen, isMobileSearchOpen]);
 
   useEffect(() => {
     setSelectedIndex(-1);
@@ -321,23 +395,43 @@ export default function Navbar({
         <button
           type="button"
           aria-label={t("nav.search", "Search")}
-          className="md:hidden text-gray-300 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
+          className="md:hidden text-gray-200 hover:text-white shrink-0 bg-[#1a1a1a] hover:bg-[#252525] border border-[#2e2e32] hover:border-red-500/40 min-h-[40px] px-3 py-1.5 rounded-full transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer active:scale-95"
           onClick={() => {
             ensureCatalogLoaded();
             setIsMobileSearchOpen(true);
           }}
         >
-          <Search className="w-5 h-5" aria-hidden="true" />
+          <Search className="w-4 h-4 text-red-500 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">{t("home.search_button", "Search")}</span>
         </button>
 
         <div className="relative hidden md:flex shrink-0" ref={searchRef}>
-          <div
-            className={`flex items-center bg-[#1a1a1a] rounded-full px-2 sm:px-3 py-1.5 border focus-within:border-gray-500 transition-colors ${isSearchOpen && searchQuery ? "border-gray-500" : "border-[#2a2a2a]"}`}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (selectedIndex >= 0 && selectedIndex < titleSuggestions.length) {
+                const item = titleSuggestions[selectedIndex];
+                handleSearchCommit(item.title);
+                onSelectMedia(item);
+                setIsSearchOpen(false);
+                setSearchQuery("");
+              } else if (searchQuery.trim()) {
+                handleSearchCommit(searchQuery);
+              } else {
+                ensureCatalogLoaded();
+                setIsSearchOpen(true);
+                desktopInputRef.current?.focus();
+              }
+            }}
+            className={`flex items-center bg-[#18181b] rounded-full pl-3 pr-1.5 py-1 border focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all duration-200 ${isSearchOpen && searchQuery ? "border-zinc-500" : "border-[#2e2e32] hover:border-zinc-600"}`}
           >
+            <Search className="w-4 h-4 text-gray-400 shrink-0 mr-2" aria-hidden="true" />
             <input
+              ref={desktopInputRef}
               type="text"
+              enterKeyHint="search"
               aria-label={t("nav.search", "Search...")}
-              placeholder={t("nav.search", "Search...")}
+              placeholder={t("nav.search", "Search movies, series...")}
               value={searchQuery}
               onChange={(e) => {
                 ensureCatalogLoaded();
@@ -345,20 +439,7 @@ export default function Navbar({
                 setIsSearchOpen(true);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  if (
-                    selectedIndex >= 0 &&
-                    selectedIndex < titleSuggestions.length
-                  ) {
-                    const item = titleSuggestions[selectedIndex];
-                    handleSearchCommit(item.title);
-                    onSelectMedia(item);
-                    setIsSearchOpen(false);
-                    setSearchQuery("");
-                  } else {
-                    handleSearchCommit(searchQuery);
-                  }
-                } else if (e.key === "ArrowDown") {
+                if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setSelectedIndex((prev) =>
                     Math.min(prev + 1, titleSuggestions.length - 1),
@@ -368,30 +449,41 @@ export default function Navbar({
                   setSelectedIndex((prev) => Math.max(prev - 1, -1));
                 } else if (e.key === "Escape") {
                   setIsSearchOpen(false);
+                  desktopInputRef.current?.blur();
                 }
               }}
               onFocus={() => {
                 ensureCatalogLoaded();
                 setIsSearchOpen(true);
               }}
-              className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none w-24 lg:w-28 xl:w-44 2xl:w-52 placeholder:text-sm"
+              className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none w-28 lg:w-36 xl:w-48 focus:w-40 lg:focus:w-52 xl:focus:w-64 transition-all duration-200"
             />
+            {searchQuery ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchQuery("");
+                  desktopInputRef.current?.focus();
+                }}
+                className="p-1 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors mr-1 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-gray-400 bg-[#252528] border border-white/10 rounded mr-1.5 select-none pointer-events-none">
+                /
+              </kbd>
+            )}
             <button
-              type="button"
-              onClick={() => handleSearchCommit(searchQuery)}
-              className="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full ml-1 transition-colors hidden sm:block shrink-0 whitespace-nowrap"
+              type="submit"
+              aria-label={t("home.search_button", "Search")}
+              className="bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-bold px-3.5 py-1.5 min-h-[34px] rounded-full transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-sm shadow-red-600/25 cursor-pointer"
             >
-              {t("home.search_button", "Search")}
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t("home.search_button", "Search")}</span>
             </button>
-            <button
-              type="button"
-              aria-label={t("home.search_button", "Submit search")}
-              onClick={() => handleSearchCommit(searchQuery)}
-              className="sm:hidden text-gray-300 hover:text-white mr-1 shrink-0"
-            >
-              <Search className="w-4 h-4 ml-1" aria-hidden="true" />
-            </button>
-          </div>
+          </form>
 
           {isSearchOpen && (
             <div className="absolute top-full right-0 mt-2 w-[340px] sm:w-[540px] max-w-[calc(100vw-24px)] md:max-w-[90vw] bg-[#161618] border border-[#2e2e32] rounded-2xl shadow-2xl overflow-hidden z-50">
@@ -404,7 +496,11 @@ export default function Navbar({
                         <Sparkles className="w-3.5 h-3.5 text-red-500" />
                         <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
-                      {titleSuggestions.length > 0 && (
+                      {isRemoteSearching ? (
+                        <span className="text-[10px] text-gray-400 font-medium animate-pulse">
+                          Searching catalog...
+                        </span>
+                      ) : titleSuggestions.length > 0 && (
                         <span className="text-[10px] text-gray-500 font-medium">
                           {titleSuggestions.length} suggestions • Use ↑↓ to navigate
                         </span>
@@ -423,7 +519,7 @@ export default function Navbar({
                                 id={`search-sug-${index}`}
                                 className={`group flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-all ${
                                   isSelected
-                                    ? "bg-red-600/20 text-white border-l-4 border-red-500 pl-2.5"
+                                    ? "bg-red-600/20 text-white ring-1 ring-red-500/50"
                                     : "hover:bg-[#222222] text-gray-300 hover:text-white"
                                 }`}
                                 onClick={() => {
@@ -804,46 +900,65 @@ export default function Navbar({
         </div>,
         document.body
       )}
-      {/* Mobile Search Overlay */}
+      {/* Mobile & Tablet Search Overlay */}
       {isMobileSearchOpen && createPortal(
-        <div className="sm:hidden fixed inset-0 z-[110] bg-[#111111] flex flex-col animate-in fade-in zoom-in-95">
-          <div className="flex items-center gap-3 p-4 border-b border-[#2a2a2a]">
-            <Search className="w-5 h-5 text-gray-400 shrink-0" />
-            <input
-              type="text"
-              autoFocus
-              aria-label={t("nav.search", "Search for movies, TV shows...")}
-              placeholder={t("nav.search", "Search for movies, TV shows...")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none text-base"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleSearchCommit(searchQuery);
-                }
-              }}
-            />
-            {searchQuery && (
-              <button 
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery("")} 
-                className="text-gray-300 hover:text-white p-1"
+        <div className="md:hidden fixed inset-0 z-[110] bg-[#111111] flex flex-col animate-in fade-in zoom-in-95">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearchCommit(searchQuery);
+            }}
+            className="flex items-center gap-2 p-3 sm:p-4 border-b border-[#2a2a2a]"
+          >
+            <div className="flex-1 flex items-center gap-2 bg-[#1a1a1d] border border-[#2e2e32] focus-within:border-red-500/70 rounded-full pl-3.5 pr-1.5 py-1.5 min-h-[44px]">
+              <Search className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                enterKeyHint="search"
+                autoFocus
+                aria-label={t("nav.search", "Search for movies, TV shows...")}
+                placeholder={t("nav.search", "Search movies, TV shows...")}
+                value={searchQuery}
+                onChange={(e) => {
+                  ensureCatalogLoaded();
+                  setSearchQuery(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setIsMobileSearchOpen(false);
+                  }
+                }}
+                className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base min-w-0"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="text-gray-300 hover:text-white p-1.5 rounded-full hover:bg-white/10 shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="submit"
+                aria-label={t("home.search_button", "Search")}
+                className="bg-red-600 hover:bg-red-500 active:scale-95 text-white px-3 py-1.5 min-h-[34px] rounded-full text-xs font-bold shrink-0 cursor-pointer transition-all"
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                {t("home.search_button", "Search")}
               </button>
-            )}
+            </div>
             <button
               type="button"
               onClick={() => {
                 setIsMobileSearchOpen(false);
                 setSearchQuery("");
               }}
-              className="text-red-400 hover:text-red-300 text-sm font-semibold ml-2"
+              className="text-gray-300 hover:text-white text-sm font-semibold px-2 min-h-[44px] shrink-0 cursor-pointer"
             >
               {t("nav.cancel", "Cancel")}
             </button>
-          </div>
+          </form>
           
           <div className="flex-1 overflow-y-auto p-4 max-h-[calc(100svh-65px)] custom-scrollbar">
             {searchQuery.trim().length > 0 ? (

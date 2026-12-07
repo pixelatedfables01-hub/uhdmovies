@@ -58,6 +58,7 @@ export default function DiscoverView({
   const [queryParam, setQueryParam] = useState("");
   const [urlGenreParam, setUrlGenreParam] = useState("All");
   const [urlYearParam, setUrlYearParam] = useState("All");
+  const [remoteSearchResults, setRemoteSearchResults] = useState<MediaItem[]>([]);
 
   const [mediaType, setMediaType] = useState<string>("All");
   const [quality, setQuality] = useState("All");
@@ -145,10 +146,38 @@ export default function DiscoverView({
     }
   };
 
-  const catalog = useMemo(
-    () => (customMedia && customMedia.length > 0 ? customMedia : initialMedia),
-    [customMedia, initialMedia]
-  );
+  useEffect(() => {
+    const q = queryParam.trim();
+    if (q.length < 2) {
+      setRemoteSearchResults([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : { results: [] }))
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data?.results)) {
+          setRemoteSearchResults(data.results);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [queryParam]);
+
+  const catalog = useMemo(() => {
+    const base = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
+    if (!queryParam || remoteSearchResults.length === 0) return base;
+    const mergedMap = new Map<string, MediaItem>();
+    for (const item of base) {
+      mergedMap.set(item.id, item);
+    }
+    for (const item of remoteSearchResults) {
+      if (item?.id && !mergedMap.has(item.id)) {
+        mergedMap.set(item.id, item);
+      }
+    }
+    return Array.from(mergedMap.values());
+  }, [customMedia, initialMedia, queryParam, remoteSearchResults]);
 
   const filteredMovies = useMemo(() => {
     return catalog

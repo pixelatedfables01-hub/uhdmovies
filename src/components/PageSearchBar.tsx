@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
-import { Search, Star } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Search, Star, X } from "lucide-react";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import { isOptimizableImageSrc, optimizeImageUrl } from "../utils/image";
@@ -14,39 +15,50 @@ interface PageSearchBarProps {
   className?: string;
 }
 
+const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocalSearch, className }: PageSearchBarProps) {
   const { t } = useTranslation();
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [apiResults, setApiResults] = useState<MediaItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // Also trigger local search if provided
     if (defaultLocalSearch) {
       defaultLocalSearch(searchQuery);
     }
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
-    }, 300);
+    }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery, defaultLocalSearch]);
 
   useEffect(() => {
-    if (debouncedQuery.trim().length >= 3) {
+    const q = debouncedQuery.trim();
+    if (q.length >= 2) {
+      const controller = new AbortController();
       setIsSearching(true);
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/search?q=${encodeURIComponent(debouncedQuery)}`)
+      fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
         .then((res) => res.json())
         .then((data) => {
-          setApiResults(data.results || []);
-          setIsSearchOpen(true);
+          if (!controller.signal.aborted) {
+            setApiResults(data.results || []);
+            setIsSearchOpen(true);
+          }
         })
-        .catch(console.error)
-        .finally(() => setIsSearching(false));
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setIsSearching(false);
+        });
+      return () => controller.abort();
     } else {
       setApiResults([]);
+      setIsSearching(false);
     }
   }, [debouncedQuery]);
 
@@ -60,57 +72,96 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) {
+      inputRef.current?.focus();
+      return;
+    }
+    setIsSearchOpen(false);
+    router.push(`/discover?q=${encodeURIComponent(q)}`);
+  };
+
   const HighlightMatch = ({ text, highlight }: { text: string; highlight: string }) => {
-    if (!highlight.trim() || highlight.length < 3) return <span>{text}</span>;
-    const regex = new RegExp(`(${highlight})`, "gi");
-    const parts = text.split(regex);
-    return (
-      <span>
-        {parts.map((part, i) =>
-          regex.test(part) ? (
-            <span key={i} className="text-red-600 bg-[#222222]/10 rounded px-0.5">
-              {part}
-            </span>
-          ) : (
-            <span key={i}>{part}</span>
-          )
-        )}
-      </span>
-    );
+    if (!highlight.trim() || highlight.trim().length < 2) return <span>{text}</span>;
+    try {
+      const regex = new RegExp(`(${escapeRegex(highlight.trim())})`, "gi");
+      const parts = text.split(regex);
+      return (
+        <span>
+          {parts.map((part, i) =>
+            regex.test(part) ? (
+              <span key={i} className="text-red-400 font-bold bg-red-950/40 rounded px-0.5">
+                {part}
+              </span>
+            ) : (
+              <span key={i}>{part}</span>
+            )
+          )}
+        </span>
+      );
+    } catch {
+      return <span>{text}</span>;
+    }
   };
 
   return (
     <div className={className || "w-full relative mb-6 md:hidden"} ref={searchRef}>
-      <input
-        type="text"
-        aria-label={placeholder || t("nav.search", "Search...")}
-        placeholder={placeholder || t("nav.search", "Search...")}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        onFocus={() => {
-          if (searchQuery.trim().length >= 3) setIsSearchOpen(true);
-        }}
-        className={`w-full bg-[#1a1a1a] border text-white rounded-full px-5 py-3 focus:outline-none transition-colors ${
-          isSearchOpen && searchQuery.trim().length >= 3 ? "border-gray-500" : "border-[#2a2a2a] focus:border-[#2a2a2a]"
+      <form
+        onSubmit={handleSubmit}
+        className={`flex items-center bg-[#18181b] border rounded-full pl-4 pr-1.5 py-1 focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all ${
+          isSearchOpen && searchQuery.trim().length >= 2 ? "border-zinc-500" : "border-[#2e2e32]"
         }`}
-      />
-      <button
-        type="button"
-        aria-label={t("nav.search", "Search")}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-300 hover:text-white transition-colors"
       >
-        <Search className="w-5 h-5" aria-hidden="true" />
-      </button>
+        <Search className="w-4 h-4 text-gray-400 shrink-0 mr-2" aria-hidden="true" />
+        <input
+          ref={inputRef}
+          type="text"
+          enterKeyHint="search"
+          aria-label={placeholder || t("nav.search", "Search...")}
+          placeholder={placeholder || t("nav.search", "Search...")}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onFocus={() => {
+            if (searchQuery.trim().length >= 2) setIsSearchOpen(true);
+          }}
+          className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 py-2 text-sm focus:outline-none"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setSearchQuery("");
+              setIsSearchOpen(false);
+              defaultLocalSearch?.("");
+              inputRef.current?.focus();
+            }}
+            className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors mr-1 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="submit"
+          aria-label={t("home.search_button", "Search")}
+          className="bg-red-600 hover:bg-red-500 active:scale-95 text-white rounded-full min-h-[38px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold transition-all shrink-0 cursor-pointer"
+        >
+          <Search className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t("home.search_button", "Search")}</span>
+        </button>
+      </form>
 
-      {isSearchOpen && searchQuery.trim().length >= 3 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl shadow-2xl overflow-hidden z-50">
+      {isSearchOpen && searchQuery.trim().length >= 2 && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-[#161618] border border-[#2e2e32] rounded-xl shadow-2xl overflow-hidden z-50">
           <div className="p-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
             <h3 className="text-gray-300 text-xs font-bold uppercase tracking-wider mb-4">
               Search Results
             </h3>
             {isSearching ? (
               <div className="text-center py-8 text-gray-300 text-sm flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-[#2a2a2a] border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
                 Searching...
               </div>
             ) : apiResults.length > 0 ? (
@@ -161,7 +212,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
               </div>
             ) : (
               <div className="text-center py-8 text-gray-400 text-sm">
-                No results found for "{searchQuery}"
+                No results found for &ldquo;{searchQuery}&rdquo;
               </div>
             )}
           </div>

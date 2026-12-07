@@ -1,7 +1,7 @@
 'use client';
 
 import { ViewState, MediaItem } from '../types';
-import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight } from 'lucide-react';
+import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight, X } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -34,7 +34,10 @@ export default function HomeView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [remoteSuggestions, setRemoteSuggestions] = useState<MediaItem[]>([]);
+  const [isRemoteSearching, setIsRemoteSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   
   const trendingSearches = [
@@ -61,18 +64,62 @@ export default function HomeView({
     const updatedSearches = [q, ...recentSearches.filter((s) => s !== q)].slice(0, 5);
     setRecentSearches(updatedSearches);
     localStorage.setItem("recentSearches", JSON.stringify(updatedSearches));
+    setIsSearchOpen(false);
     router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
   const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
 
-  // Real-time movie title suggestions computed only when search dropdown is open
+  useEffect(() => {
+    if (!isSearchOpen) return;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setRemoteSuggestions([]);
+      setIsRemoteSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsRemoteSearching(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : { results: [] }))
+        .then((data) => {
+          if (!controller.signal.aborted && Array.isArray(data?.results)) {
+            setRemoteSuggestions(data.results);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!controller.signal.aborted) setIsRemoteSearching(false);
+        });
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, isSearchOpen]);
+
+  // Real-time movie title suggestions combining loaded catalog + remote API results
   const titleSuggestions = useMemo(() => {
     if (!isSearchOpen) return [];
     const q = searchQuery.trim().toLowerCase();
-    if (!q || !catalog || catalog.length === 0) return [];
+    if (!q) return [];
 
-    const matches = catalog.filter((item) => item.title && item.title.toLowerCase().includes(q));
+    const combinedMap = new Map<string, MediaItem>();
+    for (const item of catalog || []) {
+      if (item.title && item.title.toLowerCase().includes(q)) {
+        combinedMap.set(item.id, item);
+      }
+    }
+    for (const item of remoteSuggestions) {
+      if (item?.id && item.title && !combinedMap.has(item.id)) {
+        combinedMap.set(item.id, item);
+      }
+    }
+
+    const matches = Array.from(combinedMap.values());
 
     matches.sort((a, b) => {
       const aTitle = a.title.toLowerCase();
@@ -95,7 +142,7 @@ export default function HomeView({
     });
 
     return matches.slice(0, 8);
-  }, [searchQuery, catalog, isSearchOpen]);
+  }, [searchQuery, catalog, remoteSuggestions, isSearchOpen]);
 
   const trendingMedia = useMemo(() => {
     const source = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
@@ -163,10 +210,32 @@ export default function HomeView({
         {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}
       </h2>
 
-      <div className="flex w-full max-w-3xl gap-4 mb-6 relative group" ref={searchRef}>
-        <div className="flex-grow relative">
+      <div className="flex flex-col w-full max-w-3xl mb-6 relative group" ref={searchRef}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (selectedIndex >= 0 && selectedIndex < titleSuggestions.length) {
+              const item = titleSuggestions[selectedIndex];
+              handleSearchCommit(item.title);
+              onSelectMedia(item);
+              setIsSearchOpen(false);
+              setSearchQuery("");
+            } else if (searchQuery.trim()) {
+              handleSearchCommit(searchQuery);
+            } else {
+              setIsSearchOpen(true);
+              inputRef.current?.focus();
+            }
+          }}
+          className={`flex items-center w-full bg-[#18181b] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border rounded-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-1.5 sm:py-2 focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all duration-200 ${
+            isSearchOpen && searchQuery ? 'border-zinc-500' : 'border-[#2e2e32] group-hover:border-zinc-600'
+          }`}
+        >
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 shrink-0 mr-2.5 sm:mr-3" aria-hidden="true" />
           <input 
+            ref={inputRef}
             type="text" 
+            enterKeyHint="search"
             aria-label={t("nav.search", "Search for movies, TV shows...")}
             placeholder={t("nav.search", "Search for movies, TV shows...")}
             value={searchQuery}
@@ -176,17 +245,7 @@ export default function HomeView({
             }}
             onFocus={() => setIsSearchOpen(true)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                if (selectedIndex >= 0 && selectedIndex < titleSuggestions.length) {
-                  const item = titleSuggestions[selectedIndex];
-                  handleSearchCommit(item.title);
-                  onSelectMedia(item);
-                  setIsSearchOpen(false);
-                  setSearchQuery("");
-                } else {
-                  handleSearchCommit(searchQuery);
-                }
-              } else if (e.key === "ArrowDown") {
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setSelectedIndex((prev) => Math.min(prev + 1, titleSuggestions.length - 1));
               } else if (e.key === "ArrowUp") {
@@ -194,14 +253,37 @@ export default function HomeView({
                 setSelectedIndex((prev) => Math.max(prev - 1, -1));
               } else if (e.key === "Escape") {
                 setIsSearchOpen(false);
+                inputRef.current?.blur();
               }
             }}
-            className={`w-full bg-[#1a1a1a] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border text-white placeholder-gray-400 rounded-full px-6 py-4 focus:outline-none transition-colors duration-200 ${isSearchOpen && searchQuery ? 'border-gray-500' : 'border-[#2a2a2a] group-hover:border-gray-600'}`}
+            className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base py-2"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchQuery("");
+                inputRef.current?.focus();
+              }}
+              className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors mr-1 shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+          <button 
+            type="submit"
+            aria-label={t("home.search_button", "Search")}
+            className="bg-red-600 hover:bg-red-500 active:scale-95 text-white font-bold rounded-full px-4 sm:px-7 py-2.5 sm:py-3 min-h-[42px] sm:min-h-[46px] flex items-center gap-2 text-xs sm:text-sm transition-all shrink-0 shadow-lg shadow-red-600/25 cursor-pointer whitespace-nowrap"
+          >
+            <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t("home.search_button", "Search")}</span>
+          </button>
+        </form>
           
           {isSearchOpen && (
             <div className="absolute top-full left-0 right-0 mt-3 bg-[#161618] border border-[#2e2e32] rounded-2xl shadow-2xl overflow-hidden z-50 text-left">
-              <div className="p-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+              <div className="p-4 max-h-[65vh] sm:max-h-[75vh] overflow-y-auto custom-scrollbar">
                 {searchQuery.trim().length > 0 ? (
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
@@ -209,7 +291,11 @@ export default function HomeView({
                         <Sparkles className="w-3.5 h-3.5 text-red-500" aria-hidden="true" />
                         <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
-                      {titleSuggestions.length > 0 && (
+                      {isRemoteSearching ? (
+                        <span className="text-[10px] text-gray-400 font-medium animate-pulse">
+                          Searching catalog...
+                        </span>
+                      ) : titleSuggestions.length > 0 && (
                         <span className="text-[10px] text-gray-400 font-medium">
                           {titleSuggestions.length} suggestions • Use ↑↓ to navigate
                         </span>
@@ -226,7 +312,7 @@ export default function HomeView({
                                 key={`home-sug-${item.id}`}
                                 className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "bg-red-600/20 text-white border-l-4 border-red-500 pl-3"
+                                    ? "bg-red-600/20 text-white ring-1 ring-red-500/50"
                                     : "hover:bg-[#222222] text-gray-300 hover:text-white"
                                 }`}
                                 onClick={() => {
@@ -384,14 +470,6 @@ export default function HomeView({
               </div>
             </div>
           )}
-        </div>
-        <button 
-          type="button"
-          onClick={() => handleSearchCommit(searchQuery)}
-          className="hidden sm:block bg-[#222222] hover:bg-[#2a2a2a] text-white font-semibold rounded-full px-8 py-4 transition-transform duration-200 hover:scale-[1.03]"
-        >
-          {t("home.search_button", "Search")}
-        </button>
       </div>
 
       <AdBannerSlot slot="header" className="mt-2 mb-4" />
