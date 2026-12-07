@@ -3,8 +3,9 @@
 import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import { MediaItem } from "../../types";
-import { Edit2, Trash2, Search, Plus, Send, Loader2, Sparkles } from "lucide-react";
-import { deleteMediaItem } from "../../firebase";
+import { Edit2, Trash2, Search, Plus, Send, Loader2, Sparkles, CopyCheck, AlertTriangle } from "lucide-react";
+import { deleteMediaItem, cleanupDuplicateMediaItems } from "../../firebase";
+import { groupDuplicateMediaItems } from "../../lib/media-dedupe";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getBcp47Locale } from "../../i18n";
@@ -39,7 +40,24 @@ export default function MediaList({
   const [localTypeFilter, setLocalTypeFilter] = useState<"ALL" | "MOVIE" | "TV">(typeFilter || "ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Published" | "Draft">("ALL");
   const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
   const [visibleCount, setVisibleCount] = useState(25);
+
+  const { duplicateGroups, extraDuplicateIds, duplicateTitleCount } = useMemo(() => {
+    const scoped = typeFilter ? media.filter((m) => m.type === typeFilter) : media;
+    const groups = groupDuplicateMediaItems(scoped);
+    const ids = new Set<string>();
+    for (const g of groups) {
+      for (const dup of g.duplicates) {
+        ids.add(dup.id);
+      }
+    }
+    return {
+      duplicateGroups: groups,
+      extraDuplicateIds: ids,
+      duplicateTitleCount: groups.length,
+    };
+  }, [media, typeFilter]);
 
   const formatDate = (timestamp?: any) => {
     if (!timestamp) return "-";
@@ -94,6 +112,27 @@ export default function MediaList({
       } catch (error: any) {
         toast.error(`Failed to delete: ${error.message || "Permission denied or item not found"}`);
       }
+    }
+  };
+
+  const handleCleanupDuplicates = async () => {
+    setIsCleaningDuplicates(true);
+    const toastId = toast.loading("Scanning and deleting duplicate entries...");
+    try {
+      const res = await cleanupDuplicateMediaItems();
+      if (res.deletedCount > 0) {
+        toast.success(
+          `Deleted ${res.deletedCount} duplicate ${res.deletedCount === 1 ? "entry" : "entries"} (kept the best copy of each title).`,
+          { id: toastId }
+        );
+        if (onRefresh) onRefresh();
+      } else {
+        toast.success("No duplicates found — your catalog is clean!", { id: toastId });
+      }
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to delete duplicates", { id: toastId });
+    } finally {
+      setIsCleaningDuplicates(false);
     }
   };
 
@@ -194,6 +233,28 @@ export default function MediaList({
             </button>
           )}
           <button
+            type="button"
+            onClick={handleCleanupDuplicates}
+            disabled={isCleaningDuplicates}
+            className={`flex items-center gap-2 px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0 border ${
+              extraDuplicateIds.size > 0
+                ? "bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/40 text-amber-300"
+                : "bg-white/5 hover:bg-white/10 border-white/10 text-gray-300"
+            }`}
+            title="Find and delete duplicate movies or TV shows"
+          >
+            {isCleaningDuplicates ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <CopyCheck className="w-4 h-4" />
+            )}
+            <span className="hidden sm:inline">
+              {extraDuplicateIds.size > 0
+                ? `Delete Duplicates (${extraDuplicateIds.size})`
+                : "Remove Duplicates"}
+            </span>
+          </button>
+          <button
             onClick={onAddNew}
             className="flex items-center gap-2 bg-[#222222] hover:bg-[#222222] text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
           >
@@ -202,6 +263,36 @@ export default function MediaList({
           </button>
         </div>
       </div>
+
+      {extraDuplicateIds.size > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-amber-300">
+                {extraDuplicateIds.size} Duplicate {extraDuplicateIds.size === 1 ? "Copy" : "Copies"} Found ({duplicateTitleCount}{" "}
+                {duplicateTitleCount === 1 ? "title" : "titles"})
+              </p>
+              <p className="text-xs text-amber-200/80 mt-0.5">
+                Extra duplicate entries can be safely deleted while keeping the most complete copy with all player links.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleCleanupDuplicates}
+            disabled={isCleaningDuplicates}
+            className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-bold text-xs shrink-0 flex items-center gap-2 transition-colors"
+          >
+            {isCleaningDuplicates ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="w-3.5 h-3.5" />
+            )}
+            Delete All Duplicates Now
+          </button>
+        </div>
+      )}
 
       <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
@@ -262,6 +353,11 @@ export default function MediaList({
                         {item.featured && (
                           <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-500 rounded text-[10px] font-bold">
                             Featured
+                          </span>
+                        )}
+                        {extraDuplicateIds.has(item.id) && (
+                          <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded text-[10px] font-bold">
+                            Duplicate
                           </span>
                         )}
                       </div>

@@ -29,6 +29,7 @@ import {
 import toast from 'react-hot-toast';
 import { MediaItem, Season, Episode } from '../../types';
 import { saveMediaItem, updateMediaItem } from '../../firebase';
+import { findMatchingDuplicate, normalizeCanonicalTitle } from '../../lib/media-dedupe';
 import { buildVidyTvUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
 import { buildVidFastTvUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
 import { buildEmbedMasterTvUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
@@ -304,19 +305,21 @@ export default function TvBulkImporter({
     }
   };
 
-  const { existingByTmdbId, existingByTitleYear } = useMemo(() => {
+  const { existingByTmdbId, existingByTitleYear, existingTvList } = useMemo(() => {
     const tmdbMap = new Map<string, MediaItem>();
     const titleYearMap = new Map<string, MediaItem>();
+    const tvList: MediaItem[] = [];
     for (const item of existingMedia) {
       if (item.type !== 'TV') continue;
+      tvList.push(item);
       if (item.tmdbId) {
         tmdbMap.set(String(item.tmdbId).trim(), item);
       }
       if (item.title) {
-        titleYearMap.set(`${item.title.trim().toLowerCase()}::${String(item.year || '').trim()}`, item);
+        titleYearMap.set(`${normalizeCanonicalTitle(item.title)}::${String(item.year || '').trim()}`, item);
       }
     }
-    return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap };
+    return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap, existingTvList: tvList };
   }, [existingMedia]);
 
   const enabledProviderCount = useMemo(
@@ -587,7 +590,12 @@ export default function TvBulkImporter({
 
             const existingMatch =
               existingByTmdbId.get(tmdbId) ||
-              existingByTitleYear.get(`${title.toLowerCase()}::${resolvedYear}`);
+              existingByTitleYear.get(`${normalizeCanonicalTitle(title)}::${resolvedYear}`) ||
+              findMatchingDuplicate(
+                { type: 'TV', title, year: resolvedYear, releaseDate, tmdbId },
+                existingTvList
+              ) ||
+              undefined;
             const isDuplicate = Boolean(existingMatch);
             const missingSeasonsOrEmbeds = Boolean(existingMatch && !hasAnyTvEpisodeEmbeds(existingMatch));
 
@@ -880,7 +888,7 @@ export default function TvBulkImporter({
             seasons,
           };
 
-          await saveMediaItem(payload, { onDuplicate: 'update' });
+          await saveMediaItem(payload, { onDuplicate: 'skip' });
         }
 
         done += 1;

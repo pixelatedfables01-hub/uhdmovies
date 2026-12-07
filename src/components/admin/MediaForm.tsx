@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { MediaItem } from "../../types";
 import {
   saveMediaItem,
@@ -10,6 +10,7 @@ import {
   checkDuplicateMedia,
   getMediaById,
 } from "../../firebase";
+import { findMatchingDuplicate } from "../../lib/media-dedupe";
 import {
   ArrowLeft,
   Save,
@@ -23,6 +24,7 @@ import {
   BellRing,
   Play,
   Wand2,
+  AlertTriangle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
@@ -219,6 +221,8 @@ interface MediaFormProps {
   onClose: () => void;
   defaultType?: "MOVIE" | "TV";
   onRefresh?: () => void;
+  existingMedia?: MediaItem[];
+  onEditExisting?: (item: MediaItem) => void;
 }
 
 export default function MediaForm({
@@ -226,6 +230,8 @@ export default function MediaForm({
   onClose,
   defaultType = "MOVIE",
   onRefresh,
+  existingMedia = [],
+  onEditExisting,
 }: MediaFormProps) {
   const [formData, setFormData] = useState({
     title: "",
@@ -320,6 +326,36 @@ export default function MediaForm({
   useEffect(() => {
     setChannelFlags(getConfiguredChannelFlags(getStoredAlertConfig()));
   }, []);
+
+  const liveDuplicateMatch = useMemo(() => {
+    if (!existingMedia || existingMedia.length === 0) return null;
+    if (!formData.title.trim() && !formData.tmdbId.trim()) return null;
+    const candidateSlug = `${formData.title} ${formData.year || ""} ${formData.quality || ""}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return findMatchingDuplicate(
+      {
+        type: formData.type,
+        title: formData.title,
+        year: formData.year,
+        releaseDate: formData.releaseDate,
+        tmdbId: formData.tmdbId,
+        slug: candidateSlug,
+      },
+      existingMedia,
+      initialData?.id
+    );
+  }, [
+    existingMedia,
+    formData.type,
+    formData.title,
+    formData.year,
+    formData.releaseDate,
+    formData.tmdbId,
+    formData.quality,
+    initialData?.id,
+  ]);
 
   useEffect(() => {
     if (!initialData) return;
@@ -1063,20 +1099,28 @@ export default function MediaForm({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
 
-      if (!initialData?.id) {
-        // Check for duplicate before adding
-        const isDuplicate = await checkDuplicateMedia(
-          formData.type!,
-          formData.title!,
-          formData.year!,
-          formData.tmdbId,
-          slug
+      if (liveDuplicateMatch) {
+        toast.error(
+          `Cannot save: "${liveDuplicateMatch.title}" (${liveDuplicateMatch.year || liveDuplicateMatch.type}) already exists in your database.`
         );
-        if (isDuplicate) {
-          toast.error(`A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title or TMDB ID already exists.`);
-          setIsSubmitting(false);
-          return;
-        }
+        setIsSubmitting(false);
+        return;
+      }
+
+      const isDuplicate = await checkDuplicateMedia(
+        formData.type!,
+        formData.title!,
+        formData.year!,
+        formData.tmdbId,
+        slug,
+        initialData?.id
+      );
+      if (isDuplicate) {
+        toast.error(
+          `A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title or TMDB ID already exists.`
+        );
+        setIsSubmitting(false);
+        return;
       }
 
       const itemToSave = Object.fromEntries(
@@ -1252,8 +1296,8 @@ export default function MediaForm({
           <button
             type="button"
             onClick={(e) => handleSubmit(e, { sendAlert: true })}
-            disabled={isSubmitting || isSendingAlert || isHydratingInitial}
-            className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/30"
+            disabled={isSubmitting || isSendingAlert || isHydratingInitial || Boolean(liveDuplicateMatch)}
+            className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/30"
           >
             <Send className="w-4 h-4" />
             {isSubmitting ? "Saving & Sending..." : "Save & Send Alert (3 Channels)"}
@@ -1261,14 +1305,39 @@ export default function MediaForm({
           <button
             type="button"
             onClick={(e) => handleSubmit(e)}
-            disabled={isSubmitting || isSendingAlert || isHydratingInitial}
-            className="flex items-center gap-2 bg-[#222222] hover:bg-[#2a2a2a] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors border border-white/10"
+            disabled={isSubmitting || isSendingAlert || isHydratingInitial || Boolean(liveDuplicateMatch)}
+            className="flex items-center gap-2 bg-[#222222] hover:bg-[#2a2a2a] disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors border border-white/10"
           >
             <Save className="w-4 h-4" />
             {isSubmitting ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
+
+      {liveDuplicateMatch && (
+        <div className="mb-6 bg-amber-500/15 border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-bold text-amber-300">
+                Already Added — Duplicate Blocked
+              </h3>
+              <p className="text-xs text-amber-200/80 mt-0.5">
+                &ldquo;{liveDuplicateMatch.title}&rdquo;{liveDuplicateMatch.year ? ` (${liveDuplicateMatch.year})` : ""} is already saved in your {liveDuplicateMatch.type === "TV" ? "TV Shows" : "Movies"} catalog. The same title cannot be added twice.
+              </p>
+            </div>
+          </div>
+          {onEditExisting && (
+            <button
+              type="button"
+              onClick={() => onEditExisting(liveDuplicateMatch)}
+              className="px-4 py-2 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold shrink-0 transition-colors"
+            >
+              Edit Existing Entry
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="bg-white/5 backdrop-blur-md border border-white/10 p-6 md:p-8 rounded-2xl shadow-xl">
         <form className="flex flex-col gap-8">

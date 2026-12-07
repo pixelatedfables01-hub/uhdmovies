@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { useMediaData, supabaseProjectHost, hasReachableSupabaseConfig } from '../firebase';
+import toast from 'react-hot-toast';
+import { useMediaData, supabaseProjectHost, hasReachableSupabaseConfig, cleanupDuplicateMediaItems } from '../firebase';
+import { groupDuplicateMediaItems } from '../lib/media-dedupe';
 import { useCollections } from '../services/collections';
 import { useAppContext } from '../components/MediaContext';
 import { SectionSpinner } from '../components/Skeletons';
@@ -37,6 +39,7 @@ export default function AdminView() {
     loadingMore,
     hasMore,
     loadMore,
+    isAuthoritative,
     error: mediaError,
     refresh: refreshAdminMedia,
   } = useMediaData(500, { autoLoadAll: true, includeDrafts: true });
@@ -53,6 +56,27 @@ export default function AdminView() {
     refreshAdminMedia();
     refreshMedia();
   }, [refreshAdminMedia, refreshMedia]);
+
+  const autoDedupRanRef = useRef(false);
+  useEffect(() => {
+    if (!isAuthoritative || autoDedupRanRef.current || media.length < 2) return;
+    const duplicateGroups = groupDuplicateMediaItems(media);
+    if (duplicateGroups.length === 0) return;
+
+    autoDedupRanRef.current = true;
+    cleanupDuplicateMediaItems()
+      .then((res) => {
+        if (res.deletedCount > 0) {
+          toast.success(
+            `Removed ${res.deletedCount} duplicate ${res.deletedCount === 1 ? 'entry' : 'entries'} automatically.`
+          );
+          handleRefreshAll();
+        }
+      })
+      .catch((err) => {
+        console.warn('Automatic duplicate cleanup notice:', err);
+      });
+  }, [isAuthoritative, media, handleRefreshAll]);
 
   if (loading || collectionsLoading) {
     return (
@@ -84,6 +108,11 @@ export default function AdminView() {
         <MediaForm
           initialData={editingItem}
           defaultType={addingType}
+          existingMedia={media}
+          onEditExisting={(existing) => {
+            setIsAdding(false);
+            setEditingItem(existing);
+          }}
           onClose={() => {
             setEditingItem(null);
             setIsAdding(false);

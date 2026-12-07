@@ -1,9 +1,24 @@
 import fs from "fs";
 import path from "path";
 import type { MediaItem } from "@/types";
+import {
+  findMatchingDuplicate,
+  groupDuplicateMediaItems,
+  mergeMediaRecords,
+  normalizeMediaTypeValue,
+} from "./media-dedupe";
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
 const MEDIA_FILE = path.join(DATA_DIR, "media-catalog.json");
+
+export class DuplicateMediaError extends Error {
+  existingItem: MediaItem;
+  constructor(message: string, existingItem: MediaItem) {
+    super(message);
+    this.name = "DuplicateMediaError";
+    this.existingItem = existingItem;
+  }
+}
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -17,8 +32,7 @@ function normalizeStoredItem(raw: any): MediaItem | null {
   const title = String(raw.title || "").trim();
   if (!id || !title) return null;
 
-  const normalizedType: "MOVIE" | "TV" =
-    raw.type === "TV" || raw.type === "TV_SHOW" ? "TV" : "MOVIE";
+  const normalizedType: "MOVIE" | "TV" = normalizeMediaTypeValue(raw.type);
 
   const genres = Array.isArray(raw.genres)
     ? raw.genres.filter(Boolean)
@@ -122,7 +136,10 @@ export function findLocalMediaItem(idOrSlug: string): MediaItem | null {
   );
 }
 
-export function upsertLocalMediaItem(rawItem: any): MediaItem {
+export function upsertLocalMediaItem(
+  rawItem: any,
+  options?: { onDuplicate?: "throw" | "skip" | "update" }
+): MediaItem {
   const items = readLocalMediaItems();
   const id =
     String(rawItem?.id || "").trim() ||
@@ -145,6 +162,50 @@ export function upsertLocalMediaItem(rawItem: any): MediaItem {
     throw new Error("Title is required to save media item.");
   }
 
+  const duplicateMatch = findMatchingDuplicate(
+    normalized,
+    items,
+    existingIdx >= 0 ? id : undefined
+  );
+
+  if (duplicateMatch) {
+    const mode = options?.onDuplicate || "throw";
+    if (existingIdx < 0 && mode === "skip") {
+      return duplicateMatch;
+    }
+    if (existingIdx < 0 && mode === "update") {
+      const dupIdx = items.findIndex((i) => i.id === duplicateMatch.id);
+      const { merged } = mergeMediaRecords(duplicateMatch, [
+        { ...normalized, id: duplicateMatch.id },
+      ]);
+      const updated: MediaItem = {
+        ...merged,
+        ...normalized,
+        id: duplicateMatch.id,
+        createdAt: duplicateMatch.createdAt || normalized.createdAt,
+        players: {
+          ...(duplicateMatch.players || {}),
+          ...(normalized.players || {}),
+        },
+        seasons:
+          Array.isArray(normalized.seasons) && normalized.seasons.length > 0
+            ? normalized.seasons
+            : duplicateMatch.seasons || [],
+      };
+      if (dupIdx >= 0) {
+        items[dupIdx] = updated;
+        writeLocalMediaItems(items);
+      }
+      return updated;
+    }
+
+    const typeLabel = normalized.type === "TV" ? "TV Show" : "Movie";
+    throw new DuplicateMediaError(
+      `A ${typeLabel} named "${duplicateMatch.title}" already exists.`,
+      duplicateMatch
+    );
+  }
+
   if (existingIdx >= 0) {
     items[existingIdx] = normalized;
   } else {
@@ -163,4 +224,49 @@ export function deleteLocalMediaItem(id: string): boolean {
   }
   writeLocalMediaItems(next);
   return true;
+}
+
+export function deduplicateLocalMediaCatalog(): {
+  removedCount: number;
+  keptCount: number;
+  removedIds: string[];
+  removedTitles: string[];
+} {
+  const items = readLocalMediaItems();
+  const groups = groupDuplicateMediaItems(items);
+  if (groups.length === 0) {
+    return {
+      removedCount: 0,
+      keptCount: items.length,
+      removedIds: [],
+      removedTitles: [],
+    };
+  }
+
+  const replacementById = new Map<string, MediaItem>();
+  const dropIds = new Set<string>();
+  const removedIds: string[] = [];
+  const removedTitles: string[] = [];
+
+  for (const g of groups) {
+    replacementById.set(g.primary.id, g.mergedPrimary);
+    for (const dup of g.duplicates) {
+      dropIds.add(dup.id);
+      removedIds.push(dup.id);
+      removedTitles.push(dup.title);
+    }
+  }
+
+  const cleaned = items
+    .filter((item) => !dropIds.has(item.id))
+    .map((item) => replacementById.get(item.id) || item);
+
+  writeLocalMediaItems(cleaned);
+
+  return {
+    removedCount: removedIds.length,
+    keptCount: cleaned.length,
+    removedIds,
+    removedTitles,
+  };
 }

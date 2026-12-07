@@ -6,6 +6,7 @@ import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import type { MediaItem } from "@/types";
 import { readLocalMediaItems, findLocalMediaItem } from "./local-media-store";
+import { deduplicateMediaList } from "./media-dedupe";
 
 const DEAD_PLACEHOLDER_SUPABASE_HOST = "haeospomrrhjhkyxyfpq.supabase.co";
 const SERVER_POOL_CACHE_TTL_MS = 30_000;
@@ -345,6 +346,7 @@ function toSummaryMediaItem(raw: any): MediaItem {
     language: raw.language || extra.language || "",
     description: raw.description || "",
     slug: raw.custom_slug || raw.slug || "",
+    tmdbId: raw.tmdbId || raw.tmdb_id || extra.tmdbId || "",
     isUpcoming: parseBooleanFlag(raw.is_upcoming ?? raw.isUpcoming ?? extra.isUpcoming),
     status: (raw.status || raw.itemStatus || extra.status || "Published") as "Published" | "Draft",
     trending: parseBooleanFlag(raw.trending),
@@ -383,7 +385,7 @@ function compareServerMediaDesc(a: MediaItem, b: MediaItem): number {
 }
 
 const SERVER_LIGHTWEIGHT_COLUMNS =
-  "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres";
+  "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres, tmdbId:subtitles->>tmdbId";
 
 async function fetchAllSupabaseMediaPool(): Promise<{ ok: boolean; items: MediaItem[] }> {
   if (!hasCustomServerSupabaseEnv()) {
@@ -472,7 +474,7 @@ export async function fetchSharedMediaPool(): Promise<MediaItem[]> {
       }
     }
 
-    const sorted = Array.from(mergedMap.values()).sort(compareServerMediaDesc);
+    const sorted = deduplicateMediaList(Array.from(mergedMap.values())).sort(compareServerMediaDesc);
 
     // Never poison cache when Supabase failed and stale cache exists
     if (!supabaseOk && serverPoolCache && serverPoolCache.items.length > 0 && sorted.length === 0) {

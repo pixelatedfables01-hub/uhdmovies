@@ -5,6 +5,16 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import { MediaItem, BlogPost, MovieCollection } from './types';
+import {
+  normalizeMediaTypeValue,
+  normalizeCanonicalTitle,
+  normalizeCanonicalYear,
+  getCanonicalMediaKeys,
+  isSameMediaIdentity,
+  findMatchingDuplicate,
+  groupDuplicateMediaItems,
+  deduplicateMediaList,
+} from './lib/media-dedupe';
 
 let firebaseAppPromise: Promise<FirebaseApp> | null = null;
 let firebaseAuthPromise: Promise<Auth> | null = null;
@@ -525,54 +535,17 @@ const sessionMediaById = new Map<string, MediaItem>();
 const sessionMediaByKey = new Map<string, MediaItem>();
 const inFlightMediaSaves = new Map<string, Promise<any>>();
 
-function normalizeMediaType(type?: string): 'MOVIE' | 'TV' {
-  return type === 'TV' || type === 'TV_SHOW' ? 'TV' : 'MOVIE';
-}
-
-function normalizeDuplicateTitleKey(title?: string): string {
-  return String(title || '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function getCanonicalMediaIdentityKeys(
-  type: string,
-  title: string,
-  year?: string,
-  tmdbId?: string,
-  slug?: string
-): string[] {
-  const normType = normalizeMediaType(type);
-  const normTitle = normalizeDuplicateTitleKey(title);
-  const normYear = String(year || '').trim().slice(0, 4);
-  const cleanTmdb = String(tmdbId || '').trim();
-  const cleanSlug = String(slug || '').trim().toLowerCase();
-  const keys: string[] = [];
-  if (cleanTmdb) keys.push(`${normType}:tmdb:${cleanTmdb}`);
-  if (normTitle) keys.push(`${normType}:title:${normTitle}::${normYear}`);
-  if (normTitle && !normYear) keys.push(`${normType}:titleonly:${normTitle}`);
-  if (cleanSlug) keys.push(`${normType}:slug:${cleanSlug}`);
-  return keys;
-}
-
 function recordSessionMediaItems(items: MediaItem[]) {
   for (const item of items) {
     if (!item?.id) continue;
     sessionMediaById.set(item.id, item);
-    const keys = getCanonicalMediaIdentityKeys(
-      item.type,
-      item.title,
-      item.year,
-      item.tmdbId,
-      item.slug
-    );
+    const keys = getCanonicalMediaKeys(item);
     for (const k of keys) {
       sessionMediaByKey.set(k, item);
     }
-    const normTitle = normalizeDuplicateTitleKey(item.title);
+    const normTitle = normalizeCanonicalTitle(item.title);
     if (normTitle) {
-      sessionMediaByKey.set(`${normalizeMediaType(item.type)}:titleonly:${normTitle}`, item);
+      sessionMediaByKey.set(`${normalizeMediaTypeValue(item.type)}:titleonly:${normTitle}`, item);
     }
   }
 }
@@ -582,42 +555,53 @@ export async function findExistingMediaItem(
   title: string,
   year?: string,
   tmdbId?: string,
-  slug?: string
+  slug?: string,
+  excludeId?: string
 ): Promise<MediaItem | null> {
-  const normType = normalizeMediaType(type);
+  const normType = normalizeMediaTypeValue(type);
   const cleanTitle = String(title || '').trim();
-  const normTitle = normalizeDuplicateTitleKey(cleanTitle);
-  const normYear = String(year || '').trim().slice(0, 4);
+  const normTitle = normalizeCanonicalTitle(cleanTitle);
+  const normYear = normalizeCanonicalYear(year);
   const cleanTmdb = String(tmdbId || '').trim();
   const cleanSlug = String(slug || '').trim();
 
-  // 1. Instant in-memory check (only return non-summary records or hydrate before update)
+  const candidate = {
+    type: normType,
+    title: cleanTitle,
+    year: normYear,
+    tmdbId: cleanTmdb,
+    slug: cleanSlug,
+  };
+
+  // 1. Instant in-memory check across keys and all loaded catalog items (including summaries)
   if (cleanTmdb) {
     const byTmdb = sessionMediaByKey.get(`${normType}:tmdb:${cleanTmdb}`);
-    if (byTmdb && !isMediaRecentlyDeleted(byTmdb.id)) {
-      if (!byTmdb._isSummary || !hasReachableSupabaseConfig) return byTmdb;
+    if (byTmdb && byTmdb.id !== excludeId && !isMediaRecentlyDeleted(byTmdb.id)) {
+      return byTmdb;
     }
   }
   if (normTitle) {
     const byTitleYear = sessionMediaByKey.get(`${normType}:title:${normTitle}::${normYear}`);
-    if (byTitleYear && !isMediaRecentlyDeleted(byTitleYear.id)) {
-      if (!byTitleYear._isSummary || !hasReachableSupabaseConfig) return byTitleYear;
-    }
-    if (!normYear) {
-      const byTitleOnly = sessionMediaByKey.get(`${normType}:titleonly:${normTitle}`);
-      if (byTitleOnly && !isMediaRecentlyDeleted(byTitleOnly.id)) {
-        if (!byTitleOnly._isSummary || !hasReachableSupabaseConfig) return byTitleOnly;
-      }
+    if (byTitleYear && byTitleYear.id !== excludeId && !isMediaRecentlyDeleted(byTitleYear.id)) {
+      if (isSameMediaIdentity(candidate, byTitleYear)) return byTitleYear;
     }
   }
   if (cleanSlug) {
     const bySlug = sessionMediaByKey.get(`${normType}:slug:${cleanSlug.toLowerCase()}`);
-    if (bySlug && !isMediaRecentlyDeleted(bySlug.id)) {
-      if (!bySlug._isSummary || !hasReachableSupabaseConfig) return bySlug;
+    if (bySlug && bySlug.id !== excludeId && !isMediaRecentlyDeleted(bySlug.id)) {
+      if (isSameMediaIdentity(candidate, bySlug)) return bySlug;
     }
   }
 
-  // 2. Supabase lookup (single-field filters, limit(1) to avoid PGRST116)
+  if (sessionMediaById.size > 0) {
+    const activeLoaded = Array.from(sessionMediaById.values()).filter(
+      (item) => item?.id && !isMediaRecentlyDeleted(item.id)
+    );
+    const loadedMatch = findMatchingDuplicate(candidate, activeLoaded, excludeId);
+    if (loadedMatch) return loadedMatch;
+  }
+
+  // 2. Supabase lookup (single-field filters, limit(1)/limit(10) to avoid PGRST116)
   if (hasReachableSupabaseConfig) {
     try {
       if (cleanTmdb) {
@@ -626,30 +610,63 @@ export async function findExistingMediaItem(
           .select('*')
           .eq('type', normType)
           .filter('subtitles->>tmdbId', 'eq', cleanTmdb)
-          .limit(1);
-        if (tmdbRows && tmdbRows[0]) return mapSupabaseMedia(tmdbRows[0]);
+          .limit(5);
+        const match = (tmdbRows || [])
+          .map(mapSupabaseMedia)
+          .find((item) => item.id !== excludeId && !isMediaRecentlyDeleted(item.id));
+        if (match) return match;
       }
+
       if (cleanTitle) {
         const { data: titleRows } = await supabase
           .from('media')
           .select('*')
           .eq('type', normType)
           .ilike('title', cleanTitle)
-          .limit(5);
-        const matched = (titleRows || []).find((row: any) => {
-          const rowYear = String(row.year || '').trim().slice(0, 4);
-          return !normYear || !rowYear || rowYear === normYear;
-        });
-        if (matched) return mapSupabaseMedia(matched);
+          .limit(10);
+        const exactMatch = (titleRows || [])
+          .map(mapSupabaseMedia)
+          .find(
+            (item) =>
+              item.id !== excludeId &&
+              !isMediaRecentlyDeleted(item.id) &&
+              isSameMediaIdentity(candidate, item)
+          );
+        if (exactMatch) return exactMatch;
+
+        // Fuzzy token fallback catches punctuation/spacing differences (e.g. "Spider-Man: Home" vs "Spider Man Home")
+        const tokens = normTitle.split(' ').filter((t) => t.length >= 3);
+        const anchorToken = tokens.sort((a, b) => b.length - a.length)[0];
+        if (anchorToken) {
+          const { data: fuzzyRows } = await supabase
+            .from('media')
+            .select('*')
+            .eq('type', normType)
+            .ilike('title', `%${anchorToken}%`)
+            .limit(25);
+          const fuzzyMatch = (fuzzyRows || [])
+            .map(mapSupabaseMedia)
+            .find(
+              (item) =>
+                item.id !== excludeId &&
+                !isMediaRecentlyDeleted(item.id) &&
+                isSameMediaIdentity(candidate, item)
+            );
+          if (fuzzyMatch) return fuzzyMatch;
+        }
       }
+
       if (cleanSlug) {
         const { data: slugRows } = await supabase
           .from('media')
           .select('*')
           .eq('custom_slug', cleanSlug)
           .eq('type', normType)
-          .limit(1);
-        if (slugRows && slugRows[0]) return mapSupabaseMedia(slugRows[0]);
+          .limit(5);
+        const slugMatch = (slugRows || [])
+          .map(mapSupabaseMedia)
+          .find((item) => item.id !== excludeId && !isMediaRecentlyDeleted(item.id));
+        if (slugMatch) return slugMatch;
       }
     } catch {}
   } else if (typeof window !== 'undefined') {
@@ -658,16 +675,7 @@ export async function findExistingMediaItem(
       if (res.ok) {
         const json = await res.json();
         const items: MediaItem[] = Array.isArray(json?.items) ? json.items : [];
-        const matched = items.find((item) => {
-          if (normalizeMediaType(item.type) !== normType) return false;
-          if (cleanTmdb && String(item.tmdbId || '').trim() === cleanTmdb) return true;
-          if (cleanSlug && String(item.slug || '').trim().toLowerCase() === cleanSlug.toLowerCase()) return true;
-          if (normTitle && normalizeDuplicateTitleKey(item.title) === normTitle) {
-            const rowYear = String(item.year || '').trim().slice(0, 4);
-            return !normYear || !rowYear || rowYear === normYear;
-          }
-          return false;
-        });
+        const matched = findMatchingDuplicate(candidate, items, excludeId);
         if (matched) return matched;
       }
     } catch {}
@@ -676,12 +684,15 @@ export async function findExistingMediaItem(
   return null;
 }
 
-async function saveLocalApiMediaItem(item: MediaItem): Promise<MediaItem> {
+async function saveLocalApiMediaItem(
+  item: MediaItem,
+  onDuplicate: 'throw' | 'skip' | 'update' = 'throw'
+): Promise<MediaItem> {
   const token = await getActiveAuthBearerToken();
   if (!token) {
     throw new Error('Please sign in as an admin to save movies and TV shows.');
   }
-  const res = await fetch('/api/media', {
+  const res = await fetch(`/api/media?onDuplicate=${encodeURIComponent(onDuplicate)}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -700,20 +711,20 @@ export async function saveMediaItem(
   mediaData: any,
   options?: { onDuplicate?: 'throw' | 'skip' | 'update' }
 ) {
-  const normType = normalizeMediaType(mediaData?.type);
+  const normType = normalizeMediaTypeValue(mediaData?.type);
   const derivedYear =
     mediaData?.year ||
     (typeof mediaData?.releaseDate === 'string' && mediaData.releaseDate.length >= 4
       ? mediaData.releaseDate.slice(0, 4)
       : '');
   const primaryKey =
-    getCanonicalMediaIdentityKeys(
-      normType,
-      mediaData?.title || '',
-      derivedYear,
-      mediaData?.tmdbId,
-      mediaData?.slug
-    )[0] || '';
+    getCanonicalMediaKeys({
+      type: normType,
+      title: mediaData?.title || '',
+      year: derivedYear,
+      tmdbId: mediaData?.tmdbId,
+      slug: mediaData?.slug,
+    })[0] || '';
 
   if (primaryKey && inFlightMediaSaves.has(primaryKey)) {
     return inFlightMediaSaves.get(primaryKey)!;
@@ -750,11 +761,11 @@ export async function saveMediaItem(
               ? mediaData.seasons
               : existing.seasons || [],
         };
-        await updateMediaItem(existing.id, merged);
+        await updateMediaItem(existing.id, merged, { skipDuplicateCheck: true });
         return { ...existing, ...merged, id: existing.id };
       }
       throw new Error(
-        `A ${normType === 'MOVIE' ? 'Movie' : 'TV Show'} named "${mediaData?.title || 'this title'}" already exists.`
+        `A ${normType === 'MOVIE' ? 'Movie' : 'TV Show'} named "${existing.title || mediaData?.title || 'this title'}" already exists.`
       );
     }
 
@@ -789,7 +800,7 @@ export async function saveMediaItem(
 
       saved = data ? mapSupabaseMedia(data) : localItem;
     } else {
-      saved = await saveLocalApiMediaItem(localItem);
+      saved = await saveLocalApiMediaItem(localItem, duplicateMode);
     }
 
     recordSessionMediaItems([saved]);
@@ -805,7 +816,33 @@ export async function saveMediaItem(
   return promise;
 }
 
-export async function updateMediaItem(mediaId: string, mediaData: any) {
+export async function updateMediaItem(
+  mediaId: string,
+  mediaData: any,
+  options?: { skipDuplicateCheck?: boolean }
+) {
+  if (!options?.skipDuplicateCheck) {
+    const normType = normalizeMediaTypeValue(mediaData?.type);
+    const derivedYear =
+      mediaData?.year ||
+      (typeof mediaData?.releaseDate === 'string' && mediaData.releaseDate.length >= 4
+        ? mediaData.releaseDate.slice(0, 4)
+        : '');
+    const conflict = await findExistingMediaItem(
+      normType,
+      mediaData?.title || '',
+      derivedYear,
+      mediaData?.tmdbId,
+      mediaData?.slug,
+      mediaId
+    );
+    if (conflict) {
+      throw new Error(
+        `Cannot update: another ${normType === 'MOVIE' ? 'Movie' : 'TV Show'} named "${conflict.title}" already exists.`
+      );
+    }
+  }
+
   clearMediaClientCache(mediaId);
   const localUpdatedItem = buildLocalMediaItem(mediaId, mediaData);
 
@@ -827,13 +864,22 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
       throw new Error(`Failed to update media in Supabase: ${error.message}`);
     }
   } else {
-    await saveLocalApiMediaItem(localUpdatedItem);
+    await saveLocalApiMediaItem(localUpdatedItem, 'throw');
   }
 
   recordSessionMediaItems([localUpdatedItem]);
   broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
   triggerMediaCatalogRevalidation();
   return true;
+}
+
+function purgeSessionMediaById(mediaId: string) {
+  sessionMediaById.delete(mediaId);
+  for (const [k, v] of sessionMediaByKey.entries()) {
+    if (v.id === mediaId) {
+      sessionMediaByKey.delete(k);
+    }
+  }
 }
 
 export async function deleteMediaItem(mediaId: string) {
@@ -858,18 +904,120 @@ export async function deleteMediaItem(mediaId: string) {
     }
   }
 
-  const deletedExisting = sessionMediaById.get(mediaId);
-  if (deletedExisting) {
-    sessionMediaById.delete(mediaId);
-    for (const [k, v] of sessionMediaByKey.entries()) {
-      if (v.id === mediaId) {
-        sessionMediaByKey.delete(k);
-      }
-    }
-  }
+  purgeSessionMediaById(mediaId);
   broadcastMediaMutation({ type: 'delete', id: mediaId });
   triggerMediaCatalogRevalidation();
   return true;
+}
+
+export async function cleanupDuplicateMediaItems(): Promise<{
+  groupsCleaned: number;
+  deletedCount: number;
+  deletedTitles: string[];
+}> {
+  let deletedCount = 0;
+  let groupsCleaned = 0;
+  const deletedTitles: string[] = [];
+
+  if (hasReachableSupabaseConfig) {
+    // Load full records so we merge players/seasons/downloads before deleting duplicates
+    const fullItems: MediaItem[] = [];
+    const BATCH_SIZE = 500;
+    for (let page = 0; page < 20; page++) {
+      const from = page * BATCH_SIZE;
+      const to = from + BATCH_SIZE - 1;
+      const { data, error } = await supabase
+        .from('media')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      if (error) {
+        throw new Error(`Failed to scan Supabase for duplicates: ${error.message}`);
+      }
+      if (!Array.isArray(data) || data.length === 0) break;
+      fullItems.push(...data.map(mapSupabaseMedia));
+      if (data.length < BATCH_SIZE) break;
+    }
+
+    const groups = groupDuplicateMediaItems(fullItems);
+    groupsCleaned = groups.length;
+
+    const idsToDelete: string[] = [];
+    for (const group of groups) {
+      if (group.primaryNeedsUpdate) {
+        await updateMediaItem(group.primary.id, group.mergedPrimary, {
+          skipDuplicateCheck: true,
+        });
+      }
+      for (const dup of group.duplicates) {
+        idsToDelete.push(dup.id);
+        deletedTitles.push(dup.title);
+      }
+    }
+
+    for (let i = 0; i < idsToDelete.length; i += 50) {
+      const chunk = idsToDelete.slice(i, i + 50);
+      const { error } = await supabase.from('media').delete().in('id', chunk);
+      if (error) {
+        // Fallback to single deletes if batch delete fails
+        for (const id of chunk) {
+          await deleteMediaItem(id);
+          deletedCount += 1;
+        }
+      } else {
+        for (const id of chunk) {
+          clearMediaClientCache(id);
+          purgeSessionMediaById(id);
+          broadcastMediaMutation({ type: 'delete', id });
+          deletedCount += 1;
+        }
+      }
+    }
+  }
+
+  // Also deduplicate local server catalog (.data/media-catalog.json)
+  if (typeof window !== 'undefined') {
+    const token = await getActiveAuthBearerToken();
+    if (token) {
+      try {
+        const res = await fetch('/api/media/deduplicate', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const localRemovedIds: string[] = Array.isArray(json?.removedIds) ? json.removedIds : [];
+          const localRemovedTitles: string[] = Array.isArray(json?.removedTitles)
+            ? json.removedTitles
+            : [];
+          if (!hasReachableSupabaseConfig) {
+            deletedCount = localRemovedIds.length;
+            groupsCleaned = localRemovedIds.length > 0 ? 1 : 0;
+            deletedTitles.push(...localRemovedTitles);
+          }
+          for (const id of localRemovedIds) {
+            clearMediaClientCache(id);
+            purgeSessionMediaById(id);
+            broadcastMediaMutation({ type: 'delete', id });
+          }
+        } else if (!hasReachableSupabaseConfig) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson?.error || `Failed to clean duplicates (HTTP ${res.status})`);
+        }
+      } catch (err) {
+        if (!hasReachableSupabaseConfig) throw err;
+      }
+    } else if (!hasReachableSupabaseConfig) {
+      throw new Error('Please sign in as an admin to delete duplicate items.');
+    }
+  }
+
+  if (deletedCount > 0) {
+    clearMediaClientCache();
+    triggerMediaCatalogRevalidation();
+  }
+
+  return { groupsCleaned, deletedCount, deletedTitles };
 }
 
 export async function uploadSubtitleFile(file: File): Promise<string> {
@@ -1384,9 +1532,10 @@ export async function checkDuplicateMedia(
   title: string,
   year: string,
   tmdbId?: string,
-  slug?: string
+  slug?: string,
+  excludeId?: string
 ): Promise<boolean> {
-  const existing = await findExistingMediaItem(type, title, year, tmdbId, slug);
+  const existing = await findExistingMediaItem(type, title, year, tmdbId, slug, excludeId);
   return Boolean(existing);
 }
 
@@ -1911,9 +2060,10 @@ export function useMediaData(
           if (myGeneration !== fetchGenerationRef.current) return;
 
           const localItems: MediaItem[] = Array.isArray(apiRes?.items) ? apiRes.items : [];
-          const combined = [...localItems, ...wpItems]
+          const combinedRaw = [...localItems, ...wpItems]
             .filter((item) => !isMediaRecentlyDeleted(item.id))
             .sort(compareMediaByReleaseDateDesc);
+          const combined = includeDrafts ? combinedRaw : deduplicateMediaList(combinedRaw);
 
           recordSessionMediaItems(combined);
           setData(combined);
@@ -1944,9 +2094,10 @@ export function useMediaData(
         }
 
         const sbItems = sbBatch.rows.map(mapSupabaseMedia);
-        const batchCombined = [...wpItems, ...sbItems]
+        const batchRaw = [...wpItems, ...sbItems]
           .filter((item) => !isMediaRecentlyDeleted(item.id))
           .sort(compareMediaByReleaseDateDesc);
+        const batchCombined = includeDrafts ? batchRaw : deduplicateMediaList(batchRaw);
 
         recordSessionMediaItems(batchCombined);
 
@@ -1956,7 +2107,8 @@ export function useMediaData(
           setData((prev) => {
             const existingIds = new Set(prev.map((p) => p.id));
             const newItems = batchCombined.filter((item) => !existingIds.has(item.id));
-            return [...prev, ...newItems].sort(compareMediaByReleaseDateDesc);
+            const merged = [...prev, ...newItems].sort(compareMediaByReleaseDateDesc);
+            return includeDrafts ? merged : deduplicateMediaList(merged);
           });
           pageRef.current = currentPage;
           setPage(currentPage);
@@ -2001,7 +2153,8 @@ export function useMediaData(
                 const existingIds = new Set(prev.map((p) => p.id));
                 const deduped = nextItems.filter((item) => !existingIds.has(item.id));
                 if (deduped.length === 0) return prev;
-                return [...prev, ...deduped].sort(compareMediaByReleaseDateDesc);
+                const merged = [...prev, ...deduped].sort(compareMediaByReleaseDateDesc);
+                return includeDrafts ? merged : deduplicateMediaList(merged);
               });
             }
 
@@ -2044,14 +2197,15 @@ export function useMediaData(
           };
           return next.sort(compareMediaByReleaseDateDesc);
         }
-        return [incoming, ...prev].sort(compareMediaByReleaseDateDesc);
+        const next = [incoming, ...prev].sort(compareMediaByReleaseDateDesc);
+        return includeDrafts ? next : deduplicateMediaList(next);
       });
     };
     mediaMutationSubscribers.add(onMutation);
     return () => {
       mediaMutationSubscribers.delete(onMutation);
     };
-  }, []);
+  }, [includeDrafts]);
 
   useEffect(() => {
     if (onDemand || hasLoadedOnceRef.current) return;

@@ -28,6 +28,7 @@ import {
 import toast from 'react-hot-toast';
 import { MediaItem } from '../../types';
 import { saveMediaItem, updateMediaItem } from '../../firebase';
+import { findMatchingDuplicate, normalizeCanonicalTitle } from '../../lib/media-dedupe';
 import { buildVidyMovieUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
 import { buildVidFastMovieUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
 import { buildEmbedMasterMovieUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
@@ -261,19 +262,21 @@ export default function BulkImporter({
     }
   };
 
-  const { existingByTmdbId, existingByTitleYear } = useMemo(() => {
+  const { existingByTmdbId, existingByTitleYear, existingMoviesList } = useMemo(() => {
     const tmdbMap = new Map<string, MediaItem>();
     const titleYearMap = new Map<string, MediaItem>();
+    const moviesList: MediaItem[] = [];
     for (const item of existingMedia) {
       if (item.type !== 'MOVIE') continue;
+      moviesList.push(item);
       if (item.tmdbId) {
         tmdbMap.set(String(item.tmdbId).trim(), item);
       }
       if (item.title) {
-        titleYearMap.set(`${item.title.trim().toLowerCase()}::${String(item.year || '').trim()}`, item);
+        titleYearMap.set(`${normalizeCanonicalTitle(item.title)}::${String(item.year || '').trim()}`, item);
       }
     }
-    return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap };
+    return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap, existingMoviesList: moviesList };
   }, [existingMedia]);
 
   const enabledProviderCount = useMemo(
@@ -505,7 +508,12 @@ export default function BulkImporter({
 
             const existingMatch =
               existingByTmdbId.get(tmdbId) ||
-              existingByTitleYear.get(`${title.toLowerCase()}::${resolvedYear}`);
+              existingByTitleYear.get(`${normalizeCanonicalTitle(title)}::${resolvedYear}`) ||
+              findMatchingDuplicate(
+                { type: 'MOVIE', title, year: resolvedYear, releaseDate, tmdbId },
+                existingMoviesList
+              ) ||
+              undefined;
             const isDuplicate = Boolean(existingMatch);
             const missingEmbeds = Boolean(existingMatch && !hasAnySavedEmbed(existingMatch));
 
@@ -720,7 +728,7 @@ export default function BulkImporter({
             players: playersPayload,
           };
 
-          await saveMediaItem(payload, { onDuplicate: 'update' });
+          await saveMediaItem(payload, { onDuplicate: 'skip' });
         }
 
         done += 1;

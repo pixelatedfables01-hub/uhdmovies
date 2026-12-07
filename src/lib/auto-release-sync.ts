@@ -17,6 +17,7 @@ import { buildVidSrcMovieUrl, normalizeVidSrcInput } from './vidsrc';
 import { buildVidaeasyMovieUrl, normalizeVidaeasyInput } from './vidaeasy';
 import { buildVidNestMovieUrl, normalizeVidNestInput } from './vidnest';
 import { broadcastMovieAlert } from './social-alerts';
+import { normalizeCanonicalTitle } from './media-dedupe';
 
 export type AutoEmbedKey = 'vidy' | 'vidfast' | 'embedmaster' | 'vidsrc' | 'vidaeasy' | 'vidnest';
 
@@ -326,7 +327,7 @@ function buildExistingLookups(items: MediaItem[]) {
     if (item.type !== 'MOVIE') continue;
     if (item.tmdbId) tmdbIds.add(String(item.tmdbId).trim());
     if (item.title) {
-      titleYears.add(`${item.title.trim().toLowerCase()}::${String(item.year || '').trim()}`);
+      titleYears.add(`${normalizeCanonicalTitle(item.title)}::${String(item.year || '').trim()}`);
     }
   }
   return { tmdbIds, titleYears };
@@ -413,7 +414,7 @@ export async function fetchNewReleasesFromTmdb(options: {
   const seenRaw: any[] = [];
   for (const raw of sortedRaw) {
     const idStr = String(raw.id);
-    const titleStr = String(raw.title || '').trim().toLowerCase();
+    const titleStr = normalizeCanonicalTitle(raw.title);
     const yearStr = String(raw.release_date || '').slice(0, 4);
     const isDup =
       existingTmdbIds.has(idStr) || existingTitleYears.has(`${titleStr}::${yearStr}`);
@@ -498,7 +499,7 @@ export async function fetchNewReleasesFromTmdb(options: {
 
         const alreadyAdded =
           existingTmdbIds.has(tmdbId) ||
-          existingTitleYears.has(`${title.toLowerCase()}::${year}`);
+          existingTitleYears.has(`${normalizeCanonicalTitle(title)}::${year}`);
 
         return {
           tmdbId,

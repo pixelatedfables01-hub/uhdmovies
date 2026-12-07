@@ -6,6 +6,7 @@ import {
   findLocalMediaItem,
   upsertLocalMediaItem,
   deleteLocalMediaItem,
+  DuplicateMediaError,
 } from "@/lib/local-media-store";
 import { invalidateServerMediaCache } from "@/lib/server-media";
 
@@ -76,11 +77,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid media payload" }, { status: 400 });
     }
 
-    const saved = upsertLocalMediaItem(body);
+    const rawMode = request.nextUrl.searchParams.get("onDuplicate");
+    const onDuplicate =
+      rawMode === "skip" || rawMode === "update" ? rawMode : "throw";
+
+    const saved = upsertLocalMediaItem(body, { onDuplicate });
     revalidateCatalogPaths();
 
     return NextResponse.json({ ok: true, item: saved });
   } catch (err: any) {
+    if (err instanceof DuplicateMediaError) {
+      return NextResponse.json(
+        { error: err.message, duplicate: true, existingItem: err.existingItem },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: err?.message || "Failed to save media item" },
       { status: 500 }
