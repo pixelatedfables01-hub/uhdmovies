@@ -177,6 +177,12 @@ export default function RootLayout({
           href="https://iillvnrkagibvnisuyth.supabase.co"
           crossOrigin="anonymous"
         />
+        <link rel="dns-prefetch" href="https://vidy.st" />
+        <link rel="dns-prefetch" href="https://vidfast.pro" />
+        <link rel="dns-prefetch" href="https://embedmaster.link" />
+        <link rel="dns-prefetch" href="https://vidsrc.sh" />
+        <link rel="dns-prefetch" href="https://videasy.xyz" />
+        <link rel="dns-prefetch" href="https://vidnest.fun" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}

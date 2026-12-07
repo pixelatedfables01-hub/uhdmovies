@@ -1,10 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { Megaphone, Monitor, Settings, Smartphone } from 'lucide-react';
 import { SiteSettings, sanitizeBannerCode, useSiteSettings } from '../firebase';
-import { useOptionalAppContext } from './MediaContext';
 
 export type AdBannerSlotId = 'header' | 'watchTop' | 'watchBottom' | 'inFeed' | 'footer';
 
@@ -227,12 +224,9 @@ export default function AdBannerSlot({
   slot,
   className = '',
   settings: settingsProp,
-  isAdmin: isAdminProp,
 }: AdBannerSlotProps) {
-  const { settings: hookSettings, loading: settingsLoading } = useSiteSettings(settingsProp);
-  const appCtx = useOptionalAppContext();
+  const { settings: hookSettings } = useSiteSettings(settingsProp);
   const resolvedSettings = settingsProp ?? hookSettings;
-  const resolvedIsAdmin = typeof isAdminProp === 'boolean' ? isAdminProp : Boolean(appCtx?.isAdmin);
 
   const [viewportState, setViewportState] = useState<{ ready: boolean; isMobile: boolean }>({
     ready: false,
@@ -254,54 +248,9 @@ export default function AdBannerSlot({
   const desktopCode = sanitizeBannerCode(resolvedSettings?.[meta.desktopKey]);
   const mobileCode = sanitizeBannerCode(resolvedSettings?.[meta.mobileKey]);
   const hasAnyCode = Boolean(desktopCode || mobileCode);
-  const showPlaceholders = resolvedSettings?.showAdPlaceholders !== false;
 
   if (!hasAnyCode) {
-    if (!settingsProp && settingsLoading) return null;
-    if (!showPlaceholders) return null;
-
-    return (
-      <div className={`w-full ${meta.containerMaxWidthClass} mx-auto ${className}`}>
-        <div
-          data-ad-slot={slot}
-          className="w-full min-h-[90px] rounded-xl border border-dashed border-[#2d2d34] bg-[#141417]/80 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#1d1d22] border border-[#2d2d34] flex items-center justify-center shrink-0 text-gray-400">
-              <Megaphone className="w-4 h-4 text-red-500/80" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-gray-300 bg-[#1f1f24] px-2 py-0.5 rounded border border-white/5">
-                  Ad Space
-                </span>
-                <span className="text-xs font-bold text-gray-200 truncate">{meta.title}</span>
-              </div>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 mt-1.5 text-[11px] text-gray-300">
-                <span className="inline-flex items-center gap-1">
-                  <Monitor className="w-3 h-3 text-amber-400" aria-hidden="true" />
-                  <span>Desktop: {meta.desktopSize}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Smartphone className="w-3 h-3 text-sky-400" aria-hidden="true" />
-                  <span>Mobile: {meta.mobileSize}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {resolvedIsAdmin && (
-            <Link
-              href="/admin"
-              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1f1f24] hover:bg-red-600/20 border border-[#303038] hover:border-red-500/40 text-[11px] font-bold text-gray-200 hover:text-white transition-colors"
-            >
-              <Settings className="w-3.5 h-3.5 text-red-400" aria-hidden="true" />
-              Add Banner Code
-            </Link>
-          )}
-        </div>
-      </div>
-    );
+    return null;
   }
 
   if (!viewportState.ready) {

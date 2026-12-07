@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, memo } from "react";
+import React, { useState, memo, useRef, useCallback } from "react";
 import { Star, Plus, Check, Heart } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { MediaItem } from "../types";
@@ -8,6 +8,7 @@ import { useAppContext } from "./MediaContext";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 interface MovieCardProps {
   item: MediaItem;
@@ -18,6 +19,8 @@ interface MovieCardProps {
 }
 
 function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }: MovieCardProps) {
+  const router = useRouter();
+  const hasPrefetchedRef = useRef(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
 
@@ -76,9 +79,18 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
   const optimizedSrc = optimizeImageUrl(item.imageUrl, "poster");
   const canUseNextImage = isOptimizableImageSrc(optimizedSrc);
 
+  const handlePrefetch = useCallback(() => {
+    if (hasPrefetchedRef.current || isDuplicate) return;
+    hasPrefetchedRef.current = true;
+    router.prefetch(urlPath);
+  }, [router, urlPath, isDuplicate]);
+
   return (
     <Link
       href={urlPath}
+      prefetch={false}
+      onMouseEnter={handlePrefetch}
+      onTouchStart={handlePrefetch}
       tabIndex={isDuplicate ? -1 : undefined}
       className="group cursor-pointer flex flex-col gap-3 relative transition-transform duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:z-10 focus-within:z-10"
       onClick={() => {
@@ -105,6 +117,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
             referrerPolicy="no-referrer"
             priority={priority}
             loading={priority ? "eager" : "lazy"}
+            decoding="async"
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
           />
         ) : (

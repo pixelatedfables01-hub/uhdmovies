@@ -63,8 +63,9 @@ export default function HomeView({
 
   const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
 
-  // Real-time movie title suggestions computed from available catalog
+  // Real-time movie title suggestions computed only when search dropdown is open
   const titleSuggestions = useMemo(() => {
+    if (!isSearchOpen) return [];
     const q = searchQuery.trim().toLowerCase();
     if (!q || !catalog || catalog.length === 0) return [];
 
@@ -91,7 +92,7 @@ export default function HomeView({
     });
 
     return matches.slice(0, 8);
-  }, [searchQuery, catalog]);
+  }, [searchQuery, catalog, isSearchOpen]);
 
   const trendingMedia = useMemo(() => {
     const source = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
@@ -407,9 +408,7 @@ export default function HomeView({
                     key={`${media.id}-${index}`}
                     className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0"
                     aria-hidden={isDuplicate || undefined}
-                    ref={(el) => {
-                      if (el) el.inert = isDuplicate;
-                    }}
+                    inert={isDuplicate || undefined}
                   >
                     <MovieCard
                       item={media}

@@ -41,18 +41,23 @@ export default function HeroCarousel({
     >
       {items.map((item, index) => {
         const isActive = index === currentIndex;
+        const nextIndex = (currentIndex + 1) % items.length;
+        const prevIndex = (currentIndex - 1 + items.length) % items.length;
+        const shouldRenderSlide = isActive || index === nextIndex || index === prevIndex;
+        if (!shouldRenderSlide) return null;
+
         const heroSrc = optimizeImageUrl(item.heroUrl || item.bannerUrl || item.imageUrl, "hero");
         const canOptimize = isOptimizableImageSrc(heroSrc);
         return (
           <div
             key={item.id}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-              isActive ? "opacity-100 z-10" : "opacity-0 z-0"
+            className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+              isActive ? "opacity-100 z-10 pointer-events-auto" : "opacity-0 z-0 pointer-events-none"
             }`}
           >
-            {/* Background Image with subtle zoom */}
+            {/* Background Image */}
             <div
-              className={`relative w-full h-full transition-transform duration-[10000ms] ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
+              className={`relative w-full h-full transition-transform duration-700 ease-out ${isActive ? "scale-100 group-hover:scale-105" : "scale-100"}`}
             >
               {canOptimize && (
                 <Image
@@ -63,6 +68,7 @@ export default function HeroCarousel({
                   referrerPolicy="no-referrer"
                   priority={index === 0}
                   loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
                   className="object-cover opacity-70 group-hover:opacity-90 transition-opacity duration-500 lg:object-[center_20%]"
                 />
               )}

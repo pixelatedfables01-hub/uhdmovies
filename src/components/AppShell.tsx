@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronUp } from 'lucide-react';
@@ -38,12 +38,25 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     window.scrollTo(0, 0);
   }, [pathname]);
 
+  const lastShowScrollRef = useRef(false);
   useEffect(() => {
+    let rafId = 0;
     const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 300);
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const shouldShow = window.scrollY > 300;
+        if (shouldShow !== lastShowScrollRef.current) {
+          lastShowScrollRef.current = shouldShow;
+          setShowScrollTop(shouldShow);
+        }
+      });
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   const scrollToTop = () => {

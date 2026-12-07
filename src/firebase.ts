@@ -336,15 +336,31 @@ export async function checkIsFavorite(mediaItemId: string) {
 }
 
 export async function fetchFavoriteIds(userId?: string | null): Promise<Set<string>> {
-  const activeUserId = userId || getCurrentFirebaseUser()?.uid || (await supabase.auth.getSession()).data.session?.user?.id;
+  const activeUserId =
+    userId ||
+    getCurrentFirebaseUser()?.uid ||
+    (hasReachableSupabaseConfig ? (await supabase.auth.getSession()).data.session?.user?.id : undefined);
   if (!activeUserId) return new Set();
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { data, error } = await supabase
+        .from('favorites')
+        .select('media_item_id')
+        .eq('user_id', activeUserId);
+      if (!error && data) {
+        return new Set(data.map((row: any) => String(row.media_item_id)));
+      }
+    } catch {}
+  }
   try {
-    const { data, error } = await supabase
-      .from('favorites')
-      .select('media_item_id')
-      .eq('user_id', activeUserId);
-    if (error || !data) return new Set();
-    return new Set(data.map((row: any) => String(row.media_item_id)));
+    const [dbInstance, { collection, getDocs, query, where }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    const snap = await getDocs(
+      query(collection(dbInstance, 'favorites'), where('userId', '==', activeUserId))
+    );
+    return new Set(snap.docs.map((d) => String(d.data().mediaItemId)));
   } catch {
     return new Set();
   }
@@ -635,30 +651,52 @@ export function useReportsData() {
     setLoading(true);
     setError(null);
     try {
-      const { data: rows, error: sbError } = await supabase
-        .from('reports')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (sbError) {
-        setError(sbError.message);
-      } else if (rows) {
+      if (hasReachableSupabaseConfig) {
+        const { data: rows, error: sbError } = await supabase
+          .from('reports')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (sbError) {
+          setError(sbError.message);
+        } else if (rows) {
+          setData(
+            rows.map(
+              (d) =>
+                ({
+                  id: d.id,
+                  userId: d.user_id,
+                  mediaItemId: d.media_item_id,
+                  reason: d.reason,
+                  details: d.details,
+                  status: d.status || 'pending',
+                  createdAt: d.created_at,
+                }) as Report
+            )
+          );
+        }
+      } else {
+        const [dbInstance, { collection, getDocs, query, limit }] = await Promise.all([
+          getFirestoreDbLazy(),
+          import('firebase/firestore'),
+        ]);
+        const snap = await getDocs(query(collection(dbInstance, 'reports'), limit(100)));
         setData(
-          rows.map(
-            (d) =>
-              ({
-                id: d.id,
-                userId: d.user_id,
-                mediaItemId: d.media_item_id,
-                reason: d.reason,
-                details: d.details,
-                status: d.status || 'pending',
-                createdAt: d.created_at,
-              }) as Report
-          )
+          snap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              userId: d.userId || '',
+              mediaItemId: d.mediaItemId || '',
+              reason: d.reason || '',
+              details: d.details || '',
+              status: d.status || 'pending',
+              createdAt: d.createdAt,
+            } as Report;
+          })
         );
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to load reports from Supabase');
+      setError(err?.message || 'Failed to load reports');
     } finally {
       setLoading(false);
     }
@@ -1727,35 +1765,37 @@ export function useCollectionsData() {
 
   const fetchCollections = useCallback(async () => {
     setLoading(true);
-    try {
-      const { data: rows, error } = await supabase
-        .from('collections')
-        .select('*')
-        .order('created_at', { ascending: false });
+    if (hasReachableSupabaseConfig) {
+      try {
+        const { data: rows, error } = await supabase
+          .from('collections')
+          .select('*')
+          .order('created_at', { ascending: false });
 
-      if (!error && rows && rows.length > 0) {
-        const mapped: MovieCollection[] = rows.map((d: any) => ({
-          id: d.id,
-          title: d.title,
-          slug: d.slug,
-          description: d.description || '',
-          backdropUrl: d.backdrop_url || '',
-          posterUrl: d.poster_url || '',
-          category: d.category || 'Curated',
-          featured: Boolean(d.featured),
-          itemIds: Array.isArray(d.item_ids) ? d.item_ids : [],
-          createdAt: d.created_at,
-          updatedAt: d.updated_at,
-        }));
-        setData(mapped);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('moviezen_collections', JSON.stringify(mapped));
+        if (!error && rows && rows.length > 0) {
+          const mapped: MovieCollection[] = rows.map((d: any) => ({
+            id: d.id,
+            title: d.title,
+            slug: d.slug,
+            description: d.description || '',
+            backdropUrl: d.backdrop_url || '',
+            posterUrl: d.poster_url || '',
+            category: d.category || 'Curated',
+            featured: Boolean(d.featured),
+            itemIds: Array.isArray(d.item_ids) ? d.item_ids : [],
+            createdAt: d.created_at,
+            updatedAt: d.updated_at,
+          }));
+          setData(mapped);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('moviezen_collections', JSON.stringify(mapped));
+          }
+          setLoading(false);
+          return;
         }
-        setLoading(false);
-        return;
+      } catch (err) {
+        console.warn('Supabase fetchCollections notice:', err);
       }
-    } catch (err) {
-      console.warn('Supabase fetchCollections notice:', err);
     }
 
     const { defaultCollections } = await import('./data/defaultCollections');
@@ -1829,25 +1869,27 @@ export function useBlogData() {
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
-    try {
-      const { data: rows } = await supabase
-        .from('blog_posts')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (rows) {
-        setData(
-          rows.map((d: any) => ({
-            id: d.id,
-            title: d.title || '',
-            slug: d.slug || d.id,
-            content: d.content || '',
-            excerpt: d.excerpt || '',
-            coverImage: d.image_url || '',
-            createdAt: d.created_at,
-          }))
-        );
-      }
-    } catch (_) {}
+    if (hasReachableSupabaseConfig) {
+      try {
+        const { data: rows } = await supabase
+          .from('blog_posts')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (rows) {
+          setData(
+            rows.map((d: any) => ({
+              id: d.id,
+              title: d.title || '',
+              slug: d.slug || d.id,
+              content: d.content || '',
+              excerpt: d.excerpt || '',
+              coverImage: d.image_url || '',
+              createdAt: d.created_at,
+            }))
+          );
+        }
+      } catch (_) {}
+    }
     setLoading(false);
   }, []);
 

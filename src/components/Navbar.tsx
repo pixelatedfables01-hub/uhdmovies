@@ -67,20 +67,29 @@ export default function Navbar({
 
   const [isMobileNavVisible, setIsMobileNavVisible] = useState(true);
   const lastScrollYRef = useRef(0);
+  const lastNavVisibleRef = useRef(true);
 
   useEffect(() => {
+    let rafId = 0;
     const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > lastScrollYRef.current && currentScrollY > 100) {
-        setIsMobileNavVisible(false);
-      } else {
-        setIsMobileNavVisible(true);
-      }
-      lastScrollYRef.current = currentScrollY;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const currentScrollY = window.scrollY;
+        const nextVisible = !(currentScrollY > lastScrollYRef.current && currentScrollY > 100);
+        if (nextVisible !== lastNavVisibleRef.current) {
+          lastNavVisibleRef.current = nextVisible;
+          setIsMobileNavVisible(nextVisible);
+        }
+        lastScrollYRef.current = currentScrollY;
+      });
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   // Trending dummy data for empty state
@@ -160,8 +169,17 @@ export default function Navbar({
     router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
-  // Real-time movie title suggestions computed synchronously on every keystroke
+  const prefetchedRoutesRef = useRef<Set<string>>(new Set());
+  const prefetchView = (view: ViewState) => {
+    const target = view === "home" ? "/" : `/${view}`;
+    if (prefetchedRoutesRef.current.has(target)) return;
+    prefetchedRoutesRef.current.add(target);
+    router.prefetch(target);
+  };
+
+  // Real-time movie title suggestions computed only while search is active
   const titleSuggestions = useMemo(() => {
+    if (!isSearchOpen && !isMobileSearchOpen) return [];
     const q = searchQuery.trim().toLowerCase();
     if (!q || !customMedia || customMedia.length === 0) return [];
 
@@ -188,7 +206,7 @@ export default function Navbar({
     });
 
     return matches.slice(0, 8);
-  }, [searchQuery, customMedia]);
+  }, [searchQuery, customMedia, isSearchOpen, isMobileSearchOpen]);
 
   useEffect(() => {
     setSelectedIndex(-1);
@@ -285,6 +303,8 @@ export default function Navbar({
             <button
               key={item.view}
               onClick={() => setCurrentView(item.view)}
+              onMouseEnter={() => prefetchView(item.view)}
+              onFocus={() => prefetchView(item.view)}
               className={`relative font-medium transition-colors hover:text-white whitespace-nowrap shrink-0 group flex items-center gap-1.5 py-1 ${
                 currentView === item.view ? "text-white font-bold" : "text-gray-400"
               }`}
@@ -1005,6 +1025,7 @@ export default function Navbar({
         type="button"
         aria-label={t("nav.home", "Home")}
         onClick={() => setCurrentView('home')} 
+        onTouchStart={() => prefetchView('home')}
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
@@ -1015,6 +1036,7 @@ export default function Navbar({
         type="button"
         aria-label={t("nav.discover", "Discover")}
         onClick={() => setCurrentView('discover')} 
+        onTouchStart={() => prefetchView('discover')}
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
@@ -1025,6 +1047,7 @@ export default function Navbar({
         type="button"
         aria-label={t("nav.movies", "Movies")}
         onClick={() => setCurrentView('movies')} 
+        onTouchStart={() => prefetchView('movies')}
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
@@ -1035,6 +1058,7 @@ export default function Navbar({
         type="button"
         aria-label={t("nav.tv_series", "TV Series")}
         onClick={() => setCurrentView('tv-series')} 
+        onTouchStart={() => prefetchView('tv-series')}
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
@@ -1045,6 +1069,7 @@ export default function Navbar({
         type="button"
         aria-label={t("nav.watchlist", "My List")}
         onClick={() => setCurrentView('watchlist')} 
+        onTouchStart={() => prefetchView('watchlist')}
         className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
       >
         <div className="relative">

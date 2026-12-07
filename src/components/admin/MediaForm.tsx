@@ -488,16 +488,6 @@ export default function MediaForm({
     }));
   };
 
-  const handleDownloadChange = (downloadKey: string, value: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      downloads: {
-        ...prev.downloads,
-        [downloadKey]: value,
-      },
-    }));
-  };
-
   const handleAddSeason = () => {
     setSeasons((prev) => [
       ...prev,
@@ -1861,16 +1851,6 @@ export default function MediaForm({
 
             {formData.type === "MOVIE" && (
               <div className="flex flex-col md:col-span-2 p-6 bg-white/5 border border-white/10 rounded-xl space-y-4">
-                <div>
-                  <label className={labelClass}>Main Video URL (Movie Only)</label>
-                  <textarea
-                    name="videoUrl"
-                    value={formData.videoUrl}
-                    onChange={handleChange}
-                    className={`${inputClass} min-h-[40px]`}
-                    placeholder="https://..."
-                  />
-                </div>
                 
                 <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -2110,72 +2090,6 @@ export default function MediaForm({
                   <p className="text-[11px] text-gray-400">
                     Supports <code className="text-gray-300">https://vidnest.fun/movie/&#123;tmdb_id&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves from TMDB ID.
                   </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelClass}>Player 2 URL</label>
-                    <input
-                      type="text"
-                      value={formData.players.player2}
-                      onChange={(e) => handlePlayerChange('player2', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://..."
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Player 3 URL</label>
-                    <input
-                      type="text"
-                      value={formData.players.player3}
-                      onChange={(e) => handlePlayerChange('player3', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://..."
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Player 4 URL</label>
-                    <input
-                      type="text"
-                      value={formData.players.player4}
-                      onChange={(e) => handlePlayerChange('player4', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://..."
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-white/10">
-                  <div>
-                    <label className={labelClass}>Telegram Download URL</label>
-                    <input
-                      type="text"
-                      value={formData.downloads.telegram}
-                      onChange={(e) => handleDownloadChange('telegram', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://t.me/..."
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Direct Download URL</label>
-                    <input
-                      type="text"
-                      value={formData.downloads.direct}
-                      onChange={(e) => handleDownloadChange('direct', e.target.value)}
-                      className={inputClass}
-                      placeholder="https://..."
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Torrent File URL</label>
-                    <input
-                      type="text"
-                      value={formData.downloads.torrent}
-                      onChange={(e) => handleDownloadChange('torrent', e.target.value)}
-                      className={inputClass}
-                      placeholder="magnet:?xt=..."
-                    />
-                  </div>
                 </div>
 
                 <div>
@@ -2493,48 +2407,6 @@ export default function MediaForm({
                                   }}
                                   className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
                                   placeholder="VidNest Embed URL (e.g. https://vidnest.fun/tv/{tmdb_id}/1/1)"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.player2 || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player2", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Player 2 URL"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.player3 || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player3", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Player 3 URL"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.player4 || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "player4", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Player 4 URL"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.downloads?.telegram || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "telegram", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Telegram URL"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.downloads?.direct || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "direct", e.target.value)}
-                                  className={`${inputClass} text-xs py-2`}
-                                  placeholder="Direct URL"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.downloads?.torrent || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "downloads", "torrent", e.target.value)}
-                                  className={`${inputClass} text-xs py-2 md:col-span-2`}
-                                  placeholder="Torrent URL"
                                 />
                               </div>
                             </div>

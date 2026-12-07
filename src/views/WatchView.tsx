@@ -8,7 +8,6 @@ import {
   Plus,
   Check,
   Share2,
-  ChevronDown,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -258,13 +257,22 @@ export default function WatchView({
     };
   }, []);
 
+  const [activeServerId, setActiveServerId] = useState<string | null>(null);
   const [activeServerUrl, setActiveServerUrl] = useState<string | null>(null);
+  const [isIframeLoaded, setIsIframeLoaded] = useState(false);
 
   useEffect(() => {
     setSelectedVideoIndex(0);
     setPlayingMode("video");
-    setActiveServerUrl(null); // Reset when item/episode changes
-  }, [item, selectedEpisode]);
+    setActiveServerUrl(null);
+    setActiveServerId(null);
+  }, [item?.id]);
+
+  useEffect(() => {
+    setSelectedVideoIndex(0);
+    setPlayingMode("video");
+    setActiveServerUrl(null);
+  }, [selectedEpisode]);
 
   const playersData = useMemo(() => {
     const data = isSeries ? selectedEpisode?.players : item?.players;
@@ -497,7 +505,13 @@ export default function WatchView({
   }, [isSeries, selectedSeason, selectedEpisode, item, videoUrls]);
 
   const currentVideoUrl = useMemo(() => {
-    let url = activeServerUrl || (playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || playersData[0]?.url || null));
+    const selectedServer = activeServerId
+      ? playersData.find((p) => p.id === activeServerId)
+      : null;
+    let url =
+      playingMode === "trailer"
+        ? item?.trailerUrl
+        : (activeServerUrl || selectedServer?.url || videoUrls[selectedVideoIndex] || playersData[0]?.url || null);
     if (url) {
       const iframeMatch = url.match(/<iframe[\s\S]*?\bsrc\s*=\s*["']([^"']+)["']/i);
       if (iframeMatch && iframeMatch[1]) {
@@ -531,7 +545,45 @@ export default function WatchView({
       }
     }
     return url;
-  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl, playersData, isPlaying]);
+  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl, activeServerId, playersData, isPlaying]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const candidateUrls = [currentVideoUrl, playersData[0]?.url].filter(Boolean) as string[];
+    const seenOrigins = new Set<string>();
+    const addedLinks: HTMLLinkElement[] = [];
+
+    for (const candidate of candidateUrls) {
+      try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+        const origin = parsed.origin;
+        if (seenOrigins.has(origin)) continue;
+        seenOrigins.add(origin);
+
+        if (!document.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+          const preconnect = document.createElement("link");
+          preconnect.rel = "preconnect";
+          preconnect.href = origin;
+          preconnect.crossOrigin = "anonymous";
+          document.head.appendChild(preconnect);
+          addedLinks.push(preconnect);
+        }
+      } catch {
+        // Ignore non-URL embed strings
+      }
+    }
+
+    return () => {
+      for (const link of addedLinks) {
+        link.remove();
+      }
+    };
+  }, [currentVideoUrl, playersData]);
+
+  useEffect(() => {
+    setIsIframeLoaded(false);
+  }, [currentVideoUrl, isPlaying]);
 
   const handleAdClick = () => {
     if (settings?.adDirectLink) {
@@ -588,14 +640,24 @@ export default function WatchView({
   const currentSubtitleUrl = playingMode === "trailer" ? null : 
     (dynamicSubtitleUrl || (isSeries ? selectedEpisode?.subtitleUrl : item?.subtitleUrl));
 
+  const prevItemIdRef = useRef<string | undefined>(item?.id);
   useEffect(() => {
-    if (item) {
-        setSelectedSeason(item.seasons?.[0]);
-        setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
-        setBrowsingSeasonNumber(item.seasons?.[0]?.seasonNumber || null);
-        setIsPlaying(false);
+    if (!item) return;
+    const itemChanged = prevItemIdRef.current !== item.id;
+    prevItemIdRef.current = item.id;
+
+    if (itemChanged) {
+      setSelectedSeason(item.seasons?.[0]);
+      setSelectedEpisode(item.seasons?.[0]?.episodes?.[0]);
+      setBrowsingSeasonNumber(item.seasons?.[0]?.seasonNumber || null);
+      setIsPlaying(false);
+    } else if (!selectedSeason && item.seasons && item.seasons.length > 0) {
+      const firstSeason = item.seasons[0];
+      setSelectedSeason(firstSeason);
+      setSelectedEpisode(firstSeason.episodes?.[0]);
+      setBrowsingSeasonNumber(firstSeason.seasonNumber || null);
     }
-  }, [item]);
+  }, [item, selectedSeason]);
 
   useEffect(() => {
     if (selectedSeason) {
@@ -786,42 +848,6 @@ export default function WatchView({
           ]}
         />
 
-        {/* Top filter bar */}
-        <div className="flex flex-col md:flex-row justify-between items-center w-full max-w-6xl mb-8 gap-4">
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
-            <div className="relative">
-              <select
-                aria-label="Filter by genre"
-                defaultValue=""
-                onChange={(e) => router.push(`/discover?genre=${encodeURIComponent(e.target.value)}`)}
-                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
-              >
-                <option value="" disabled>Genres</option>
-                {["Action", "Comedy", "Drama", "Romance", "Sci-Fi", "Horror", "Thriller"].map(g => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
-            </div>
-            
-            <div className="relative">
-              <select
-                aria-label="Filter by year"
-                defaultValue=""
-                onChange={(e) => router.push(`/discover?year=${encodeURIComponent(e.target.value)}`)}
-                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
-              >
-                <option value="" disabled>Years</option>
-                {["2026", "2025", "2024", "2019", "2005"].map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
-            </div>
-          </div>
-
-        </div>
-
         <div className="w-full max-w-6xl flex flex-col gap-6">
         {/* Action bar above player */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -847,21 +873,11 @@ export default function WatchView({
 
         {/* Video Player Area */}
         <div 
-          className="w-full bg-black border border-[#2a2a2a] rounded-xl relative overflow-hidden flex items-center justify-center group [&_.plyr]:w-full [&_.plyr]:h-full [&_.plyr]:absolute [&_.plyr]:inset-0"
+          className="w-full bg-black border border-[#2a2a2a] rounded-xl relative overflow-hidden flex items-center justify-center group"
           style={{
             aspectRatio: aspectRatio === "auto" || aspectRatio === "stretch" ? "16/9" : aspectRatio.replace(":", "/"),
           }}
         >
-          <style>{`
-            ${aspectRatio === 'stretch' ? '.plyr video { object-fit: fill !important; }' : ''}
-            .plyr__captions .plyr__caption {
-              font-size: ${subtitleSize === 'small' ? '14px' : subtitleSize === 'large' ? '28px' : '18px'} !important;
-              color: ${subtitleColor === 'yellow' ? '#ffff00' : subtitleColor === 'cyan' ? '#00ffff' : '#ffffff'} !important;
-              background: transparent !important;
-              background-color: transparent !important;
-              text-shadow: 2px 2px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8) !important;
-            }
-          `}</style>
           <VideoPlayerErrorBoundary fallbackUrl={currentVideoUrl || undefined}>
             {/* Hidden File Input for Subtitles */}
             <input 
@@ -903,29 +919,39 @@ export default function WatchView({
                     setSubtitleColor={setSubtitleColor}
                   />
                 ) : (
-                  <iframe
-                    key={currentVideoUrl}
-                    src={currentVideoUrl}
-                    className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
-                    allowFullScreen
-                    allow="encrypted-media *; autoplay *; fullscreen *; accelerometer; clipboard-write; gyroscope; picture-in-picture *"
-                    referrerPolicy="origin"
-                    title={
-                      isVidyUrl(currentVideoUrl)
-                        ? `${item.title} - Vidy Embed Player`
-                        : isVidFastUrl(currentVideoUrl)
-                          ? `${item.title} - VidFast Embed Player`
-                          : isEmbedMasterUrl(currentVideoUrl)
-                            ? `${item.title} - EmbedMaster Embed Player`
-                            : isVidSrcUrl(currentVideoUrl)
-                              ? `${item.title} - VidSrc Embed Player`
-                              : isVidaeasyUrl(currentVideoUrl)
-                                ? `${item.title} - Vidaeasy Embed Player`
-                                : isVidNestUrl(currentVideoUrl)
-                                  ? `${item.title} - VidNest Embed Player`
-                                  : "Video Player"
-                    }
-                  />
+                  <>
+                    {!isIframeLoaded && (
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 pointer-events-none gap-3">
+                        <div className="w-10 h-10 border-4 border-red-600/30 border-t-red-600 rounded-full animate-spin" />
+                        <span className="text-xs font-medium text-gray-300 tracking-wide">Connecting to stream...</span>
+                      </div>
+                    )}
+                    <iframe
+                      key={currentVideoUrl}
+                      src={currentVideoUrl}
+                      loading="eager"
+                      onLoad={() => setIsIframeLoaded(true)}
+                      className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
+                      allowFullScreen
+                      allow="encrypted-media *; autoplay *; fullscreen *; accelerometer; clipboard-write; gyroscope; picture-in-picture *"
+                      referrerPolicy="origin"
+                      title={
+                        isVidyUrl(currentVideoUrl)
+                          ? `${item.title} - Vidy Embed Player`
+                          : isVidFastUrl(currentVideoUrl)
+                            ? `${item.title} - VidFast Embed Player`
+                            : isEmbedMasterUrl(currentVideoUrl)
+                              ? `${item.title} - EmbedMaster Embed Player`
+                              : isVidSrcUrl(currentVideoUrl)
+                                ? `${item.title} - VidSrc Embed Player`
+                                : isVidaeasyUrl(currentVideoUrl)
+                                  ? `${item.title} - Vidaeasy Embed Player`
+                                  : isVidNestUrl(currentVideoUrl)
+                                    ? `${item.title} - VidNest Embed Player`
+                                    : "Video Player"
+                      }
+                    />
+                  </>
                 )}
               </>
             ) : (
@@ -1001,7 +1027,10 @@ export default function WatchView({
             <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Select Player:</span>
             <div className="flex flex-wrap gap-2">
               {playersData.map((player, index) => {
-                const isActive = activeServerUrl === player.url || (!activeServerUrl && index === 0);
+                const isActive =
+                  activeServerUrl === player.url ||
+                  (!activeServerUrl && activeServerId === player.id) ||
+                  (!activeServerUrl && !activeServerId && index === 0);
                 const isEmbedServer =
                   player.id === 'vidy' ||
                   player.id === 'vidfast' ||
@@ -1023,6 +1052,7 @@ export default function WatchView({
                         handleAdClick();
                       }
                       setPlayingMode("video");
+                      setActiveServerId(player.id);
                       setActiveServerUrl(player.url);
                       setIsPlaying(true);
                     }}

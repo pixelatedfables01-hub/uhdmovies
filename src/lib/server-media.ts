@@ -477,20 +477,22 @@ function compareServerMediaDesc(a: MediaItem, b: MediaItem): number {
 async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
   const items: MediaItem[] = [];
 
-  const result: any = await runSupabaseWithTimeout(
-    async (supabase) =>
-      supabase
-        .from("media")
-        .select("id, title, type, image_url, rating, year, quality, custom_slug, featured, trending, created_at")
-        .order("created_at", { ascending: false })
-        .limit(40),
-    900
-  );
-  if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
-    for (const row of result.data) {
-      const mapped = toSummaryMediaItem(row);
-      if (mapped.status !== "Draft" && mapped.imageUrl) {
-        items.push(mapped);
+  if (hasCustomServerSupabaseEnv()) {
+    const result: any = await runSupabaseWithTimeout(
+      async (supabase) =>
+        supabase
+          .from("media")
+          .select("id, title, type, image_url, rating, year, quality, custom_slug, featured, trending, created_at")
+          .order("created_at", { ascending: false })
+          .limit(40),
+      900
+    );
+    if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
+      for (const row of result.data) {
+        const mapped = toSummaryMediaItem(row);
+        if (mapped.status !== "Draft" && mapped.imageUrl) {
+          items.push(mapped);
+        }
       }
     }
   }
@@ -531,26 +533,28 @@ export const fetchHomeTrendingMedia = unstable_cache(
 async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
   const items: MediaItem[] = [];
 
-  const result: any = await runSupabaseWithTimeout(async (supabase) => {
-    let q = supabase
-      .from("media")
-      .select(
-        "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
-      )
-      .order("created_at", { ascending: false })
-      .limit(80);
-    if (typeFilter === "MOVIE") {
-      q = q.eq("type", "MOVIE");
-    }
-    return q;
-  }, 900);
+  if (hasCustomServerSupabaseEnv()) {
+    const result: any = await runSupabaseWithTimeout(async (supabase) => {
+      let q = supabase
+        .from("media")
+        .select(
+          "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
+        )
+        .order("created_at", { ascending: false })
+        .limit(80);
+      if (typeFilter === "MOVIE") {
+        q = q.eq("type", "MOVIE");
+      }
+      return q;
+    }, 900);
 
-  if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
-    for (const row of result.data) {
-      const mapped = toSummaryMediaItem(row);
-      if (mapped.status === "Draft") continue;
-      if (typeFilter && mapped.type !== typeFilter) continue;
-      items.push(mapped);
+    if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
+      for (const row of result.data) {
+        const mapped = toSummaryMediaItem(row);
+        if (mapped.status === "Draft") continue;
+        if (typeFilter && mapped.type !== typeFilter) continue;
+        items.push(mapped);
+      }
     }
   }
 

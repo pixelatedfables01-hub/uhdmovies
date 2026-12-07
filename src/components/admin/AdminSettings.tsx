@@ -138,7 +138,6 @@ export default function AdminSettings() {
   const [adBannerInFeedMobile, setAdBannerInFeedMobile] = useState('');
   const [adBannerFooter, setAdBannerFooter] = useState('');
   const [adBannerFooterMobile, setAdBannerFooterMobile] = useState('');
-  const [showAdPlaceholders, setShowAdPlaceholders] = useState(true);
   const [savingBanners, setSavingBanners] = useState(false);
 
   const [alertConfig, setAlertConfig] = useState<SocialAlertConfig>(DEFAULT_ALERT_CONFIG);
@@ -189,7 +188,6 @@ export default function AdminSettings() {
       setAdBannerInFeedMobile(settings.adBannerInFeedMobile || '');
       setAdBannerFooter(settings.adBannerFooter || '');
       setAdBannerFooterMobile(settings.adBannerFooterMobile || '');
-      setShowAdPlaceholders(settings.showAdPlaceholders !== false);
     }
   }, [settings, settingsLoading]);
 
@@ -796,22 +794,6 @@ export default function AdminSettings() {
             </p>
           </div>
 
-          <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#18181b] border border-[#2a2a2a] cursor-pointer">
-            <div>
-              <span className="text-sm font-bold text-white block">Show Empty Ad Placeholders on Website</span>
-              <span className="text-xs text-gray-400">
-                Display subtle &ldquo;Ad Space&rdquo; placeholder boxes with exact banner sizes for empty slots. Turn
-                off to hide empty slots from visitors.
-              </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={showAdPlaceholders}
-              onChange={(e) => setShowAdPlaceholders(e.target.checked)}
-              className="w-5 h-5 accent-amber-500 rounded cursor-pointer shrink-0"
-            />
-          </label>
-
           <div className="space-y-4">
             {[
               {
@@ -988,7 +970,7 @@ export default function AdminSettings() {
                       adBannerInFeedMobile,
                       adBannerFooter,
                       adBannerFooterMobile,
-                      showAdPlaceholders,
+                      showAdPlaceholders: false,
                     });
                     await refreshSettings();
                     toast.success('Banner ad placements saved!');
