@@ -744,10 +744,15 @@ export default function TvBulkImporter({
       if (tmdbEpisodes && tmdbEpisodes.length > 0) {
         for (const ep of tmdbEpisodes.slice(0, targetCount)) {
           const epNum = Math.max(1, Number(ep?.episode_number) || episodes.length + 1);
+          const runtimeMins = Number(ep?.runtime) || 0;
+          const epDuration = runtimeMins > 0 ? `${runtimeMins}m` : '';
           episodes.push({
             title: String(ep?.name || `Episode ${epNum}`).slice(0, 180),
             episodeNumber: epNum,
             releaseDate: String(ep?.air_date || ''),
+            overview: ep?.overview ? String(ep.overview).slice(0, 500) : '',
+            stillUrl: ep?.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : '',
+            duration: epDuration,
             videoUrl: '',
             subtitleUrl: '',
             subtitle_vtt: '',

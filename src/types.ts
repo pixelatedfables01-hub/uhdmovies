@@ -2,6 +2,9 @@ export interface Episode {
   title: string;
   episodeNumber: number;
   releaseDate?: string;
+  overview?: string;
+  stillUrl?: string;
+  duration?: string;
   videoUrl?: string; // Player 1 / Main
   subtitleUrl?: string;
   subtitle_vtt?: string;

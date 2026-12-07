@@ -25,6 +25,8 @@ import {
   Play,
   Wand2,
   AlertTriangle,
+  RefreshCw,
+  ChevronUp,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
@@ -289,6 +291,9 @@ export default function MediaForm({
         title: string;
         episodeNumber: number;
         releaseDate: string;
+        overview?: string;
+        stillUrl?: string;
+        duration?: string;
         videoUrl: string;
         subtitleUrl?: string;
         subtitle_vtt?: string;
@@ -312,6 +317,8 @@ export default function MediaForm({
       }[];
     }[]
   >([]);
+  const [expandedSeasons, setExpandedSeasons] = useState<Record<number, boolean>>({ 1: true });
+  const [expandedEpisodeUrls, setExpandedEpisodeUrls] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isHydratingInitial, setIsHydratingInitial] = useState(false);
   const [sendAlertOnSave, setSendAlertOnSave] = useState(false);
@@ -419,6 +426,9 @@ export default function MediaForm({
               title: ep.title || "",
               episodeNumber: ep.episodeNumber || 1,
               releaseDate: ep.releaseDate || "",
+              overview: ep.overview || "",
+              stillUrl: ep.stillUrl || "",
+              duration: ep.duration || "",
               videoUrl: ep.videoUrl || "",
               subtitleUrl: ep.subtitleUrl || "",
               subtitle_vtt: ep.subtitle_vtt || "",
@@ -442,6 +452,9 @@ export default function MediaForm({
             })),
           })),
         );
+        if (source.seasons.length > 0) {
+          setExpandedSeasons({ [source.seasons[0].seasonNumber]: true });
+        }
       }
     };
 
@@ -525,10 +538,11 @@ export default function MediaForm({
   };
 
   const handleAddSeason = () => {
-    setSeasons((prev) => [
-      ...prev,
-      { seasonNumber: prev.length + 1, episodes: [] },
-    ]);
+    setSeasons((prev) => {
+      const nextNum = prev.length > 0 ? Math.max(...prev.map((s) => s.seasonNumber)) + 1 : 1;
+      setExpandedSeasons((exp) => ({ ...exp, [nextNum]: true }));
+      return [...prev, { seasonNumber: nextNum, episodes: [] }];
+    });
   };
 
   const handleAddEpisode = (seasonIndex: number) => {
@@ -536,24 +550,26 @@ export default function MediaForm({
       const newSeasons = prev.map((s, idx) => {
         if (idx !== seasonIndex) return s;
         const nextEpNumber = s.episodes.length + 1;
-        const autoVidyUrl = formData.tmdbId
-          ? buildVidyTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+        const autoVidyUrl = cleanId
+          ? buildVidyTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
-        const autoVidFastUrl = formData.tmdbId
-          ? buildVidFastTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const autoVidFastUrl = cleanId
+          ? buildVidFastTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
-        const autoEmbedMasterUrl = formData.tmdbId
-          ? buildEmbedMasterTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const autoEmbedMasterUrl = cleanId
+          ? buildEmbedMasterTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
-        const autoVidSrcUrl = formData.tmdbId
-          ? buildVidSrcTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const autoVidSrcUrl = cleanId
+          ? buildVidSrcTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
-        const autoVidaeasyUrl = formData.tmdbId
-          ? buildVidaeasyTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const autoVidaeasyUrl = cleanId
+          ? buildVidaeasyTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
-        const autoVidNestUrl = formData.tmdbId
-          ? buildVidNestTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+        const autoVidNestUrl = cleanId
+          ? buildVidNestTvUrl(cleanId, s.seasonNumber, nextEpNumber)
           : "";
+        setExpandedSeasons((exp) => ({ ...exp, [s.seasonNumber]: true }));
         return {
           ...s,
           episodes: [
@@ -562,6 +578,9 @@ export default function MediaForm({
               title: `Episode ${nextEpNumber}`,
               episodeNumber: nextEpNumber,
               releaseDate: "",
+              overview: "",
+              stillUrl: "",
+              duration: "",
               videoUrl: "",
               subtitleUrl: "",
               subtitle_vtt: "",
@@ -608,10 +627,278 @@ export default function MediaForm({
 
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isTMDBFetching, setIsTMDBFetching] = useState(false);
+  const [isFetchingSeasons, setIsFetchingSeasons] = useState(false);
+
+  const buildAllTvSeasonsFromTmdb = async (
+    fetchedTmdbId: string,
+    rawSeasonsMeta: any[],
+    tmdbHeaders: HeadersInit | undefined,
+    keyParam: string,
+    toastId?: string,
+    fallbackAirDate: string = ""
+  ) => {
+    const cleanTmdbId = fetchedTmdbId.trim().replace(/[^0-9]/g, "");
+    if (!cleanTmdbId) return [];
+
+    const regularSeasons = (Array.isArray(rawSeasonsMeta) ? rawSeasonsMeta : [])
+      .filter((s: any) => Number(s?.season_number) >= 1 && Number(s?.episode_count) > 0)
+      .sort((a: any, b: any) => Number(a.season_number) - Number(b.season_number))
+      .slice(0, 50);
+
+    const summaries =
+      regularSeasons.length > 0
+        ? regularSeasons.map((s: any) => ({
+            seasonNumber: Number(s.season_number),
+            episodeCount: Number(s.episode_count),
+            airDate: String(s.air_date || fallbackAirDate || ""),
+          }))
+        : [{ seasonNumber: 1, episodeCount: 1, airDate: fallbackAirDate }];
+
+    const seasonEpisodesMap = new Map<number, any[]>();
+    const totalToFetch = summaries.length;
+    let fetchedCount = 0;
+
+    for (let i = 0; i < summaries.length; i += 5) {
+      const batch = summaries.slice(i, i + 5);
+      await Promise.all(
+        batch.map(async (sum) => {
+          try {
+            const res = await fetch(
+              `https://api.themoviedb.org/3/tv/${cleanTmdbId}/season/${sum.seasonNumber}?language=en-US${keyParam}`,
+              { headers: tmdbHeaders }
+            );
+            if (res.ok) {
+              const json = await res.json();
+              if (Array.isArray(json.episodes)) {
+                seasonEpisodesMap.set(sum.seasonNumber, json.episodes);
+              }
+            }
+          } catch {
+            // Fall back to Episode 1..N numbering if a season call fails
+          } finally {
+            fetchedCount += 1;
+            if (toastId && totalToFetch > 1) {
+              toast.loading(
+                `Fetching seasons & episodes (${fetchedCount}/${totalToFetch})...`,
+                { id: toastId }
+              );
+            }
+          }
+        })
+      );
+    }
+
+    const MAX_EPISODES_PER_DOC = 800;
+    let remainingBudget = MAX_EPISODES_PER_DOC;
+    const builtSeasons: typeof seasons = [];
+
+    for (const sum of summaries) {
+      if (remainingBudget <= 0) break;
+      const tmdbEps = seasonEpisodesMap.get(sum.seasonNumber);
+      const targetCount = Math.min(sum.episodeCount, remainingBudget);
+      const episodes: (typeof seasons)[number]["episodes"] = [];
+
+      const formatRuntime = (mins: any) => {
+        const n = Number(mins);
+        if (!n || Number.isNaN(n) || n <= 0) return "";
+        const h = Math.floor(n / 60);
+        const m = n % 60;
+        return h > 0 ? `${h}h ${m}m` : `${m}m`;
+      };
+
+      const makePlayers = (epNum: number) => ({
+        player1: "",
+        player2: "",
+        player3: "",
+        player4: "",
+        vidy: buildVidyTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+        vidfast: buildVidFastTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+        embedmaster: buildEmbedMasterTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+        vidsrc: buildVidSrcTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+        vidaeasy: buildVidaeasyTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+        vidnest: buildVidNestTvUrl(cleanTmdbId, sum.seasonNumber, epNum),
+      });
+
+      if (tmdbEps && tmdbEps.length > 0) {
+        const sortedEps = [...tmdbEps].sort(
+          (a, b) => Number(a?.episode_number || 0) - Number(b?.episode_number || 0)
+        );
+        for (const ep of sortedEps.slice(0, targetCount)) {
+          const epNum = Math.max(1, Number(ep?.episode_number) || episodes.length + 1);
+          episodes.push({
+            title: String(ep?.name || `Episode ${epNum}`).slice(0, 180),
+            episodeNumber: epNum,
+            releaseDate: String(ep?.air_date || sum.airDate || ""),
+            overview: ep?.overview ? String(ep.overview).slice(0, 500) : "",
+            stillUrl: ep?.still_path
+              ? `https://image.tmdb.org/t/p/w500${ep.still_path}`
+              : "",
+            duration: formatRuntime(ep?.runtime),
+            videoUrl: "",
+            subtitleUrl: "",
+            subtitle_vtt: "",
+            players: makePlayers(epNum),
+            downloads: { telegram: "", direct: "", torrent: "" },
+          });
+        }
+      } else {
+        for (let epNum = 1; epNum <= targetCount; epNum++) {
+          episodes.push({
+            title: `Episode ${epNum}`,
+            episodeNumber: epNum,
+            releaseDate: sum.airDate || "",
+            overview: "",
+            stillUrl: "",
+            duration: "",
+            videoUrl: "",
+            subtitleUrl: "",
+            subtitle_vtt: "",
+            players: makePlayers(epNum),
+            downloads: { telegram: "", direct: "", torrent: "" },
+          });
+        }
+      }
+
+      if (episodes.length > 0) {
+        builtSeasons.push({
+          seasonNumber: sum.seasonNumber,
+          episodes,
+        });
+        remainingBudget -= episodes.length;
+      }
+    }
+
+    return builtSeasons;
+  };
+
+  const mergeFetchedSeasonsWithExisting = (
+    prevSeasons: typeof seasons,
+    fetchedSeasons: typeof seasons
+  ) => {
+    if (!prevSeasons || prevSeasons.length === 0) return fetchedSeasons;
+    const prevMap = new Map<string, (typeof seasons)[number]["episodes"][number]>();
+    for (const s of prevSeasons) {
+      for (const ep of s.episodes) {
+        prevMap.set(`${s.seasonNumber}:${ep.episodeNumber}`, ep);
+      }
+    }
+    return fetchedSeasons.map((s) => ({
+      ...s,
+      episodes: s.episodes.map((ep) => {
+        const existing = prevMap.get(`${s.seasonNumber}:${ep.episodeNumber}`);
+        if (!existing) return ep;
+        return {
+          ...ep,
+          videoUrl: existing.videoUrl || ep.videoUrl || "",
+          subtitleUrl: existing.subtitleUrl || ep.subtitleUrl || "",
+          subtitle_vtt: existing.subtitle_vtt || ep.subtitle_vtt || "",
+          players: {
+            player1: existing.players?.player1 || ep.players?.player1 || "",
+            player2: existing.players?.player2 || ep.players?.player2 || "",
+            player3: existing.players?.player3 || ep.players?.player3 || "",
+            player4: existing.players?.player4 || ep.players?.player4 || "",
+            vidy: ep.players?.vidy || existing.players?.vidy || "",
+            vidfast: ep.players?.vidfast || existing.players?.vidfast || "",
+            embedmaster: ep.players?.embedmaster || existing.players?.embedmaster || "",
+            vidsrc: ep.players?.vidsrc || existing.players?.vidsrc || "",
+            vidaeasy: ep.players?.vidaeasy || existing.players?.vidaeasy || "",
+            vidnest: ep.players?.vidnest || existing.players?.vidnest || "",
+          },
+          downloads: {
+            telegram: existing.downloads?.telegram || ep.downloads?.telegram || "",
+            direct: existing.downloads?.direct || ep.downloads?.direct || "",
+            torrent: existing.downloads?.torrent || ep.downloads?.torrent || "",
+          },
+        };
+      }),
+    }));
+  };
+
+  const handleFetchAllTvSeasons = async () => {
+    const tmdbApiKey = localStorage.getItem("tmdbApiKey");
+    if (!tmdbApiKey) {
+      toast.error("TMDB API Key is missing. Please add it in the Settings panel.");
+      return;
+    }
+
+    const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+    if (!cleanId && !formData.title.trim()) {
+      toast.error("Enter a TV Show Title or TMDB ID first.");
+      return;
+    }
+
+    setIsFetchingSeasons(true);
+    const toastId = toast.loading("Fetching all seasons & episodes from TMDB...");
+
+    try {
+      const isBearer = tmdbApiKey.trim().startsWith("eyJ");
+      const tmdbHeaders: HeadersInit | undefined = isBearer
+        ? { Authorization: `Bearer ${tmdbApiKey.trim()}` }
+        : undefined;
+      const keyParam = isBearer ? "" : `&api_key=${encodeURIComponent(tmdbApiKey.trim())}`;
+
+      let targetTmdbId = cleanId;
+      if (!targetTmdbId) {
+        const searchRes = await fetch(
+          `https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(formData.title)}${keyParam}`,
+          { headers: tmdbHeaders }
+        );
+        const searchData = await searchRes.json();
+        if (searchData.status_message) throw new Error(searchData.status_message);
+        if (!searchData.results || searchData.results.length === 0) {
+          throw new Error("No TV show found on TMDB for this title.");
+        }
+        targetTmdbId = String(searchData.results[0].id);
+      }
+
+      const detailsRes = await fetch(
+        `https://api.themoviedb.org/3/tv/${targetTmdbId}?language=en-US${keyParam}`,
+        { headers: tmdbHeaders }
+      );
+      const detailsData = await detailsRes.json();
+      if (detailsData.status_message) throw new Error(detailsData.status_message);
+
+      const builtSeasons = await buildAllTvSeasonsFromTmdb(
+        targetTmdbId,
+        detailsData.seasons || [],
+        tmdbHeaders,
+        keyParam,
+        toastId,
+        detailsData.first_air_date || formData.releaseDate || ""
+      );
+
+      setFormData((prev) => ({
+        ...prev,
+        tmdbId: prev.tmdbId || targetTmdbId,
+      }));
+      setSeasons((prev) =>
+        formData.tmdbId.trim() === targetTmdbId
+          ? mergeFetchedSeasonsWithExisting(prev, builtSeasons)
+          : builtSeasons
+      );
+      if (builtSeasons.length > 0) {
+        setExpandedSeasons({ [builtSeasons[0].seasonNumber]: true });
+      }
+
+      const totalEps = builtSeasons.reduce((acc, s) => acc + s.episodes.length, 0);
+      toast.success(
+        `Fetched ${builtSeasons.length} season${builtSeasons.length === 1 ? "" : "s"} and ${totalEps} episodes with all 6 embed URLs!`,
+        { id: toastId }
+      );
+    } catch (err: any) {
+      console.error(err);
+      toast.error("Failed to fetch seasons: " + (err?.message || "Unknown error"), {
+        id: toastId,
+      });
+    } finally {
+      setIsFetchingSeasons(false);
+    }
+  };
 
   const handleTMDBFetch = async () => {
-    if (!formData.title) {
-      toast.error('Please enter a title first to fetch from TMDB');
+    const cleanTmdbInput = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+    if (!formData.title.trim() && !cleanTmdbInput) {
+      toast.error('Please enter a title or TMDB ID first to fetch from TMDB');
       return;
     }
 
@@ -632,26 +919,39 @@ export default function MediaForm({
         : undefined;
       const keyParam = isBearer ? "" : `&api_key=${encodeURIComponent(tmdbApiKey.trim())}`;
 
-      const searchRes = await fetch(
-        `https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(formData.title)}${keyParam}`,
-        { headers: tmdbHeaders }
-      );
-      const searchData = await searchRes.json();
+      let targetId = "";
+      if (!formData.title.trim() && cleanTmdbInput) {
+        targetId = cleanTmdbInput;
+      } else {
+        const searchRes = await fetch(
+          `https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(formData.title)}${keyParam}`,
+          { headers: tmdbHeaders }
+        );
+        const searchData = await searchRes.json();
 
-      if (searchData.status_message) {
-        throw new Error(searchData.status_message);
+        if (searchData.status_message) {
+          throw new Error(searchData.status_message);
+        }
+
+        if (!searchData.results || searchData.results.length === 0) {
+          if (cleanTmdbInput) {
+            targetId = cleanTmdbInput;
+          } else {
+            throw new Error("No results found for this title");
+          }
+        } else {
+          targetId = String(searchData.results[0].id);
+        }
       }
 
-      if (!searchData.results || searchData.results.length === 0) {
-        throw new Error("No results found for this title");
-      }
-
-      const itemInfo = searchData.results[0];
       const detailsRes = await fetch(
-        `https://api.themoviedb.org/3/${type}/${itemInfo.id}?append_to_response=credits,videos,watch/providers${keyParam}`,
+        `https://api.themoviedb.org/3/${type}/${targetId}?append_to_response=credits,videos,external_ids,watch/providers${keyParam}`,
         { headers: tmdbHeaders }
       );
       const detailsData = await detailsRes.json();
+      if (detailsData.status_message) {
+        throw new Error(detailsData.status_message);
+      }
 
       const videos: any[] = detailsData.videos?.results || [];
       const ytVideos = videos.filter((v) => v?.site === "YouTube" && v?.key);
@@ -745,7 +1045,7 @@ export default function MediaForm({
         mappedNetwork = "Other";
       }
 
-      const fetchedTmdbId = detailsData?.id ? String(detailsData.id) : String(itemInfo.id);
+      const fetchedTmdbId = detailsData?.id ? String(detailsData.id) : targetId;
 
       setFormData(prev => {
         const newData = { ...prev };
@@ -807,31 +1107,36 @@ export default function MediaForm({
       });
 
       if (formData.type === "TV" && fetchedTmdbId) {
+        const builtSeasons = await buildAllTvSeasonsFromTmdb(
+          fetchedTmdbId,
+          detailsData.seasons || [],
+          tmdbHeaders,
+          keyParam,
+          toastId,
+          detailsData.first_air_date || ""
+        );
+        const isSameShow = formData.tmdbId.trim() === fetchedTmdbId;
         setSeasons((prevSeasons) =>
-          prevSeasons.map((s) => ({
-            ...s,
-            episodes: s.episodes.map((ep) => ({
-              ...ep,
-              players: {
-                ...(ep.players || {}),
-                vidy: ep.players?.vidy || buildVidyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-                vidfast: ep.players?.vidfast || buildVidFastTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-                embedmaster: ep.players?.embedmaster || buildEmbedMasterTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-                vidsrc: ep.players?.vidsrc || buildVidSrcTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-                vidaeasy: ep.players?.vidaeasy || buildVidaeasyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-                vidnest: ep.players?.vidnest || buildVidNestTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
-              },
-            })),
-          }))
+          isSameShow
+            ? mergeFetchedSeasonsWithExisting(prevSeasons, builtSeasons)
+            : builtSeasons
+        );
+        if (builtSeasons.length > 0) {
+          setExpandedSeasons({ [builtSeasons[0].seasonNumber]: true });
+        }
+        const totalEpisodes = builtSeasons.reduce((acc, s) => acc + s.episodes.length, 0);
+        toast.success(
+          `Fetched TV Show + ${builtSeasons.length} season${builtSeasons.length === 1 ? "" : "s"} (${totalEpisodes} episodes) with all 6 embed URLs!`,
+          { id: toastId }
+        );
+      } else {
+        toast.success(
+          bestTrailer?.key
+            ? 'TMDB details, images, Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs, and YouTube trailer fetched!'
+            : 'TMDB details, images, and Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs fetched!',
+          { id: toastId }
         );
       }
-
-      toast.success(
-        bestTrailer?.key
-          ? 'TMDB details, images, Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs, and YouTube trailer fetched!'
-          : 'TMDB details, images, and Vidy/VidFast/EmbedMaster/VidSrc/Vidaeasy/VidNest IDs fetched!',
-        { id: toastId }
-      );
     } catch (err: any) {
       console.error(err);
       toast.error('Failed to fetch from TMDB: ' + err.message, { id: toastId });
@@ -1513,16 +1818,24 @@ export default function MediaForm({
                 <button
                   type="button"
                   onClick={handleTMDBFetch}
-                  disabled={isTMDBFetching || !formData.title}
+                  disabled={isTMDBFetching || (!formData.title.trim() && !formData.tmdbId.trim())}
                   className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 rounded-lg font-bold text-sm transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 border border-blue-500/50"
-                  title="Fetch details and high-quality images from TMDB"
+                  title={
+                    formData.type === "TV"
+                      ? "Fetch TV details, all seasons, episodes & embed URLs from TMDB"
+                      : "Fetch details and high-quality images from TMDB"
+                  }
                 >
                   {isTMDBFetching ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
                     <Database className="w-5 h-5" />
                   )}
-                  {isTMDBFetching ? "Loading..." : "TMDB Auto-fetch"}
+                  {isTMDBFetching
+                    ? "Loading..."
+                    : formData.type === "TV"
+                      ? "TMDB Auto-fetch (+Seasons)"
+                      : "TMDB Auto-fetch"}
                 </button>
               </div>
             </div>
@@ -2212,17 +2525,37 @@ export default function MediaForm({
 
           {formData.type === "TV" && (
             <div className="mt-8 border-t border-white/10 pt-8">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h4 className="text-xl font-bold text-white mb-1">
-                    Seasons & Episodes
+                  <h4 className="text-xl font-bold text-white mb-1 flex items-center gap-2.5">
+                    Seasons &amp; Episodes
+                    {seasons.length > 0 && (
+                      <span className="text-xs font-semibold text-gray-400 tabular-nums">
+                        ({seasons.length} Season{seasons.length === 1 ? "" : "s"} ·{" "}
+                        {seasons.reduce((acc, s) => acc + s.episodes.length, 0)} Episodes)
+                      </span>
+                    )}
                   </h4>
                   <p className="text-sm text-gray-400">
-                    Manage structure and video URLs for episodes.
+                    Auto-fetch all seasons &amp; episodes with embed URLs from TMDB, or manage manually.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {formData.tmdbId && (
+                  <button
+                    type="button"
+                    onClick={handleFetchAllTvSeasons}
+                    disabled={isFetchingSeasons || isTMDBFetching || (!formData.tmdbId.trim() && !formData.title.trim())}
+                    className="flex items-center gap-1.5 text-xs font-bold bg-blue-600/20 hover:bg-blue-600/30 disabled:opacity-50 border border-blue-500/40 text-blue-300 px-3.5 py-2 rounded-full transition cursor-pointer"
+                    title="Fetch all seasons, episodes, thumbnails, and 6 embed URLs from TMDB"
+                  >
+                    {isFetchingSeasons ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    {isFetchingSeasons ? "FETCHING SEASONS..." : "FETCH ALL SEASONS & EPISODES"}
+                  </button>
+                  {formData.tmdbId && seasons.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2247,7 +2580,7 @@ export default function MediaForm({
                         );
                         toast.success("Filled Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy & VidNest Embed URLs for all episodes!");
                       }}
-                      className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition"
+                      className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition cursor-pointer"
                     >
                       <Wand2 className="w-3.5 h-3.5" />
                       FILL EMBEDS
@@ -2256,7 +2589,7 @@ export default function MediaForm({
                   <button
                     type="button"
                     onClick={handleAddSeason}
-                    className="flex items-center gap-2 font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition"
+                    className="flex items-center gap-2 text-xs font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     ADD SEASON
@@ -2264,21 +2597,58 @@ export default function MediaForm({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-8">
-                {seasons.map((season, sIdx) => (
+              <div className="flex flex-col gap-4">
+                {seasons.map((season, sIdx) => {
+                  const isSeasonExpanded = expandedSeasons[season.seasonNumber] ?? (seasons.length === 1);
+                  const epWithEmbedsCount = season.episodes.filter(
+                    (ep) =>
+                      ep.videoUrl ||
+                      ep.players?.vidy ||
+                      ep.players?.vidfast ||
+                      ep.players?.embedmaster ||
+                      ep.players?.vidsrc ||
+                      ep.players?.vidaeasy ||
+                      ep.players?.vidnest
+                  ).length;
+                  return (
                   <div
-                    key={sIdx}
-                    className="bg-gray-900/50 border border-white/5 rounded-xl p-6 shadow-lg"
+                    key={season.seasonNumber}
+                    className="bg-gray-900/50 border border-white/10 rounded-xl overflow-hidden shadow-lg"
                   >
-                    <div className="flex items-center justify-between mb-6 border-b border-white/5 pb-4">
-                      <h5 className="text-lg font-bold text-white">
-                        Season {season.seasonNumber}
-                      </h5>
-                      <div className="flex items-center gap-3">
+                    <div
+                      onClick={() =>
+                        setExpandedSeasons((prev) => ({
+                          ...prev,
+                          [season.seasonNumber]: !isSeasonExpanded,
+                        }))
+                      }
+                      className="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform shrink-0 ${
+                            isSeasonExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                        <h5 className="text-base sm:text-lg font-bold text-white">
+                          Season {season.seasonNumber}
+                        </h5>
+                        <span className="text-xs text-gray-400 tabular-nums">
+                          {season.episodes.length} ep{season.episodes.length === 1 ? "" : "s"}
+                          {" · "}
+                          <span className={epWithEmbedsCount === season.episodes.length && season.episodes.length > 0 ? "text-emerald-400" : "text-gray-400"}>
+                            {epWithEmbedsCount}/{season.episodes.length} URLs ready
+                          </span>
+                        </span>
+                      </div>
+                      <div
+                        className="flex items-center gap-2.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
                           type="button"
                           onClick={() => handleAddEpisode(sIdx)}
-                          className="flex items-center gap-2 text-xs font-bold bg-[#222222]/20 text-red-400 hover:bg-[#222222]/30 px-3 py-1.5 rounded-full transition"
+                          className="flex items-center gap-1.5 text-xs font-bold bg-white/10 text-red-400 hover:bg-white/15 px-3 py-1.5 rounded-full transition cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                           ADD EPISODE
@@ -2286,7 +2656,7 @@ export default function MediaForm({
                         <button
                           type="button"
                           onClick={() => handleRemoveSeason(sIdx)}
-                          className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-[#222222]/10 rounded-full transition-colors"
+                          className="p-1.5 text-gray-500 hover:text-red-500 hover:bg-white/5 rounded-full transition-colors cursor-pointer"
                           title="Remove Season"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -2294,211 +2664,265 @@ export default function MediaForm({
                       </div>
                     </div>
 
-                    {season.episodes.length > 0 ? (
-                      <div className="flex flex-col gap-4">
-                        {season.episodes.map((ep, eIdx) => (
-                          <div
-                            key={eIdx}
-                            className="flex flex-col md:flex-row gap-4 items-start md:items-center bg-white/5 p-4 rounded-lg border border-white/5"
-                          >
-                            <div className="w-12 shrink-0 text-sm font-bold text-gray-500">
-                              E{ep.episodeNumber}
-                            </div>
-                            <div className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-                              <input
-                                type="text"
-                                value={ep.title}
-                                onChange={(e) =>
-                                  handleEpisodeChange(
-                                    sIdx,
-                                    eIdx,
-                                    "title",
-                                    e.target.value,
-                                  )
-                                }
-                                className={inputClass}
-                                placeholder="Episode Title"
-                              />
-                              <input
-                                type="text"
-                                value={ep.releaseDate || ""}
-                                onChange={(e) =>
-                                  handleEpisodeChange(
-                                    sIdx,
-                                    eIdx,
-                                    "releaseDate",
-                                    e.target.value,
-                                  )
-                                }
-                                className={inputClass}
-                                placeholder="Release Date"
-                              />
-                              <input
-                                type="text"
-                                value={ep.videoUrl || ""}
-                                onChange={(e) =>
-                                  handleEpisodeChange(
-                                    sIdx,
-                                    eIdx,
-                                    "videoUrl",
-                                    e.target.value,
-                                  )
-                                }
-                                className={inputClass}
-                                placeholder="Video URL"
-                              />
-                              <div className="relative flex items-center justify-between col-span-full md:col-span-1 lg:col-span-1">
-                                <div className="relative flex-grow flex items-center">
-                                  <input
-                                    type="text"
-                                    value={ep.subtitleUrl || ""}
-                                    onChange={(e) =>
-                                      handleEpisodeChange(
-                                        sIdx,
-                                        eIdx,
-                                        "subtitleUrl",
-                                        e.target.value,
-                                      )
-                                    }
-                                    className={`${inputClass} pr-20`}
-                                    placeholder="Subtitle URL"
-                                  />
-                                  <label
-                                    className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitleFor === `${sIdx}-${eIdx}` ? "opacity-50 pointer-events-none" : ""}`}
-                                  >
-                                    {uploadingSubtitleFor === `${sIdx}-${eIdx}` ? (
-                                      <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
-                                    ) : null}
-                                    Upload
+                    {isSeasonExpanded && (
+                      <div className="px-5 pb-5 pt-2 border-t border-white/5">
+                        {season.episodes.length > 0 ? (
+                          <div className="flex flex-col gap-3">
+                            {season.episodes.map((ep, eIdx) => {
+                              const epKey = `${season.seasonNumber}-${ep.episodeNumber}-${eIdx}`;
+                              const isUrlsOpen = Boolean(expandedEpisodeUrls[epKey]);
+                              const activeUrlCount = [
+                                ep.players?.vidy,
+                                ep.players?.vidfast,
+                                ep.players?.embedmaster,
+                                ep.players?.vidsrc,
+                                ep.players?.vidaeasy,
+                                ep.players?.vidnest,
+                              ].filter((u) => Boolean(u && u.trim())).length;
+
+                              return (
+                              <div
+                                key={epKey}
+                                className="flex flex-col gap-3 bg-white/[0.04] p-4 rounded-xl border border-white/5"
+                              >
+                                <div className="flex flex-col md:flex-row gap-3 items-start md:items-center">
+                                  <div className="w-12 shrink-0 text-sm font-bold text-gray-400 tabular-nums">
+                                    E{String(ep.episodeNumber).padStart(2, "0")}
+                                  </div>
+                                  <div className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
                                     <input
-                                      type="file"
-                                      accept=".srt,.vtt"
-                                      className="hidden"
+                                      type="text"
+                                      value={ep.title}
                                       onChange={(e) =>
-                                        handleSubtitleUpload(e, (compressedText) => {
-                                          handleEpisodeChange(
-                                            sIdx,
-                                            eIdx,
-                                            "subtitleUrl",
-                                            "",
-                                          );
-                                          handleEpisodeChange(
-                                            sIdx,
-                                            eIdx,
-                                            "subtitle_vtt",
-                                            compressedText,
-                                          );
-                                        }, `${sIdx}-${eIdx}`)
+                                        handleEpisodeChange(
+                                          sIdx,
+                                          eIdx,
+                                          "title",
+                                          e.target.value,
+                                        )
                                       }
-                                      disabled={uploadingSubtitleFor === `${sIdx}-${eIdx}`}
+                                      className={inputClass}
+                                      placeholder="Episode Title"
                                     />
-                                  </label>
+                                    <input
+                                      type="text"
+                                      value={ep.releaseDate || ""}
+                                      onChange={(e) =>
+                                        handleEpisodeChange(
+                                          sIdx,
+                                          eIdx,
+                                          "releaseDate",
+                                          e.target.value,
+                                        )
+                                      }
+                                      className={inputClass}
+                                      placeholder="Release Date"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.videoUrl || ""}
+                                      onChange={(e) =>
+                                        handleEpisodeChange(
+                                          sIdx,
+                                          eIdx,
+                                          "videoUrl",
+                                          e.target.value,
+                                        )
+                                      }
+                                      className={inputClass}
+                                      placeholder="Direct Video URL (optional)"
+                                    />
+                                    <div className="relative flex items-center justify-between gap-2">
+                                      <div className="relative flex-grow flex items-center">
+                                        <input
+                                          type="text"
+                                          value={ep.subtitleUrl || ""}
+                                          onChange={(e) =>
+                                            handleEpisodeChange(
+                                              sIdx,
+                                              eIdx,
+                                              "subtitleUrl",
+                                              e.target.value,
+                                            )
+                                          }
+                                          className={`${inputClass} pr-20`}
+                                          placeholder="Subtitle URL"
+                                        />
+                                        <label
+                                          className={`absolute right-2 bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded cursor-pointer text-[10px] uppercase font-bold transition-colors ${uploadingSubtitleFor === `${sIdx}-${eIdx}` ? "opacity-50 pointer-events-none" : ""}`}
+                                        >
+                                          {uploadingSubtitleFor === `${sIdx}-${eIdx}` ? (
+                                            <Loader2 className="w-3 h-3 animate-spin inline mr-1" />
+                                          ) : null}
+                                          Upload
+                                          <input
+                                            type="file"
+                                            accept=".srt,.vtt"
+                                            className="hidden"
+                                            onChange={(e) =>
+                                              handleSubtitleUpload(e, (compressedText) => {
+                                                handleEpisodeChange(
+                                                  sIdx,
+                                                  eIdx,
+                                                  "subtitleUrl",
+                                                  "",
+                                                );
+                                                handleEpisodeChange(
+                                                  sIdx,
+                                                  eIdx,
+                                                  "subtitle_vtt",
+                                                  compressedText,
+                                                );
+                                              }, `${sIdx}-${eIdx}`)
+                                            }
+                                            disabled={uploadingSubtitleFor === `${sIdx}-${eIdx}`}
+                                          />
+                                        </label>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedEpisodeUrls((prev) => ({
+                                          ...prev,
+                                          [epKey]: !isUrlsOpen,
+                                        }))
+                                      }
+                                      className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                                    >
+                                      <span className={activeUrlCount > 0 ? "text-emerald-400" : "text-gray-400"}>
+                                        {activeUrlCount}/6 URLs
+                                      </span>
+                                      {isUrlsOpen ? (
+                                        <ChevronUp className="w-3.5 h-3.5 text-gray-400" />
+                                      ) : (
+                                        <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveEpisode(sIdx, eIdx)}
+                                      className="p-2 text-gray-500 hover:text-red-500 hover:bg-white/5 rounded-md transition-colors cursor-pointer"
+                                      title="Remove Episode"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveEpisode(sIdx, eIdx)}
-                                  className="ml-4 shrink-0 p-2 text-gray-500 hover:text-red-600 hover:bg-[#222222]/10 rounded-md transition-colors"
-                                  title="Remove Episode"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
+
+                                {isUrlsOpen && (
+                                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 pt-3 border-t border-white/5">
+                                    <input
+                                      type="text"
+                                      value={ep.stillUrl || ""}
+                                      onChange={(e) => handleEpisodeChange(sIdx, eIdx, "stillUrl", e.target.value)}
+                                      className={`${inputClass} text-xs py-2 md:col-span-2`}
+                                      placeholder="Episode Thumbnail URL (stillUrl)"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.duration || ""}
+                                      onChange={(e) => handleEpisodeChange(sIdx, eIdx, "duration", e.target.value)}
+                                      className={`${inputClass} text-xs py-2 md:col-span-2`}
+                                      placeholder="Episode Duration (e.g. 45m)"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.players?.vidy || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeVidyEmbedInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                      placeholder="Vidy Embed URL (e.g. https://vidy.st/tv/{tmdbId}/1/1)"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.players?.vidfast || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeVidFastEmbedInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                      placeholder="VidFast Embed URL (e.g. https://vidfast.pro/tv/{tmdbId}/1/1)"
+                                    />
+                                    <textarea
+                                      rows={2}
+                                      value={ep.players?.embedmaster || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeEmbedMasterInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
+                                      placeholder="EmbedMaster URL or full <iframe> code (e.g. https://embedmaster.link/tv/{tmdbId}/1/1?skin=onyx&welcome_page=off&autoplay=off)"
+                                    />
+                                    <textarea
+                                      rows={2}
+                                      value={ep.players?.vidsrc || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeVidSrcInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
+                                      placeholder="VidSrc URL or full <iframe> code (e.g. https://vidsrc.sh/embed/tv/1399/1/1)"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.players?.vidaeasy || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeVidaeasyInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                      placeholder="Vidaeasy Embed URL (e.g. https://videasy.xyz/embed/tv/{tmdb_id}/1/1)"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={ep.players?.vidnest || ""}
+                                      onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", e.target.value)}
+                                      onBlur={(e) => {
+                                        const normalized = normalizeVidNestInput(e.target.value);
+                                        if (normalized !== e.target.value) {
+                                          handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", normalized);
+                                        }
+                                      }}
+                                      className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                      placeholder="VidNest Embed URL (e.g. https://vidnest.fun/tv/{tmdb_id}/1/1)"
+                                    />
+                                  </div>
+                                )}
                               </div>
-                              
-                              {/* Players & Downloads for Episode */}
-                              <div className="col-span-full grid grid-cols-1 md:grid-cols-4 gap-2 mt-2 pt-2 border-t border-white/5">
-                                <input
-                                  type="text"
-                                  value={ep.players?.vidy || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeVidyEmbedInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
-                                  placeholder="Vidy Embed URL (e.g. https://vidy.st/tv/{tmdbId}/1/1)"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.vidfast || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeVidFastEmbedInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
-                                  placeholder="VidFast Embed URL (e.g. https://vidfast.pro/tv/{tmdbId}/1/1)"
-                                />
-                                <textarea
-                                  rows={2}
-                                  value={ep.players?.embedmaster || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeEmbedMasterInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
-                                  placeholder="EmbedMaster URL or full <iframe> code (e.g. https://embedmaster.link/tv/{tmdbId}/1/1?skin=onyx&welcome_page=off&autoplay=off)"
-                                />
-                                <textarea
-                                  rows={2}
-                                  value={ep.players?.vidsrc || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeVidSrcInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidsrc", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
-                                  placeholder="VidSrc URL or full <iframe> code (e.g. https://vidsrc.sh/embed/tv/1399/1/1)"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.vidaeasy || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeVidaeasyInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidaeasy", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
-                                  placeholder="Vidaeasy Embed URL (e.g. https://videasy.xyz/embed/tv/{tmdb_id}/1/1)"
-                                />
-                                <input
-                                  type="text"
-                                  value={ep.players?.vidnest || ""}
-                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", e.target.value)}
-                                  onBlur={(e) => {
-                                    const normalized = normalizeVidNestInput(e.target.value);
-                                    if (normalized !== e.target.value) {
-                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidnest", normalized);
-                                    }
-                                  }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
-                                  placeholder="VidNest Embed URL (e.g. https://vidnest.fun/tv/{tmdb_id}/1/1)"
-                                />
-                              </div>
-                            </div>
+                            );})}
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-sm text-gray-500 italic p-4 text-center border border-dashed border-white/10 rounded-lg">
-                        No episodes added to this season yet.
+                        ) : (
+                          <div className="text-sm text-gray-500 italic p-4 text-center border border-dashed border-white/10 rounded-lg">
+                            No episodes added to this season yet.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                ))}
+                );})}
                 {seasons.length === 0 && (
-                  <div className="text-center p-8 text-gray-500 font-medium">
-                    No seasons created yet. Click "Add Season" to start.
+                  <div className="text-center p-8 text-gray-500 font-medium border border-dashed border-white/10 rounded-xl">
+                    No seasons created yet. Click &quot;TMDB Auto-fetch (+Seasons)&quot;, &quot;Fetch All Seasons &amp; Episodes&quot;, or &quot;Add Season&quot; to start.
                   </div>
                 )}
               </div>
