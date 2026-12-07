@@ -50,8 +50,8 @@ export default function Footer() {
           
           <div className="flex flex-col gap-2 text-sm text-gray-400">
              <div className="font-semibold text-gray-200">MovieZen Entertainment Ltd.</div>
-             <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="moviezen.com" /></div>
-             <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="moviezen.com" /></div>
+             <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="moviezen.me" /></div>
+             <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="moviezen.me" /></div>
           </div>
         </div>
 
@@ -95,7 +95,7 @@ export default function Footer() {
           <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h3>
           <ul className="space-y-3">
             <li>
-              <ObfuscatedEmail user="contact" domain="moviezen.com" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
+              <ObfuscatedEmail user="contact" domain="moviezen.me" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
             </li>
             <li>
               <a href="#" className="text-sm hover:text-white transition-colors">{t("footer.faq", "FAQ & Help Center")}</a>

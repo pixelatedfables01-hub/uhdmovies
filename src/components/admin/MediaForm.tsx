@@ -756,14 +756,15 @@ export default function MediaForm({
           newData.castString = detailsData.credits.cast.slice(0, 7).map((c: any) => c.name).join(", ");
         }
         if (prev.type === "MOVIE" && fetchedTmdbId) {
+          const isNewTmdbMatch = prev.tmdbId.trim() !== fetchedTmdbId;
           newData.players = {
             ...prev.players,
-            vidy: prev.players?.vidy || buildVidyMovieUrl(fetchedTmdbId),
-            vidfast: prev.players?.vidfast || buildVidFastMovieUrl(fetchedTmdbId),
-            embedmaster: prev.players?.embedmaster || buildEmbedMasterMovieUrl(fetchedTmdbId),
-            vidsrc: prev.players?.vidsrc || buildVidSrcMovieUrl(fetchedTmdbId),
-            vidaeasy: prev.players?.vidaeasy || buildVidaeasyMovieUrl(fetchedTmdbId),
-            vidnest: prev.players?.vidnest || buildVidNestMovieUrl(fetchedTmdbId),
+            vidy: (!isNewTmdbMatch && prev.players?.vidy) || buildVidyMovieUrl(fetchedTmdbId),
+            vidfast: (!isNewTmdbMatch && prev.players?.vidfast) || buildVidFastMovieUrl(fetchedTmdbId),
+            embedmaster: (!isNewTmdbMatch && prev.players?.embedmaster) || buildEmbedMasterMovieUrl(fetchedTmdbId),
+            vidsrc: (!isNewTmdbMatch && prev.players?.vidsrc) || buildVidSrcMovieUrl(fetchedTmdbId),
+            vidaeasy: (!isNewTmdbMatch && prev.players?.vidaeasy) || buildVidaeasyMovieUrl(fetchedTmdbId),
+            vidnest: (!isNewTmdbMatch && prev.players?.vidnest) || buildVidNestMovieUrl(fetchedTmdbId),
           };
         }
         return newData;

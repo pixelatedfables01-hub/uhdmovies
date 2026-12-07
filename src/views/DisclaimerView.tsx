@@ -59,7 +59,7 @@ export default function DisclaimerView() {
             us at:
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: <ObfuscatedEmail user="contact" domain="moviezen.com" />
+            Email: <ObfuscatedEmail user="contact" domain="moviezen.me" />
           </p>
         </div>
       </div>

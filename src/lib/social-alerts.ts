@@ -48,7 +48,7 @@ export interface BroadcastResponse {
 const STORAGE_KEY = 'MOVIEZEN_ALERT_CONFIG';
 
 export const DEFAULT_ALERT_CONFIG: SocialAlertConfig = {
-  siteBaseUrl: '',
+  siteBaseUrl: 'https://moviezen.me',
   telegramBotToken: '',
   telegramChatId: '',
   discordWebhookUrl: '',

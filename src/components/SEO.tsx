@@ -37,12 +37,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
         }
       }
       
-      currentUrl = `${urlObj.origin}${pathname}`;
-      // Force canonical domain if needed, but origins handles http->https often
-      // If we want to strictly enforce the production domain:
-      if (currentUrl.includes('moviezen.onrender.com') || currentUrl.includes('moviezen.netlify.app') || currentUrl.includes('run.app') || currentUrl.includes('moviezen.me') || currentUrl.startsWith('http://moviezen.me')) {
-        currentUrl = currentUrl.replace(/^https?:\/\/[^\/]+/, 'https://moviezen.me');
-      }
+      currentUrl = `https://moviezen.me${pathname}`;
     } catch (e) {
       currentUrl = rawUrl.split('?')[0].split('#')[0];
     }

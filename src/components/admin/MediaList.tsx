@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { MediaItem } from "../../types";
-import { Edit2, Trash2, Search, Plus, Send, Loader2 } from "lucide-react";
+import { Edit2, Trash2, Search, Plus, Send, Loader2, Sparkles } from "lucide-react";
 import { deleteMediaItem } from "../../firebase";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ interface MediaListProps {
   typeFilter?: "MOVIE" | "TV";
   onEdit: (item: MediaItem) => void;
   onAddNew: () => void;
+  onBulkImport?: () => void;
   onRefresh?: () => void;
 }
 
@@ -22,6 +23,7 @@ export default function MediaList({
   typeFilter,
   onEdit,
   onAddNew,
+  onBulkImport,
   onRefresh,
 }: MediaListProps) {
   const { i18n } = useTranslation();
@@ -160,6 +162,15 @@ export default function MediaList({
               className="w-full md:w-64 bg-white/5 border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
             />
           </div>
+          {onBulkImport && (
+            <button
+              onClick={onBulkImport}
+              className="flex items-center gap-2 bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 text-red-400 px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="hidden sm:inline">Bulk Import</span>
+            </button>
+          )}
           <button
             onClick={onAddNew}
             className="flex items-center gap-2 bg-[#222222] hover:bg-[#222222] text-white px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"

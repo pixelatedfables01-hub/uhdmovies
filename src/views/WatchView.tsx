@@ -829,7 +829,7 @@ export default function WatchView({
         <ShareModal
           isOpen={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
-          url={typeof window !== 'undefined' ? window.location.href : ''}
+          url={`https://moviezen.me/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}`}
           title={item.title}
         />
       )}

@@ -45,7 +45,7 @@ export default function DmcaView() {
             Please allow 1-3 business days for an email response.
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: <ObfuscatedEmail user="dmca" domain="moviezen.com" />
+            Email: <ObfuscatedEmail user="dmca" domain="moviezen.me" />
           </p>
 
           <p className="mt-8 text-xs text-gray-500">

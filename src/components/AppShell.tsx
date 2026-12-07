@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronUp } from 'lucide-react';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import AdBannerSlot from './AdBannerSlot';
@@ -13,6 +13,7 @@ import { MediaProvider, useAppContext } from './MediaContext';
 import { ViewState } from '../types';
 import '../i18n';
 import { syncInitialLanguage } from '../i18n';
+import { runScheduledAutoReleaseSyncIfDue } from '../lib/auto-release-sync';
 
 const CookieConsent = dynamic(() => import('./CookieConsent'), { ssr: false });
 const LoginModal = dynamic(() => import('./LoginModal'), { ssr: false });
@@ -23,6 +24,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const {
     customMedia,
+    refreshMedia,
     handleSelectMedia,
     isLoginModalOpen,
     setLoginModalOpen,
@@ -33,6 +35,32 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     syncInitialLanguage();
   }, []);
+
+  const customMediaRef = useRef(customMedia);
+  customMediaRef.current = customMedia;
+  const refreshMediaRef = useRef(refreshMedia);
+  refreshMediaRef.current = refreshMedia;
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const checkAndSync = () => {
+      runScheduledAutoReleaseSyncIfDue(customMediaRef.current, (added) => {
+        refreshMediaRef.current();
+        toast.success(
+          `Auto-added ${added} newly released movie${added > 1 ? 's' : ''} with embed URLs!`
+        );
+      });
+    };
+
+    const initialTimer = window.setTimeout(checkAndSync, 4000);
+    const intervalId = window.setInterval(checkAndSync, 15 * 60 * 1000);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

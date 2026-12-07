@@ -308,7 +308,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = (
       clientConfig.siteBaseUrl?.trim() ||
       process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-      request.nextUrl.origin
+      "https://moviezen.me"
     ).replace(/\/+$/, "");
 
     const routeSegment = movie.type === "TV" ? "tv" : "movie";
