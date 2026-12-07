@@ -154,6 +154,10 @@ const supabaseAnonKey =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU';
 
 export const isUsingCustomSupabaseEnv = Boolean(envSupabaseUrl && envSupabaseAnonKey);
+const DEAD_PLACEHOLDER_SUPABASE_HOST = 'haeospomrrhjhkyxyfpq.supabase.co';
+const hasReachableSupabaseConfig =
+  isUsingCustomSupabaseEnv || !supabaseUrl.includes(DEAD_PLACEHOLDER_SUPABASE_HOST);
+
 export const supabaseProjectHost = (() => {
   try {
     return new URL(supabaseUrl).host;
@@ -346,12 +350,30 @@ export async function fetchFavoriteIds(userId?: string | null): Promise<Set<stri
   }
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function buildSupabaseMediaPayload(mediaData: any) {
   const derivedYear =
     mediaData.year ||
     (typeof mediaData.releaseDate === 'string' && mediaData.releaseDate.length >= 4
       ? mediaData.releaseDate.slice(0, 4)
       : '');
+  const cleanPlayers = mediaData.players ? stripUndefinedDeep(mediaData.players) : null;
+  const cleanDownloads = mediaData.downloads ? stripUndefinedDeep(mediaData.downloads) : null;
   return {
     title: mediaData.title,
     type: mediaData.type || 'MOVIE',
@@ -364,14 +386,14 @@ function buildSupabaseMediaPayload(mediaData: any) {
     network: mediaData.network || '',
     description: mediaData.description || '',
     cast_list: Array.isArray(mediaData.cast) ? mediaData.cast : [],
-    seasons: Array.isArray(mediaData.seasons) ? mediaData.seasons : [],
+    seasons: Array.isArray(mediaData.seasons) ? stripUndefinedDeep(mediaData.seasons) : [],
     featured: Boolean(mediaData.featured),
     trending: Boolean(mediaData.trending),
     custom_slug: mediaData.slug || '',
     stream_url: mediaData.videoUrl || '',
     banner_url: mediaData.bannerUrl || '',
-    downloads: mediaData.downloads || null,
-    players: mediaData.players || null,
+    downloads: cleanDownloads,
+    players: cleanPlayers,
     // Store extended form fields inside the existing `subtitles` JSONB column so both legacy and upgraded schemas persist everything
     subtitles: {
       subtitleUrl: mediaData.subtitleUrl || '',
@@ -389,36 +411,188 @@ function buildSupabaseMediaPayload(mediaData: any) {
       articleBody: mediaData.articleBody || '',
       schemaMarkup: mediaData.schemaMarkup || '',
       tmdbId: mediaData.tmdbId ? String(mediaData.tmdbId).trim() : '',
+      bannerUrl: mediaData.bannerUrl || '',
+      players: cleanPlayers,
+      downloads: cleanDownloads,
     },
   };
 }
 
+function isMissingColumnError(err: any): boolean {
+  const msg = String(err?.message || err?.details || '').toLowerCase();
+  return msg.includes('column') && (msg.includes('schema cache') || msg.includes('does not exist'));
+}
+
+function stripOptionalSupabaseColumns(payload: Record<string, any>): Record<string, any> {
+  const next = { ...payload };
+  delete next.banner_url;
+  delete next.downloads;
+  delete next.players;
+  return next;
+}
+
+function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampVal?: any) {
+  const derivedYear =
+    mediaData.year ||
+    (typeof mediaData.releaseDate === 'string' && mediaData.releaseDate.length >= 4
+      ? mediaData.releaseDate.slice(0, 4)
+      : '');
+  const genresList = Array.isArray(mediaData.genres) ? mediaData.genres.filter(Boolean) : [];
+  const primaryGenre = String(mediaData.genre || genresList[0] || '').slice(0, 50);
+
+  const payload: Record<string, any> = {
+    id,
+    title: String(mediaData.title || 'Untitled').slice(0, 200),
+    type: mediaData.type === 'TV' || mediaData.type === 'TV_SHOW' ? 'TV' : 'MOVIE',
+    imageUrl: String(mediaData.imageUrl || '').slice(0, 5000),
+    bannerUrl: String(mediaData.bannerUrl || '').slice(0, 5000),
+    videoUrl: String(mediaData.videoUrl || '').slice(0, 5000),
+    trailerUrl: String(mediaData.trailerUrl || '').trim(),
+    tmdbId: mediaData.tmdbId ? String(mediaData.tmdbId).trim() : '',
+    subtitleUrl: String(mediaData.subtitleUrl || ''),
+    subtitle_vtt: String(mediaData.subtitle_vtt || ''),
+    rating: String(mediaData.rating || '').slice(0, 10),
+    year: String(derivedYear || '').slice(0, 10),
+    releaseDate: String(mediaData.releaseDate || ''),
+    quality: String(mediaData.quality || 'HD').slice(0, 10),
+    genre: primaryGenre,
+    genres: genresList,
+    country: String(mediaData.country || '').slice(0, 50),
+    network: String(mediaData.network || '').slice(0, 50),
+    language: String(mediaData.language || ''),
+    description: String(mediaData.description || '').slice(0, 5000),
+    duration: String(mediaData.duration || ''),
+    cast: Array.isArray(mediaData.cast) ? mediaData.cast.slice(0, 100) : [],
+    seasons: Array.isArray(mediaData.seasons) ? mediaData.seasons.slice(0, 50) : [],
+    featured: Boolean(mediaData.featured),
+    trending: Boolean(mediaData.trending),
+    isUpcoming: Boolean(mediaData.isUpcoming),
+    status: mediaData.status === 'Draft' ? 'Draft' : 'Published',
+    slug: String(mediaData.slug || ''),
+    seoTitle: String(mediaData.seoTitle || ''),
+    metaDescription: String(mediaData.metaDescription || ''),
+    keywords: Array.isArray(mediaData.keywords) ? mediaData.keywords : [],
+    articleBody: String(mediaData.articleBody || ''),
+    schemaMarkup: String(mediaData.schemaMarkup || ''),
+    players: mediaData.players ? stripUndefinedDeep(mediaData.players) : {},
+    downloads: mediaData.downloads ? stripUndefinedDeep(mediaData.downloads) : {},
+  };
+
+  if (serverTimestampVal !== undefined) {
+    payload.createdAt = serverTimestampVal;
+  }
+
+  return stripUndefinedDeep(payload);
+}
+
 export async function saveMediaItem(mediaData: any) {
   const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-  const payload = buildSupabaseMediaPayload(mediaData);
-  const { data, error } = await supabase
-    .from('media')
-    .insert({
-      id: mediaId,
-      ...payload,
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return data ? mapSupabaseMedia(data) : { ...mediaData, id: mediaId };
+
+  if (hasReachableSupabaseConfig) {
+    try {
+      const payload = buildSupabaseMediaPayload(mediaData);
+      let { data, error } = await supabase
+        .from('media')
+        .insert({ id: mediaId, ...payload })
+        .select()
+        .single();
+
+      if (error && isMissingColumnError(error)) {
+        const retry = await supabase
+          .from('media')
+          .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (!error) {
+        return data ? mapSupabaseMedia(data) : { ...mediaData, id: mediaId };
+      }
+      console.warn('Supabase saveMediaItem falling back to Firestore:', error.message);
+    } catch (err: any) {
+      console.warn('Supabase saveMediaItem error, falling back to Firestore:', err?.message || err);
+    }
+  }
+
+  const [dbInstance, { doc, setDoc, serverTimestamp }] = await Promise.all([
+    getFirestoreDbLazy(),
+    import('firebase/firestore'),
+  ]);
+  const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId, serverTimestamp());
+  try {
+    await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload);
+    return mapFirestoreMedia(mediaId, { ...firestorePayload, createdAt: new Date().toISOString() });
+  } catch (err: any) {
+    if (getCurrentFirebaseUser()) {
+      handleFirestoreError(err, OperationType.CREATE, `media/${mediaId}`);
+    }
+    throw err;
+  }
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
-  const payload = buildSupabaseMediaPayload(mediaData);
-  const { error } = await supabase.from('media').update(payload).eq('id', mediaId);
-  if (error) throw error;
-  return true;
+  if (hasReachableSupabaseConfig) {
+    try {
+      const payload = buildSupabaseMediaPayload(mediaData);
+      let { error } = await supabase.from('media').update(payload).eq('id', mediaId);
+
+      if (error && isMissingColumnError(error)) {
+        const retry = await supabase
+          .from('media')
+          .update(stripOptionalSupabaseColumns(payload))
+          .eq('id', mediaId);
+        error = retry.error;
+      }
+
+      if (!error) return true;
+      console.warn('Supabase updateMediaItem falling back to Firestore:', error.message);
+    } catch (err: any) {
+      console.warn('Supabase updateMediaItem error, falling back to Firestore:', err?.message || err);
+    }
+  }
+
+  const [dbInstance, { doc, setDoc }] = await Promise.all([
+    getFirestoreDbLazy(),
+    import('firebase/firestore'),
+  ]);
+  const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId);
+  try {
+    await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload, { merge: true });
+    return true;
+  } catch (err: any) {
+    if (getCurrentFirebaseUser()) {
+      handleFirestoreError(err, OperationType.UPDATE, `media/${mediaId}`);
+    }
+    throw err;
+  }
 }
 
 export async function deleteMediaItem(mediaId: string) {
-  const { error } = await supabase.from('media').delete().eq('id', mediaId);
-  if (error) throw error;
-  return true;
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { error } = await supabase.from('media').delete().eq('id', mediaId);
+      if (!error) return true;
+      console.warn('Supabase deleteMediaItem falling back to Firestore:', error.message);
+    } catch (err: any) {
+      console.warn('Supabase deleteMediaItem error, falling back to Firestore:', err?.message || err);
+    }
+  }
+
+  const [dbInstance, { doc, deleteDoc }] = await Promise.all([
+    getFirestoreDbLazy(),
+    import('firebase/firestore'),
+  ]);
+  try {
+    await deleteDoc(doc(dbInstance, 'media', mediaId));
+    return true;
+  } catch (err: any) {
+    if (getCurrentFirebaseUser()) {
+      handleFirestoreError(err, OperationType.DELETE, `media/${mediaId}`);
+    }
+    throw err;
+  }
 }
 
 export async function uploadSubtitleFile(file: File): Promise<string> {
@@ -926,27 +1100,93 @@ export async function getMediaById(id: string) {
     }
   }
 
-  const { data } = await supabase.from('media').select('*').eq('id', id).maybeSingle();
-  return data ? mapSupabaseMedia(data) : null;
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { data } = await supabase.from('media').select('*').eq('id', id).maybeSingle();
+      if (data) return mapSupabaseMedia(data);
+    } catch (err) {
+      console.warn('Supabase getMediaById fallback:', err);
+    }
+  }
+
+  try {
+    const [dbInstance, { doc, getDoc }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    const snap = await getDoc(doc(dbInstance, 'media', id));
+    if (snap.exists()) {
+      return mapFirestoreMedia(snap.id, snap.data());
+    }
+  } catch (err) {
+    console.warn('Firestore getMediaById fallback:', err);
+  }
+
+  return null;
 }
 
 export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
-  const { count, error } = await supabase
-    .from('media')
-    .select('*', { count: 'exact', head: true })
-    .eq('type', type)
-    .eq('title', title)
-    .eq('year', year);
-  if (error) {
-    console.warn('Duplicate check warning:', error.message);
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { count, error } = await supabase
+        .from('media')
+        .select('*', { count: 'exact', head: true })
+        .eq('type', type)
+        .eq('title', title)
+        .eq('year', year);
+      if (!error) return (count || 0) > 0;
+    } catch {}
+  }
+
+  try {
+    const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    const q = query(
+      collection(dbInstance, 'media'),
+      where('type', '==', type),
+      where('title', '==', title),
+      where('year', '==', year),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    return !snap.empty;
+  } catch (err: any) {
+    console.warn('Duplicate check warning:', err?.message || err);
     return false;
   }
-  return (count || 0) > 0;
 }
 
 export async function getMediaBySlug(slug: string) {
-  const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
-  if (data) return mapSupabaseMedia(data);
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
+      if (data) return mapSupabaseMedia(data);
+    } catch (err) {
+      console.warn('Supabase getMediaBySlug fallback:', err);
+    }
+  }
+
+  try {
+    const [dbInstance, { collection, doc, getDoc, getDocs, query, where, limit }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    const slugSnap = await getDocs(
+      query(collection(dbInstance, 'media'), where('slug', '==', slug), limit(1))
+    );
+    if (!slugSnap.empty) {
+      const firstDoc = slugSnap.docs[0];
+      return mapFirestoreMedia(firstDoc.id, firstDoc.data());
+    }
+    const idSnap = await getDoc(doc(dbInstance, 'media', slug));
+    if (idSnap.exists()) {
+      return mapFirestoreMedia(idSnap.id, idSnap.data());
+    }
+  } catch (err) {
+    console.warn('Firestore getMediaBySlug fallback:', err);
+  }
 
   if (WP_API_URL) {
     try {
@@ -968,29 +1208,59 @@ export async function getMediaBySlug(slug: string) {
 }
 
 export async function getRelatedMedia(type: string, genre: string, excludeId: string) {
-  const { data: q1 } = await supabase
-    .from('media')
-    .select('*')
-    .eq('type', type)
-    .eq('genre', genre)
-    .neq('id', excludeId)
-    .limit(15);
-  const related = (q1 || []).map(mapSupabaseMedia);
+  let related: MediaItem[] = [];
 
-  if (related.length < 5) {
-    const { data: q2 } = await supabase
-      .from('media')
-      .select('*')
-      .eq('type', type)
-      .neq('id', excludeId)
-      .limit(15);
-    const more = (q2 || []).map(mapSupabaseMedia);
-    const existingIds = new Set(related.map((r) => r.id));
-    for (const m of more) {
-      if (!existingIds.has(m.id)) {
-        related.push(m);
-        existingIds.add(m.id);
+  if (hasReachableSupabaseConfig) {
+    try {
+      const { data: q1 } = await supabase
+        .from('media')
+        .select('*')
+        .eq('type', type)
+        .eq('genre', genre)
+        .neq('id', excludeId)
+        .limit(15);
+      related = (q1 || []).map(mapSupabaseMedia);
+
+      if (related.length < 5) {
+        const { data: q2 } = await supabase
+          .from('media')
+          .select('*')
+          .eq('type', type)
+          .neq('id', excludeId)
+          .limit(15);
+        const more = (q2 || []).map(mapSupabaseMedia);
+        const existingIds = new Set(related.map((r) => r.id));
+        for (const m of more) {
+          if (!existingIds.has(m.id)) {
+            related.push(m);
+            existingIds.add(m.id);
+          }
+        }
       }
+    } catch (err) {
+      console.warn('Supabase getRelatedMedia fallback:', err);
+    }
+  }
+
+  if (related.length === 0) {
+    try {
+      const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import('firebase/firestore'),
+      ]);
+      const snap = await getDocs(
+        query(collection(dbInstance, 'media'), where('type', '==', type), limit(25))
+      );
+      const fsItems = snap.docs
+        .map((d) => mapFirestoreMedia(d.id, d.data()))
+        .filter((m) => m.id !== excludeId && m.status !== 'Draft');
+      const sameGenre = genre
+        ? fsItems.filter((m) => (m.genre || '').toLowerCase() === genre.toLowerCase())
+        : [];
+      const others = fsItems.filter((m) => !sameGenre.some((s) => s.id === m.id));
+      related = [...sameGenre, ...others];
+    } catch (err) {
+      console.warn('Firestore getRelatedMedia fallback:', err);
     }
   }
 
@@ -1049,16 +1319,30 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
   const target = normalizeActorName(actorName);
   if (!target) return [];
 
-  const [sbResult, wpItems] = await Promise.all([
-    supabase
-      .from('media')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(1000),
-    WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
-  ]);
+  let sbItems: MediaItem[] = [];
+  if (hasReachableSupabaseConfig) {
+    try {
+      const sbResult = await supabase
+        .from('media')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      sbItems = (sbResult.data || []).map(mapSupabaseMedia);
+    } catch {}
+  }
 
-  const sbItems = (sbResult.data || []).map(mapSupabaseMedia);
+  if (sbItems.length === 0) {
+    try {
+      const [dbInstance, { collection, getDocs, query, limit }] = await Promise.all([
+        getFirestoreDbLazy(),
+        import('firebase/firestore'),
+      ]);
+      const snap = await getDocs(query(collection(dbInstance, 'media'), limit(1000)));
+      sbItems = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
+    } catch {}
+  }
+
+  const wpItems = WP_API_URL ? await fetchFromWordPress() : [];
   const allItems = [...sbItems, ...wpItems];
 
   const seen = new Set<string>();
@@ -1074,6 +1358,75 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
 
   return matched.sort(compareMediaByReleaseDateDesc);
 }
+
+function parseBooleanFlag(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+  }
+  return value === 1;
+}
+
+export const mapFirestoreMedia = (id: string, raw: any): MediaItem => {
+  const extra = raw?.subtitles && typeof raw.subtitles === 'object' ? raw.subtitles : {};
+  const normalizedType: 'MOVIE' | 'TV' =
+    raw?.type === 'TV' || raw?.type === 'TV_SHOW' ? 'TV' : 'MOVIE';
+  const rawGenres = raw?.genres ?? extra.genres;
+  const genres =
+    Array.isArray(rawGenres) && rawGenres.length > 0
+      ? rawGenres
+      : raw?.genre
+        ? String(raw.genre)
+            .split(',')
+            .map((g) => g.trim())
+            .filter(Boolean)
+        : [];
+  const releaseDate = raw?.releaseDate || raw?.release_date || extra.releaseDate || '';
+  return {
+    id,
+    title: raw?.title || 'Untitled',
+    type: normalizedType,
+    imageUrl: raw?.imageUrl || raw?.image_url || '',
+    bannerUrl: raw?.bannerUrl || raw?.banner_url || extra.bannerUrl || '',
+    rating: raw?.rating ? String(raw.rating) : '',
+    year: raw?.year ? String(raw.year) : releaseDate ? String(releaseDate).slice(0, 4) : '',
+    releaseDate,
+    quality: raw?.quality || 'HD',
+    genre: raw?.genre || genres[0] || '',
+    genres,
+    country: raw?.country || '',
+    network: raw?.network || '',
+    description: raw?.description || '',
+    duration: raw?.duration || extra.duration || '',
+    cast: raw?.cast || raw?.cast_list || [],
+    seasons: raw?.seasons || [],
+    featured: parseBooleanFlag(raw?.featured),
+    trending: parseBooleanFlag(raw?.trending),
+    isUpcoming: parseBooleanFlag(raw?.isUpcoming ?? raw?.is_upcoming ?? extra.isUpcoming),
+    status: (raw?.status || extra.status || 'Published') as 'Published' | 'Draft',
+    slug: raw?.slug || raw?.custom_slug || '',
+    tmdbId: raw?.tmdbId || raw?.tmdb_id || extra.tmdbId || '',
+    videoUrl: raw?.videoUrl || raw?.stream_url || '',
+    trailerUrl: raw?.trailerUrl || raw?.trailer_url || extra.trailerUrl || '',
+    subtitleUrl: raw?.subtitleUrl || extra.subtitleUrl || '',
+    subtitle_vtt: raw?.subtitle_vtt || extra.subtitle_vtt || '',
+    language: raw?.language || extra.language || '',
+    seoTitle: raw?.seoTitle || raw?.seo_title || extra.seoTitle || '',
+    metaDescription: raw?.metaDescription || raw?.meta_description || extra.metaDescription || '',
+    keywords: Array.isArray(raw?.keywords)
+      ? raw.keywords
+      : Array.isArray(extra.keywords)
+        ? extra.keywords
+        : undefined,
+    articleBody: raw?.articleBody || raw?.article_body || extra.articleBody || '',
+    schemaMarkup: raw?.schemaMarkup || raw?.schema_markup || extra.schemaMarkup || '',
+    players: raw?.players || extra.players || undefined,
+    downloads: raw?.downloads || extra.downloads || undefined,
+    createdAt: raw?.createdAt || raw?.created_at || undefined,
+    _isSummary: false,
+  };
+};
 
 export const mapSupabaseMedia = (d: any): MediaItem => {
   const extra = d.subtitles && typeof d.subtitles === 'object' ? d.subtitles : {};
@@ -1109,19 +1462,19 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     duration: d.duration || extra.duration || '',
     cast: d.cast_list || [],
     seasons: d.seasons || [],
-    featured: Boolean(d.featured),
-    trending: Boolean(d.trending),
-    isUpcoming: Boolean(d.is_upcoming ?? d.isUpcoming ?? extra.isUpcoming),
+    featured: parseBooleanFlag(d.featured),
+    trending: parseBooleanFlag(d.trending),
+    isUpcoming: parseBooleanFlag(d.is_upcoming ?? d.isUpcoming ?? extra.isUpcoming),
     status: (d.status || d.itemStatus || extra.status || 'Published') as 'Published' | 'Draft',
     slug: d.custom_slug || '',
-    tmdbId: d.tmdb_id || extra.tmdbId || '',
+    tmdbId: d.tmdbId || d.tmdb_id || extra.tmdbId || '',
     videoUrl: d.stream_url || '',
-    bannerUrl: d.banner_url || '',
-    downloads: d.downloads || undefined,
-    players: d.players || undefined,
+    bannerUrl: d.banner_url || extra.bannerUrl || '',
+    downloads: d.downloads || extra.downloads || undefined,
+    players: d.players || extra.players || undefined,
     subtitleUrl: extra.subtitleUrl || '',
     subtitle_vtt: extra.subtitle_vtt || '',
-    trailerUrl: extra.trailerUrl || '',
+    trailerUrl: d.trailerUrl || d.trailer_url || extra.trailerUrl || '',
     language: d.language || extra.language || '',
     seoTitle: d.seo_title || extra.seoTitle || '',
     metaDescription: d.meta_description || extra.metaDescription || '',
@@ -1229,7 +1582,7 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
 }
 
 const LIGHTWEIGHT_MEDIA_COLUMNS =
-  'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->>isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres';
+  'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres, tmdbId:subtitles->>tmdbId, trailerUrl:subtitles->>trailerUrl';
 
 export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
   const defer = Boolean(options?.defer);
@@ -1250,34 +1603,34 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
         const currentPage = isLoadMore ? page + 1 : 0;
 
         const [sbResults, wpItems] = await Promise.all([
-          supabase
-            .from('media')
-            .select(LIGHTWEIGHT_MEDIA_COLUMNS)
-            .order('created_at', { ascending: false })
-            .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1),
+          hasReachableSupabaseConfig
+            ? supabase
+                .from('media')
+                .select(LIGHTWEIGHT_MEDIA_COLUMNS)
+                .order('created_at', { ascending: false })
+                .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1)
+            : Promise.resolve({ data: null, error: { message: 'Using Firestore' } as any }),
           !isLoadMore && WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
         ]);
 
         let sbItems: MediaItem[] = [];
         if (sbResults.error) {
-          setError(sbResults.error.message);
-          // Fallback to Firestore if Supabase is unreachable
+          // Fallback to Firestore if Supabase is not configured or unreachable
           if (!isLoadMore) {
             try {
               const [dbInstance, { collection, getDocs, query: firestoreQuery, limit: firestoreLimit }] =
                 await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
               const snap = await getDocs(firestoreQuery(collection(dbInstance, 'media'), firestoreLimit(pageSize)));
-              sbItems = snap.docs.map((docSnap) => {
-                const raw = docSnap.data();
-                return {
-                  id: docSnap.id,
-                  ...raw,
-                  type: raw.type === 'TV_SHOW' ? 'TV' : raw.type || 'MOVIE',
-                  _isSummary: false,
-                } as MediaItem;
-              });
-            } catch {
-              // ignore fallback failure
+              sbItems = snap.docs.map((docSnap) => mapFirestoreMedia(docSnap.id, docSnap.data()));
+              if (hasReachableSupabaseConfig && sbItems.length === 0) {
+                setError(sbResults.error.message);
+              }
+            } catch (fsErr: any) {
+              setError(
+                hasReachableSupabaseConfig
+                  ? sbResults.error.message
+                  : fsErr?.message || 'Failed to load media from Firestore'
+              );
             }
           }
         } else {

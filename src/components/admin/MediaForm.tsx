@@ -7,7 +7,8 @@ import {
   updateMediaItem,
   uploadSubtitleFile,
   uploadImageFile,
-  checkDuplicateMedia
+  checkDuplicateMedia,
+  getMediaById,
 } from "../../firebase";
 import {
   ArrowLeft,
@@ -37,6 +38,11 @@ import {
   buildVidyTvUrl,
   normalizeVidyEmbedInput,
 } from "../../lib/vidy";
+import {
+  buildVidFastMovieUrl,
+  buildVidFastTvUrl,
+  normalizeVidFastEmbedInput,
+} from "../../lib/vidfast";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -237,6 +243,7 @@ export default function MediaForm({
       player3: "",
       player4: "",
       vidy: "",
+      vidfast: "",
     },
     downloads: {
       telegram: "",
@@ -261,6 +268,7 @@ export default function MediaForm({
           player3?: string;
           player4?: string;
           vidy?: string;
+          vidfast?: string;
         };
         downloads?: {
           telegram?: string;
@@ -271,6 +279,7 @@ export default function MediaForm({
     }[]
   >([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isHydratingInitial, setIsHydratingInitial] = useState(false);
   const [sendAlertOnSave, setSendAlertOnSave] = useState(false);
   const [alertCustomMessage, setAlertCustomMessage] = useState("");
   const [isSendingAlert, setIsSendingAlert] = useState(false);
@@ -285,55 +294,58 @@ export default function MediaForm({
   }, []);
 
   useEffect(() => {
-    if (initialData) {
+    if (!initialData) return;
+
+    const applyMediaToForm = (source: MediaItem) => {
       setFormData({
-        title: initialData.title || "",
-        tmdbId: initialData.tmdbId || "",
-        type: initialData.type || "MOVIE",
-        imageUrl: initialData.imageUrl || "",
-        bannerUrl: initialData.bannerUrl || "",
-        videoUrl: initialData.videoUrl || "",
-        trailerUrl: initialData.trailerUrl || "",
-        language: initialData.language || "",
-        subtitleUrl: initialData.subtitleUrl || "",
-        subtitle_vtt: initialData.subtitle_vtt || "",
-        rating: initialData.rating || "",
-        year: initialData.year || new Date().getFullYear().toString(),
-        releaseDate: initialData.releaseDate || "",
-        quality: initialData.quality || "HD",
-        genres: initialData.genres && initialData.genres.length > 0 
-          ? [initialData.genres[0] || "", initialData.genres[1] || "", initialData.genres[2] || ""] 
-          : [initialData.genre || "", "", ""],
-        country: initialData.country || "",
-        network: initialData.network || "",
-        description: initialData.description || "",
-        duration: initialData.duration || "",
-        castString: initialData.cast ? initialData.cast.join(", ") : "",
-        featured: initialData.featured || false,
-        trending: initialData.trending || false,
-        isUpcoming: initialData.isUpcoming || false,
-        status: initialData.status || "Published",
-        seoTitle: initialData.seoTitle || "",
-        metaDescription: initialData.metaDescription || "",
-        keywordsString: initialData.keywords ? initialData.keywords.join(", ") : "",
-        articleBody: initialData.articleBody || "",
-        schemaMarkup: initialData.schemaMarkup || "",
+        title: source.title || "",
+        tmdbId: source.tmdbId || "",
+        type: source.type || "MOVIE",
+        imageUrl: source.imageUrl || "",
+        bannerUrl: source.bannerUrl || "",
+        videoUrl: source.videoUrl || "",
+        trailerUrl: source.trailerUrl || "",
+        language: source.language || "",
+        subtitleUrl: source.subtitleUrl || "",
+        subtitle_vtt: source.subtitle_vtt || "",
+        rating: source.rating || "",
+        year: source.year || new Date().getFullYear().toString(),
+        releaseDate: source.releaseDate || "",
+        quality: source.quality || "HD",
+        genres: source.genres && source.genres.length > 0
+          ? [source.genres[0] || "", source.genres[1] || "", source.genres[2] || ""]
+          : [source.genre || "", "", ""],
+        country: source.country || "",
+        network: source.network || "",
+        description: source.description || "",
+        duration: source.duration || "",
+        castString: source.cast ? source.cast.join(", ") : "",
+        featured: source.featured || false,
+        trending: source.trending || false,
+        isUpcoming: source.isUpcoming || false,
+        status: source.status || "Published",
+        seoTitle: source.seoTitle || "",
+        metaDescription: source.metaDescription || "",
+        keywordsString: source.keywords ? source.keywords.join(", ") : "",
+        articleBody: source.articleBody || "",
+        schemaMarkup: source.schemaMarkup || "",
         players: {
-          player1: initialData.players?.player1 || "",
-          player2: initialData.players?.player2 || "",
-          player3: initialData.players?.player3 || "",
-          player4: initialData.players?.player4 || "",
-          vidy: initialData.players?.vidy || "",
+          player1: source.players?.player1 || "",
+          player2: source.players?.player2 || "",
+          player3: source.players?.player3 || "",
+          player4: source.players?.player4 || "",
+          vidy: source.players?.vidy || "",
+          vidfast: source.players?.vidfast || "",
         },
         downloads: {
-          telegram: initialData.downloads?.telegram || "",
-          direct: initialData.downloads?.direct || "",
-          torrent: initialData.downloads?.torrent || "",
+          telegram: source.downloads?.telegram || "",
+          direct: source.downloads?.direct || "",
+          torrent: source.downloads?.torrent || "",
         },
       });
-      if (initialData.type === "TV" && initialData.seasons) {
+      if (source.type === "TV" && source.seasons) {
         setSeasons(
-          initialData.seasons.map((s) => ({
+          source.seasons.map((s) => ({
             ...s,
             episodes: s.episodes.map((ep) => ({
               title: ep.title || "",
@@ -348,6 +360,7 @@ export default function MediaForm({
                 player3: ep.players?.player3 || "",
                 player4: ep.players?.player4 || "",
                 vidy: ep.players?.vidy || "",
+                vidfast: ep.players?.vidfast || "",
               },
               downloads: {
                 telegram: ep.downloads?.telegram || "",
@@ -358,7 +371,37 @@ export default function MediaForm({
           })),
         );
       }
-    }
+    };
+
+    applyMediaToForm(initialData);
+
+    const needsFullRecord =
+      Boolean(initialData.id) &&
+      (initialData._isSummary ||
+        (!initialData.players &&
+          !initialData.downloads &&
+          (!initialData.seasons || initialData.seasons.length === 0)));
+
+    if (!needsFullRecord) return;
+
+    let active = true;
+    setIsHydratingInitial(true);
+    getMediaById(initialData.id)
+      .then((fullItem) => {
+        if (active && fullItem) {
+          applyMediaToForm(fullItem);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load full media item for editing:", err);
+      })
+      .finally(() => {
+        if (active) setIsHydratingInitial(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [initialData]);
 
   const handleChange = (
@@ -434,6 +477,9 @@ export default function MediaForm({
         const autoVidyUrl = formData.tmdbId
           ? buildVidyTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
           : "";
+        const autoVidFastUrl = formData.tmdbId
+          ? buildVidFastTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
         return {
           ...s,
           episodes: [
@@ -451,6 +497,7 @@ export default function MediaForm({
                 player3: "",
                 player4: "",
                 vidy: autoVidyUrl,
+                vidfast: autoVidFastUrl,
               },
               downloads: {
                 telegram: "",
@@ -666,10 +713,11 @@ export default function MediaForm({
         if (detailsData.credits && detailsData.credits.cast && detailsData.credits.cast.length > 0) {
           newData.castString = detailsData.credits.cast.slice(0, 7).map((c: any) => c.name).join(", ");
         }
-        if (prev.type === "MOVIE" && fetchedTmdbId && !prev.players?.vidy) {
+        if (prev.type === "MOVIE" && fetchedTmdbId) {
           newData.players = {
             ...prev.players,
-            vidy: buildVidyMovieUrl(fetchedTmdbId),
+            vidy: prev.players?.vidy || buildVidyMovieUrl(fetchedTmdbId),
+            vidfast: prev.players?.vidfast || buildVidFastMovieUrl(fetchedTmdbId),
           };
         }
         return newData;
@@ -684,6 +732,7 @@ export default function MediaForm({
               players: {
                 ...(ep.players || {}),
                 vidy: ep.players?.vidy || buildVidyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+                vidfast: ep.players?.vidfast || buildVidFastTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
               },
             })),
           }))
@@ -692,8 +741,8 @@ export default function MediaForm({
 
       toast.success(
         bestTrailer?.key
-          ? 'TMDB details, images, Vidy embed ID, and YouTube trailer fetched!'
-          : 'TMDB details, images, and Vidy embed ID fetched!',
+          ? 'TMDB details, images, Vidy & VidFast embed IDs, and YouTube trailer fetched!'
+          : 'TMDB details, images, and Vidy & VidFast embed IDs fetched!',
         { id: toastId }
       );
     } catch (err: any) {
@@ -1013,6 +1062,7 @@ export default function MediaForm({
       itemToSave.players = {
         ...formData.players,
         vidy: normalizeVidyEmbedInput(formData.players?.vidy),
+        vidfast: normalizeVidFastEmbedInput(formData.players?.vidfast),
       };
 
       if (formData.type === "TV") {
@@ -1023,6 +1073,7 @@ export default function MediaForm({
             players: {
               ...(ep.players || {}),
               vidy: normalizeVidyEmbedInput(ep.players?.vidy),
+              vidfast: normalizeVidFastEmbedInput(ep.players?.vidfast),
             },
           })),
         }));
@@ -1033,6 +1084,7 @@ export default function MediaForm({
               (e) =>
                 e.videoUrl?.trim() ||
                 e.players?.vidy?.trim() ||
+                e.players?.vidfast?.trim() ||
                 e.players?.player2?.trim() ||
                 e.players?.player3?.trim() ||
                 e.players?.player4?.trim()
@@ -1046,6 +1098,7 @@ export default function MediaForm({
         if (
           formData.videoUrl?.trim() ||
           itemToSave.players?.vidy?.trim() ||
+          itemToSave.players?.vidfast?.trim() ||
           formData.players?.player2?.trim() ||
           formData.players?.player3?.trim() ||
           formData.players?.player4?.trim() ||
@@ -1112,15 +1165,21 @@ export default function MediaForm({
           >
             <ArrowLeft className="w-6 h-6" />
           </button>
-          <h2 className="text-2xl font-bold text-white">
+          <h2 className="text-2xl font-bold text-white flex items-center gap-3">
             {initialData ? "Edit Media Item" : "Add New Media"}
+            {isHydratingInitial && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Loading details...
+              </span>
+            )}
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={(e) => handleSubmit(e, { sendAlert: true })}
-            disabled={isSubmitting || isSendingAlert}
+            disabled={isSubmitting || isSendingAlert || isHydratingInitial}
             className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-full font-bold text-sm transition-colors shadow-lg shadow-red-900/30"
           >
             <Send className="w-4 h-4" />
@@ -1129,7 +1188,7 @@ export default function MediaForm({
           <button
             type="button"
             onClick={(e) => handleSubmit(e)}
-            disabled={isSubmitting || isSendingAlert}
+            disabled={isSubmitting || isSendingAlert || isHydratingInitial}
             className="flex items-center gap-2 bg-[#222222] hover:bg-[#2a2a2a] disabled:opacity-50 text-white px-6 py-2.5 rounded-full font-bold text-sm transition-colors border border-white/10"
           >
             <Save className="w-4 h-4" />
@@ -1345,7 +1404,7 @@ export default function MediaForm({
             </div>
 
             <div className="flex flex-col">
-              <label className={labelClass}>TMDB ID (Auto-fills Vidy Embed)</label>
+              <label className={labelClass}>TMDB ID (Auto-fills Vidy &amp; VidFast)</label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -1365,7 +1424,8 @@ export default function MediaForm({
                     }
                     if (formData.type === "MOVIE") {
                       handlePlayerChange("vidy", buildVidyMovieUrl(cleanId));
-                      toast.success("Vidy Embed URL generated!");
+                      handlePlayerChange("vidfast", buildVidFastMovieUrl(cleanId));
+                      toast.success("Vidy & VidFast Embed URLs generated!");
                     } else {
                       setSeasons((prev) =>
                         prev.map((s) => ({
@@ -1375,18 +1435,19 @@ export default function MediaForm({
                             players: {
                               ...(ep.players || {}),
                               vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                             },
                           })),
                         }))
                       );
-                      toast.success("Vidy Embed URLs generated for all episodes!");
+                      toast.success("Vidy & VidFast Embed URLs generated for all episodes!");
                     }
                   }}
                   className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5"
-                  title="Generate Vidy.st embed URL from TMDB ID"
+                  title="Generate Vidy & VidFast embed URLs from TMDB ID"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
-                  Vidy URL
+                  Fill Embeds
                 </button>
               </div>
             </div>
@@ -1767,6 +1828,46 @@ export default function MediaForm({
                   </p>
                 </div>
 
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      VidFast — Embed Player URL
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("vidfast", buildVidFastMovieUrl(cleanId));
+                        toast.success("Generated VidFast embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.players.vidfast}
+                    onChange={(e) => handlePlayerChange('vidfast', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeVidFastEmbedInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('vidfast', normalized);
+                      }
+                    }}
+                    className={inputClass}
+                    placeholder="https://vidfast.pro/movie/{tmdbId}?theme=DC2626 or paste <iframe> code"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://vidfast.pro/movie/&#123;tmdbId&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves automatically whenever TMDB ID is set.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className={labelClass}>Player 2 URL</label>
@@ -1901,16 +2002,17 @@ export default function MediaForm({
                               players: {
                                 ...(ep.players || {}),
                                 vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                                vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               },
                             })),
                           }))
                         );
-                        toast.success("Filled Vidy — Embed URLs for all episodes!");
+                        toast.success("Filled Vidy & VidFast Embed URLs for all episodes!");
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition"
                     >
                       <Wand2 className="w-3.5 h-3.5" />
-                      FILL VIDY EMBEDS
+                      FILL EMBEDS
                     </button>
                   )}
                   <button
@@ -2076,8 +2178,21 @@ export default function MediaForm({
                                       handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", normalized);
                                     }
                                   }}
-                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
-                                  placeholder="Vidy — Embed URL (e.g. https://vidy.st/tv/{tmdbId}/1/1)"
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                  placeholder="Vidy Embed URL (e.g. https://vidy.st/tv/{tmdbId}/1/1)"
+                                />
+                                <input
+                                  type="text"
+                                  value={ep.players?.vidfast || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeVidFastEmbedInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidfast", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
+                                  placeholder="VidFast Embed URL (e.g. https://vidfast.pro/tv/{tmdbId}/1/1)"
                                 />
                                 <input
                                   type="text"

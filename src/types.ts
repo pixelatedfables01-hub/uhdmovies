@@ -11,6 +11,7 @@ export interface Episode {
     player3?: string;
     player4?: string;
     vidy?: string;
+    vidfast?: string;
   };
   downloads?: {
     telegram?: string;
@@ -68,6 +69,7 @@ export interface MediaItem {
     player3?: string;
     player4?: string;
     vidy?: string;
+    vidfast?: string;
   };
   downloads?: {
     telegram?: string;

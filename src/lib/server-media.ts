@@ -279,6 +279,15 @@ export async function fetchCollectionForSEO(slugOrId: string): Promise<any | nul
   return null;
 }
 
+function parseBooleanFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return normalized === "true" || normalized === "1";
+  }
+  return value === 1;
+}
+
 function toSummaryMediaItem(raw: any): MediaItem {
   const extra = raw.subtitles && typeof raw.subtitles === "object" ? raw.subtitles : {};
   const normalizedType: "MOVIE" | "TV" =
@@ -316,10 +325,10 @@ function toSummaryMediaItem(raw: any): MediaItem {
     language: raw.language || extra.language || "",
     description: raw.description || "",
     slug: raw.custom_slug || raw.slug || "",
-    isUpcoming: Boolean(raw.is_upcoming ?? raw.isUpcoming ?? extra.isUpcoming),
+    isUpcoming: parseBooleanFlag(raw.is_upcoming ?? raw.isUpcoming ?? extra.isUpcoming),
     status: (raw.status || raw.itemStatus || extra.status || "Published") as "Published" | "Draft",
-    trending: Boolean(raw.trending),
-    featured: Boolean(raw.featured),
+    trending: parseBooleanFlag(raw.trending),
+    featured: parseBooleanFlag(raw.featured),
     createdAt: createdAtMillis > 0 ? new Date(createdAtMillis).toISOString() : undefined,
     _isSummary: true,
   };
@@ -403,7 +412,7 @@ async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
 
 export const fetchHomeTrendingMedia = unstable_cache(
   fetchHomeTrendingMediaUncached,
-  ["home-trending-media-v1"],
+  ["home-trending-media-v2"],
   { revalidate: 60 }
 );
 
@@ -414,7 +423,7 @@ async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Pr
     let q = supabase
       .from("media")
       .select(
-        "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->>isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
+        "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
       )
       .order("created_at", { ascending: false })
       .limit(80);
@@ -460,19 +469,19 @@ async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Pr
 
 const fetchCatalogAllCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached(),
-  ["catalog-initial-all-v1"],
+  ["catalog-initial-all-v2"],
   { revalidate: 60 }
 );
 
 const fetchCatalogMoviesCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached("MOVIE"),
-  ["catalog-initial-movie-v1"],
+  ["catalog-initial-movie-v2"],
   { revalidate: 60 }
 );
 
 const fetchCatalogTvCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached("TV"),
-  ["catalog-initial-tv-v1"],
+  ["catalog-initial-tv-v2"],
   { revalidate: 60 }
 );
 

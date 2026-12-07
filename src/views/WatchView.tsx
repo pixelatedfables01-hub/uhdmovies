@@ -34,6 +34,13 @@ import {
   normalizeVidyEmbedInput,
   withVidyAutoplay,
 } from "../lib/vidy";
+import {
+  buildVidFastMovieUrl,
+  buildVidFastTvUrl,
+  isVidFastUrl,
+  normalizeVidFastEmbedInput,
+  withVidFastAutoplay,
+} from "../lib/vidfast";
 
 interface WatchViewProps {
   item: MediaItem | null;
@@ -53,13 +60,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
   useEffect(() => {
     let active = true;
-    const needsFullHydration =
-      propItem &&
-      propItem._isSummary &&
-      !propItem.players &&
-      !propItem.downloads &&
-      (!propItem.seasons || propItem.seasons.length === 0) &&
-      !propItem.articleBody;
+    const needsFullHydration = Boolean(propItem && propItem._isSummary);
 
     if (propItem) {
       setItem(propItem);
@@ -206,12 +207,18 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     
     // Add main video URLs first
     videoUrls.forEach((rawUrl, i) => {
-      const url = isVidyUrl(rawUrl) ? normalizeVidyEmbedInput(rawUrl) : rawUrl;
+      const url = isVidyUrl(rawUrl)
+        ? normalizeVidyEmbedInput(rawUrl)
+        : isVidFastUrl(rawUrl)
+          ? normalizeVidFastEmbedInput(rawUrl)
+          : rawUrl;
       if (url && !addedUrls.has(url)) {
         list.push({
           label: isVidyUrl(url)
             ? 'Vidy'
-            : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            : isVidFastUrl(url)
+              ? 'VidFast'
+              : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
           url,
           id: `main-${i}`,
         });
@@ -232,12 +239,33 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       addedUrls.add(vidyUrl);
     }
 
+    const explicitVidFast = data?.vidfast ? normalizeVidFastEmbedInput(data.vidfast) : '';
+    const autoVidFast = !explicitVidFast && item?.tmdbId
+      ? (isSeries
+          ? buildVidFastTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
+          : buildVidFastMovieUrl(item.tmdbId))
+      : '';
+    const vidfastUrl = explicitVidFast || autoVidFast;
+
+    if (vidfastUrl && !addedUrls.has(vidfastUrl)) {
+      list.push({ label: 'VidFast', url: vidfastUrl, id: 'vidfast' });
+      addedUrls.add(vidfastUrl);
+    }
+
     if (data) {
       if (data.player2) {
-        const p2 = isVidyUrl(data.player2) ? normalizeVidyEmbedInput(data.player2) : data.player2;
+        const p2 = isVidyUrl(data.player2)
+          ? normalizeVidyEmbedInput(data.player2)
+          : isVidFastUrl(data.player2)
+            ? normalizeVidFastEmbedInput(data.player2)
+            : data.player2;
         if (!addedUrls.has(p2)) {
           list.push({
-            label: isVidyUrl(p2) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p2)
+              ? 'Vidy'
+              : isVidFastUrl(p2)
+                ? 'VidFast'
+                : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p2,
             id: '2',
           });
@@ -245,10 +273,18 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         }
       }
       if (data.player3) {
-        const p3 = isVidyUrl(data.player3) ? normalizeVidyEmbedInput(data.player3) : data.player3;
+        const p3 = isVidyUrl(data.player3)
+          ? normalizeVidyEmbedInput(data.player3)
+          : isVidFastUrl(data.player3)
+            ? normalizeVidFastEmbedInput(data.player3)
+            : data.player3;
         if (!addedUrls.has(p3)) {
           list.push({
-            label: isVidyUrl(p3) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p3)
+              ? 'Vidy'
+              : isVidFastUrl(p3)
+                ? 'VidFast'
+                : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p3,
             id: '3',
           });
@@ -256,10 +292,18 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         }
       }
       if (data.player4) {
-        const p4 = isVidyUrl(data.player4) ? normalizeVidyEmbedInput(data.player4) : data.player4;
+        const p4 = isVidyUrl(data.player4)
+          ? normalizeVidyEmbedInput(data.player4)
+          : isVidFastUrl(data.player4)
+            ? normalizeVidFastEmbedInput(data.player4)
+            : data.player4;
         if (!addedUrls.has(p4)) {
           list.push({
-            label: isVidyUrl(p4) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p4)
+              ? 'Vidy'
+              : isVidFastUrl(p4)
+                ? 'VidFast'
+                : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p4,
             id: '4',
           });
@@ -292,6 +336,8 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         }
       } else if (isVidyUrl(url)) {
         url = isPlaying ? withVidyAutoplay(url) : normalizeVidyEmbedInput(url);
+      } else if (isVidFastUrl(url)) {
+        url = isPlaying ? withVidFastAutoplay(url) : normalizeVidFastEmbedInput(url);
       }
     }
     return url;
@@ -450,6 +496,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       setIsPlaying(Boolean(
         nextEp.videoUrl ||
         nextEp.players?.vidy ||
+        nextEp.players?.vidfast ||
         nextEp.players?.player2 ||
         nextEp.players?.player3 ||
         nextEp.players?.player4 ||
@@ -465,6 +512,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         setIsPlaying(Boolean(
           nextEp.videoUrl ||
           nextEp.players?.vidy ||
+          nextEp.players?.vidfast ||
           nextEp.players?.player2 ||
           nextEp.players?.player3 ||
           nextEp.players?.player4 ||
@@ -645,7 +693,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                     allowFullScreen
                     allow="encrypted-media; autoplay *; fullscreen *; accelerometer; clipboard-write; gyroscope; picture-in-picture"
                     referrerPolicy="origin"
-                    title={isVidyUrl(currentVideoUrl) ? `${item.title} - Vidy Embed Player` : "Video Player"}
+                    title={
+                      isVidyUrl(currentVideoUrl)
+                        ? `${item.title} - Vidy Embed Player`
+                        : isVidFastUrl(currentVideoUrl)
+                          ? `${item.title} - VidFast Embed Player`
+                          : "Video Player"
+                    }
                   />
                 )}
               </>
@@ -719,7 +773,11 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="flex flex-wrap gap-2">
               {playersData.map((player, index) => {
                 const isActive = activeServerUrl === player.url || (!activeServerUrl && index === 0);
-                const isVidyServer = player.id === 'vidy' || isVidyUrl(player.url);
+                const isEmbedServer =
+                  player.id === 'vidy' ||
+                  player.id === 'vidfast' ||
+                  isVidyUrl(player.url) ||
+                  isVidFastUrl(player.url);
                 return (
                   <button
                     key={player.id}
@@ -733,13 +791,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                     }}
                     className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border flex items-center gap-1.5 ${
                       isActive
-                        ? isVidyServer
+                        ? isEmbedServer
                           ? 'bg-red-600 text-white border-red-500 shadow-[0_0_15px_rgba(220,38,38,0.35)]'
                           : 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]'
                         : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
                     }`}
                   >
-                    {isVidyServer && <Play className="w-3.5 h-3.5 fill-current" />}
+                    {isEmbedServer && <Play className="w-3.5 h-3.5 fill-current" />}
                     {player.label}
                   </button>
                 );
@@ -1012,6 +1070,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                               setIsPlaying(Boolean(
                                 ep.videoUrl ||
                                 ep.players?.vidy ||
+                                ep.players?.vidfast ||
                                 ep.players?.player2 ||
                                 ep.players?.player3 ||
                                 ep.players?.player4 ||
