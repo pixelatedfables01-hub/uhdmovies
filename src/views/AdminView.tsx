@@ -5,7 +5,7 @@ import { useMediaData, supabaseProjectHost } from '../firebase';
 import { useCollections } from '../services/collections';
 import { useAppContext } from '../components/MediaContext';
 import { MediaItem, MediaCollection } from '../types';
-import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers, Database, RefreshCw, Sparkles, Radio } from 'lucide-react';
+import { LayoutDashboard, Film, Tv, ShieldAlert, Settings, Layers, Database, RefreshCw, Sparkles, Radio, Clapperboard } from 'lucide-react';
 
 import DashboardOverview from '../components/admin/DashboardOverview';
 import MediaList from '../components/admin/MediaList';
@@ -15,9 +15,10 @@ import AdminSettings from '../components/admin/AdminSettings';
 import CollectionList from '../components/admin/CollectionList';
 import CollectionForm from '../components/admin/CollectionForm';
 import BulkImporter from '../components/admin/BulkImporter';
+import TvBulkImporter from '../components/admin/TvBulkImporter';
 import AutoReleaseSync from '../components/admin/AutoReleaseSync';
 
-type AdminTab = 'dashboard' | 'movies' | 'tv' | 'bulk-import' | 'auto-releases' | 'collections' | 'reports' | 'settings';
+type AdminTab = 'dashboard' | 'movies' | 'tv' | 'bulk-import' | 'tv-bulk-import' | 'auto-releases' | 'collections' | 'reports' | 'settings';
 
 export default function AdminView() {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
@@ -113,6 +114,11 @@ export default function AdminView() {
               setAddingType('TV');
               setIsAdding(true);
             }}
+            onBulkImport={() => {
+              setEditingItem(null);
+              setIsAdding(false);
+              setActiveTab('tv-bulk-import');
+            }}
             onRefresh={handleRefreshAll}
           />
         );
@@ -122,6 +128,14 @@ export default function AdminView() {
             existingMedia={media}
             onRefresh={handleRefreshAll}
             onGoToMovies={() => setActiveTab('movies')}
+          />
+        );
+      case 'tv-bulk-import':
+        return (
+          <TvBulkImporter
+            existingMedia={media}
+            onRefresh={handleRefreshAll}
+            onGoToTvShows={() => setActiveTab('tv')}
           />
         );
       case 'auto-releases':
@@ -148,7 +162,8 @@ export default function AdminView() {
     { id: 'dashboard' as AdminTab, label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'movies' as AdminTab, label: 'Movies', icon: <Film className="w-5 h-5" /> },
     { id: 'tv' as AdminTab, label: 'TV Shows', icon: <Tv className="w-5 h-5" /> },
-    { id: 'bulk-import' as AdminTab, label: 'Bulk Import', icon: <Sparkles className="w-5 h-5" /> },
+    { id: 'bulk-import' as AdminTab, label: 'Movie Bulk Import', icon: <Sparkles className="w-5 h-5" /> },
+    { id: 'tv-bulk-import' as AdminTab, label: 'TV Bulk Import', icon: <Clapperboard className="w-5 h-5" /> },
     { id: 'auto-releases' as AdminTab, label: 'Auto Releases', icon: <Radio className="w-5 h-5" /> },
     { id: 'collections' as AdminTab, label: 'Collections', icon: <Layers className="w-5 h-5" /> },
     { id: 'reports' as AdminTab, label: 'Reports', icon: <ShieldAlert className="w-5 h-5" /> },
