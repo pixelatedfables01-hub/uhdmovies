@@ -10,6 +10,7 @@ export interface Episode {
     player2?: string;
     player3?: string;
     player4?: string;
+    vidy?: string;
   };
   downloads?: {
     telegram?: string;
@@ -26,6 +27,7 @@ export interface Season {
 export interface MediaItem {
   id: string;
   slug?: string;
+  tmdbId?: string;
   title: string;
   year: string;
   releaseDate?: string;
@@ -65,6 +67,7 @@ export interface MediaItem {
     player2?: string;
     player3?: string;
     player4?: string;
+    vidy?: string;
   };
   downloads?: {
     telegram?: string;

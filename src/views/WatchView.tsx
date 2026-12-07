@@ -27,6 +27,13 @@ import SocialAlertLinks from "../components/SocialAlertLinks";
 import AdBannerSlot from "../components/AdBannerSlot";
 import Markdown from 'react-markdown';
 import { ChevronDown } from "lucide-react";
+import {
+  buildVidyMovieUrl,
+  buildVidyTvUrl,
+  isVidyUrl,
+  normalizeVidyEmbedInput,
+  withVidyAutoplay,
+} from "../lib/vidy";
 
 interface WatchViewProps {
   item: MediaItem | null;
@@ -192,8 +199,79 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     setActiveServerUrl(null); // Reset when item/episode changes
   }, [item, selectedEpisode]);
 
+  const playersData = useMemo(() => {
+    const data = isSeries ? selectedEpisode?.players : item?.players;
+    const list: { label: string, url: string, id: string }[] = [];
+    const addedUrls = new Set<string>();
+    
+    // Add main video URLs first
+    videoUrls.forEach((rawUrl, i) => {
+      const url = isVidyUrl(rawUrl) ? normalizeVidyEmbedInput(rawUrl) : rawUrl;
+      if (url && !addedUrls.has(url)) {
+        list.push({
+          label: isVidyUrl(url)
+            ? 'Vidy — Embed'
+            : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+          url,
+          id: `main-${i}`,
+        });
+        addedUrls.add(url);
+      }
+    });
+
+    const explicitVidy = data?.vidy ? normalizeVidyEmbedInput(data.vidy) : '';
+    const autoVidy = !explicitVidy && item?.tmdbId
+      ? (isSeries
+          ? buildVidyTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
+          : buildVidyMovieUrl(item.tmdbId))
+      : '';
+    const vidyUrl = explicitVidy || autoVidy;
+
+    if (vidyUrl && !addedUrls.has(vidyUrl)) {
+      list.push({ label: 'Vidy — Embed', url: vidyUrl, id: 'vidy' });
+      addedUrls.add(vidyUrl);
+    }
+
+    if (data) {
+      if (data.player2) {
+        const p2 = isVidyUrl(data.player2) ? normalizeVidyEmbedInput(data.player2) : data.player2;
+        if (!addedUrls.has(p2)) {
+          list.push({
+            label: isVidyUrl(p2) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            url: p2,
+            id: '2',
+          });
+          addedUrls.add(p2);
+        }
+      }
+      if (data.player3) {
+        const p3 = isVidyUrl(data.player3) ? normalizeVidyEmbedInput(data.player3) : data.player3;
+        if (!addedUrls.has(p3)) {
+          list.push({
+            label: isVidyUrl(p3) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            url: p3,
+            id: '3',
+          });
+          addedUrls.add(p3);
+        }
+      }
+      if (data.player4) {
+        const p4 = isVidyUrl(data.player4) ? normalizeVidyEmbedInput(data.player4) : data.player4;
+        if (!addedUrls.has(p4)) {
+          list.push({
+            label: isVidyUrl(p4) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            url: p4,
+            id: '4',
+          });
+          addedUrls.add(p4);
+        }
+      }
+    }
+    return list;
+  }, [isSeries, selectedSeason, selectedEpisode, item, videoUrls]);
+
   const currentVideoUrl = useMemo(() => {
-    let url = activeServerUrl || (playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || null));
+    let url = activeServerUrl || (playingMode === "trailer" ? item?.trailerUrl : (videoUrls[selectedVideoIndex] || playersData[0]?.url || null));
     if (url) {
       const iframeMatch = url.match(/<iframe.*?src=["'](.*?)["']/i);
       if (iframeMatch && iframeMatch[1]) {
@@ -212,40 +290,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         if (questionIndex !== -1) {
           url = url.substring(0, questionIndex);
         }
+      } else if (isVidyUrl(url)) {
+        url = isPlaying ? withVidyAutoplay(url) : normalizeVidyEmbedInput(url);
       }
     }
     return url;
-  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl]);
-
-  const playersData = useMemo(() => {
-    const data = isSeries ? selectedEpisode?.players : item?.players;
-    const list: { label: string, url: string, id: string }[] = [];
-    const addedUrls = new Set<string>();
-    
-    // Add main video URLs first
-    videoUrls.forEach((url, i) => {
-      if (!addedUrls.has(url)) {
-        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url, id: `main-${i}` });
-        addedUrls.add(url);
-      }
-    });
-
-    if (data) {
-      if (data.player2 && !addedUrls.has(data.player2)) {
-        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player2, id: '2' });
-        addedUrls.add(data.player2);
-      }
-      if (data.player3 && !addedUrls.has(data.player3)) {
-        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player3, id: '3' });
-        addedUrls.add(data.player3);
-      }
-      if (data.player4 && !addedUrls.has(data.player4)) {
-        list.push({ label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`, url: data.player4, id: '4' });
-        addedUrls.add(data.player4);
-      }
-    }
-    return list;
-  }, [isSeries, selectedEpisode, item, videoUrls]);
+  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl, playersData, isPlaying]);
 
   const handleAdClick = () => {
     if (settings?.adDirectLink) {
@@ -329,7 +379,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const handlePlay = () => {
     handleAdClick();
     setPlayingMode("video");
-    if (videoUrls[selectedVideoIndex] || (isSeries && selectedEpisode?.videoUrl) || item?.videoUrl) {
+    if (
+      videoUrls[selectedVideoIndex] ||
+      (isSeries && selectedEpisode?.videoUrl) ||
+      item?.videoUrl ||
+      playersData.length > 0
+    ) {
       setIsPlaying(true);
     } else {
       alert("No video URL available for this item.");
@@ -392,7 +447,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       // Next episode in current season
       const nextEp = season.episodes[epIndex + 1];
       setSelectedEpisode(nextEp);
-      setIsPlaying(!!nextEp.videoUrl);
+      setIsPlaying(Boolean(
+        nextEp.videoUrl ||
+        nextEp.players?.vidy ||
+        nextEp.players?.player2 ||
+        nextEp.players?.player3 ||
+        nextEp.players?.player4 ||
+        item?.tmdbId
+      ));
     } else if (seasonIndex < item.seasons.length - 1) {
       // First episode of next season
       const nextSeason = item.seasons[seasonIndex + 1];
@@ -400,7 +462,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         const nextEp = nextSeason.episodes[0];
         setSelectedSeason(nextSeason);
         setSelectedEpisode(nextEp);
-        setIsPlaying(!!nextEp.videoUrl);
+        setIsPlaying(Boolean(
+          nextEp.videoUrl ||
+          nextEp.players?.vidy ||
+          nextEp.players?.player2 ||
+          nextEp.players?.player3 ||
+          nextEp.players?.player4 ||
+          item?.tmdbId
+        ));
       } else {
         alert("Next season has no episodes available yet.");
       }
@@ -570,11 +639,13 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   />
                 ) : (
                   <iframe
+                    key={currentVideoUrl}
                     src={currentVideoUrl}
                     className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
                     allowFullScreen
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    title="Video Player"
+                    allow="encrypted-media; autoplay *; fullscreen *; accelerometer; clipboard-write; gyroscope; picture-in-picture"
+                    referrerPolicy="origin"
+                    title={isVidyUrl(currentVideoUrl) ? `${item.title} - Vidy Embed Player` : "Video Player"}
                   />
                 )}
               </>
@@ -648,6 +719,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
             <div className="flex flex-wrap gap-2">
               {playersData.map((player, index) => {
                 const isActive = activeServerUrl === player.url || (!activeServerUrl && index === 0);
+                const isVidyServer = player.id === 'vidy' || isVidyUrl(player.url);
                 return (
                   <button
                     key={player.id}
@@ -655,10 +727,19 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                       if (player.label.includes('(Ads)')) {
                         handleAdClick();
                       }
+                      setPlayingMode("video");
                       setActiveServerUrl(player.url);
+                      setIsPlaying(true);
                     }}
-                    className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border ${isActive ? 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
+                    className={`px-4 py-1.5 rounded-lg font-bold text-sm transition-all border flex items-center gap-1.5 ${
+                      isActive
+                        ? isVidyServer
+                          ? 'bg-red-600 text-white border-red-500 shadow-[0_0_15px_rgba(220,38,38,0.35)]'
+                          : 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]'
+                        : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
+                    }`}
                   >
+                    {isVidyServer && <Play className="w-3.5 h-3.5 fill-current" />}
                     {player.label}
                   </button>
                 );
@@ -928,7 +1009,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                               handleAdClick();
                               setSelectedSeason(season);
                               setSelectedEpisode(ep);
-                              setIsPlaying(!!ep.videoUrl);
+                              setIsPlaying(Boolean(
+                                ep.videoUrl ||
+                                ep.players?.vidy ||
+                                ep.players?.player2 ||
+                                ep.players?.player3 ||
+                                ep.players?.player4 ||
+                                item?.tmdbId
+                              ));
                             }}
                             className={`relative overflow-hidden p-4 min-h-[100px] rounded-xl flex flex-col justify-end gap-2 border cursor-pointer transition-all duration-300 transform hover:-translate-y-1 ${selectedEpisode?.episodeNumber === ep.episodeNumber && selectedSeason?.seasonNumber === season.seasonNumber ? "bg-red-900/20 border-red-600/50 shadow-[0_4px_20px_rgba(220,38,38,0.2)]" : "bg-gradient-to-t from-black/80 to-[#1a1a1a]/40 border-white/5 hover:border-white/20"}`}
                           >

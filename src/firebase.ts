@@ -388,6 +388,7 @@ function buildSupabaseMediaPayload(mediaData: any) {
       keywords: Array.isArray(mediaData.keywords) ? mediaData.keywords : [],
       articleBody: mediaData.articleBody || '',
       schemaMarkup: mediaData.schemaMarkup || '',
+      tmdbId: mediaData.tmdbId ? String(mediaData.tmdbId).trim() : '',
     },
   };
 }
@@ -1113,6 +1114,7 @@ export const mapSupabaseMedia = (d: any): MediaItem => {
     isUpcoming: Boolean(d.is_upcoming ?? d.isUpcoming ?? extra.isUpcoming),
     status: (d.status || d.itemStatus || extra.status || 'Published') as 'Published' | 'Draft',
     slug: d.custom_slug || '',
+    tmdbId: d.tmdb_id || extra.tmdbId || '',
     videoUrl: d.stream_url || '',
     bannerUrl: d.banner_url || '',
     downloads: d.downloads || undefined,

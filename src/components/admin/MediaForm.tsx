@@ -20,6 +20,8 @@ import {
   Database,
   Send,
   BellRing,
+  Play,
+  Wand2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LZString from "lz-string";
@@ -30,6 +32,11 @@ import {
   getConfiguredChannelFlags,
   BroadcastResponse,
 } from "../../lib/social-alerts";
+import {
+  buildVidyMovieUrl,
+  buildVidyTvUrl,
+  normalizeVidyEmbedInput,
+} from "../../lib/vidy";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -196,6 +203,7 @@ export default function MediaForm({
 }: MediaFormProps) {
   const [formData, setFormData] = useState({
     title: "",
+    tmdbId: "",
     type: defaultType,
     imageUrl: "",
     bannerUrl: "",
@@ -228,6 +236,7 @@ export default function MediaForm({
       player2: "",
       player3: "",
       player4: "",
+      vidy: "",
     },
     downloads: {
       telegram: "",
@@ -251,6 +260,7 @@ export default function MediaForm({
           player2?: string;
           player3?: string;
           player4?: string;
+          vidy?: string;
         };
         downloads?: {
           telegram?: string;
@@ -278,6 +288,7 @@ export default function MediaForm({
     if (initialData) {
       setFormData({
         title: initialData.title || "",
+        tmdbId: initialData.tmdbId || "",
         type: initialData.type || "MOVIE",
         imageUrl: initialData.imageUrl || "",
         bannerUrl: initialData.bannerUrl || "",
@@ -312,6 +323,7 @@ export default function MediaForm({
           player2: initialData.players?.player2 || "",
           player3: initialData.players?.player3 || "",
           player4: initialData.players?.player4 || "",
+          vidy: initialData.players?.vidy || "",
         },
         downloads: {
           telegram: initialData.downloads?.telegram || "",
@@ -335,6 +347,7 @@ export default function MediaForm({
                 player2: ep.players?.player2 || "",
                 player3: ep.players?.player3 || "",
                 player4: ep.players?.player4 || "",
+                vidy: ep.players?.vidy || "",
               },
               downloads: {
                 telegram: ep.downloads?.telegram || "",
@@ -417,13 +430,17 @@ export default function MediaForm({
     setSeasons((prev) => {
       const newSeasons = prev.map((s, idx) => {
         if (idx !== seasonIndex) return s;
+        const nextEpNumber = s.episodes.length + 1;
+        const autoVidyUrl = formData.tmdbId
+          ? buildVidyTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
         return {
           ...s,
           episodes: [
             ...s.episodes,
             {
-              title: `Episode ${s.episodes.length + 1}`,
-              episodeNumber: s.episodes.length + 1,
+              title: `Episode ${nextEpNumber}`,
+              episodeNumber: nextEpNumber,
               releaseDate: "",
               videoUrl: "",
               subtitleUrl: "",
@@ -433,6 +450,7 @@ export default function MediaForm({
                 player2: "",
                 player3: "",
                 player4: "",
+                vidy: autoVidyUrl,
               },
               downloads: {
                 telegram: "",
@@ -602,8 +620,11 @@ export default function MediaForm({
         mappedNetwork = "Other";
       }
 
+      const fetchedTmdbId = detailsData?.id ? String(detailsData.id) : String(itemInfo.id);
+
       setFormData(prev => {
         const newData = { ...prev };
+        newData.tmdbId = fetchedTmdbId;
         if (detailsData.title || detailsData.name) newData.title = detailsData.title || detailsData.name;
         const tmdbReleaseDate = detailsData.release_date || detailsData.first_air_date || "";
         if (tmdbReleaseDate) {
@@ -645,13 +666,34 @@ export default function MediaForm({
         if (detailsData.credits && detailsData.credits.cast && detailsData.credits.cast.length > 0) {
           newData.castString = detailsData.credits.cast.slice(0, 7).map((c: any) => c.name).join(", ");
         }
+        if (prev.type === "MOVIE" && fetchedTmdbId && !prev.players?.vidy) {
+          newData.players = {
+            ...prev.players,
+            vidy: buildVidyMovieUrl(fetchedTmdbId),
+          };
+        }
         return newData;
       });
 
+      if (formData.type === "TV" && fetchedTmdbId) {
+        setSeasons((prevSeasons) =>
+          prevSeasons.map((s) => ({
+            ...s,
+            episodes: s.episodes.map((ep) => ({
+              ...ep,
+              players: {
+                ...(ep.players || {}),
+                vidy: ep.players?.vidy || buildVidyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+              },
+            })),
+          }))
+        );
+      }
+
       toast.success(
         bestTrailer?.key
-          ? 'TMDB details, images, and YouTube trailer fetched successfully!'
-          : 'TMDB details and images fetched (no YouTube trailer found on TMDB).',
+          ? 'TMDB details, images, Vidy embed ID, and YouTube trailer fetched!'
+          : 'TMDB details, images, and Vidy embed ID fetched!',
         { id: toastId }
       );
     } catch (err: any) {
@@ -967,13 +1009,48 @@ export default function MediaForm({
           .filter((s) => s !== "");
       }
 
+      itemToSave.tmdbId = formData.tmdbId ? String(formData.tmdbId).trim() : "";
+      itemToSave.players = {
+        ...formData.players,
+        vidy: normalizeVidyEmbedInput(formData.players?.vidy),
+      };
+
       if (formData.type === "TV") {
-        itemToSave.seasons = seasons;
-        if (seasons.some(s => s.episodes.some(e => e.videoUrl?.trim()))) {
+        const normalizedSeasons = seasons.map((s) => ({
+          ...s,
+          episodes: s.episodes.map((ep) => ({
+            ...ep,
+            players: {
+              ...(ep.players || {}),
+              vidy: normalizeVidyEmbedInput(ep.players?.vidy),
+            },
+          })),
+        }));
+        itemToSave.seasons = normalizedSeasons;
+        if (
+          normalizedSeasons.some((s) =>
+            s.episodes.some(
+              (e) =>
+                e.videoUrl?.trim() ||
+                e.players?.vidy?.trim() ||
+                e.players?.player2?.trim() ||
+                e.players?.player3?.trim() ||
+                e.players?.player4?.trim()
+            )
+          ) ||
+          Boolean(itemToSave.tmdbId)
+        ) {
           itemToSave.isUpcoming = false;
         }
       } else {
-        if (formData.videoUrl?.trim()) {
+        if (
+          formData.videoUrl?.trim() ||
+          itemToSave.players?.vidy?.trim() ||
+          formData.players?.player2?.trim() ||
+          formData.players?.player3?.trim() ||
+          formData.players?.player4?.trim() ||
+          Boolean(itemToSave.tmdbId)
+        ) {
           itemToSave.isUpcoming = false;
         }
       }
@@ -1264,6 +1341,53 @@ export default function MediaForm({
                   <option value="TV">TV Series</option>
                 </select>
                 <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label className={labelClass}>TMDB ID (Auto-fills Vidy Embed)</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  name="tmdbId"
+                  value={formData.tmdbId}
+                  onChange={handleChange}
+                  className={`${inputClass} flex-grow`}
+                  placeholder="e.g. 27205"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                    if (!cleanId) {
+                      toast.error("Enter a numeric TMDB ID first (or use TMDB Auto-fetch).");
+                      return;
+                    }
+                    if (formData.type === "MOVIE") {
+                      handlePlayerChange("vidy", buildVidyMovieUrl(cleanId));
+                      toast.success("Vidy Embed URL generated!");
+                    } else {
+                      setSeasons((prev) =>
+                        prev.map((s) => ({
+                          ...s,
+                          episodes: s.episodes.map((ep) => ({
+                            ...ep,
+                            players: {
+                              ...(ep.players || {}),
+                              vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                            },
+                          })),
+                        }))
+                      );
+                      toast.success("Vidy Embed URLs generated for all episodes!");
+                    }
+                  }}
+                  className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5"
+                  title="Generate Vidy.st embed URL from TMDB ID"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  Vidy URL
+                </button>
               </div>
             </div>
 
@@ -1603,6 +1727,46 @@ export default function MediaForm({
                   />
                 </div>
                 
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      Vidy — Embed Player URL
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("vidy", buildVidyMovieUrl(cleanId));
+                        toast.success("Generated Vidy embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={formData.players.vidy}
+                    onChange={(e) => handlePlayerChange('vidy', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeVidyEmbedInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('vidy', normalized);
+                      }
+                    }}
+                    className={inputClass}
+                    placeholder="https://vidy.st/movie/{tmdbId}?color=DC2626 or paste <iframe> code"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://vidy.st/movie/&#123;tmdbId&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves automatically whenever TMDB ID is set.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className={labelClass}>Player 2 URL</label>
@@ -1722,14 +1886,42 @@ export default function MediaForm({
                     Manage structure and video URLs for episodes.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAddSeason}
-                  className="flex items-center gap-2 font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition"
-                >
-                  <Plus className="w-4 h-4" />
-                  ADD SEASON
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {formData.tmdbId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) return;
+                        setSeasons((prev) =>
+                          prev.map((s) => ({
+                            ...s,
+                            episodes: s.episodes.map((ep) => ({
+                              ...ep,
+                              players: {
+                                ...(ep.players || {}),
+                                vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              },
+                            })),
+                          }))
+                        );
+                        toast.success("Filled Vidy — Embed URLs for all episodes!");
+                      }}
+                      className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      FILL VIDY EMBEDS
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddSeason}
+                    className="flex items-center gap-2 font-bold bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    ADD SEASON
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col gap-8">
@@ -1874,6 +2066,19 @@ export default function MediaForm({
                               
                               {/* Players & Downloads for Episode */}
                               <div className="col-span-full grid grid-cols-1 md:grid-cols-4 gap-2 mt-2 pt-2 border-t border-white/5">
+                                <input
+                                  type="text"
+                                  value={ep.players?.vidy || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeVidyEmbedInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "vidy", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4`}
+                                  placeholder="Vidy — Embed URL (e.g. https://vidy.st/tv/{tmdbId}/1/1)"
+                                />
                                 <input
                                   type="text"
                                   value={ep.players?.player2 || ""}
