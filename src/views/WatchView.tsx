@@ -210,7 +210,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
       if (url && !addedUrls.has(url)) {
         list.push({
           label: isVidyUrl(url)
-            ? 'Vidy — Embed'
+            ? 'Vidy'
             : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
           url,
           id: `main-${i}`,
@@ -228,7 +228,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     const vidyUrl = explicitVidy || autoVidy;
 
     if (vidyUrl && !addedUrls.has(vidyUrl)) {
-      list.push({ label: 'Vidy — Embed', url: vidyUrl, id: 'vidy' });
+      list.push({ label: 'Vidy', url: vidyUrl, id: 'vidy' });
       addedUrls.add(vidyUrl);
     }
 
@@ -237,7 +237,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         const p2 = isVidyUrl(data.player2) ? normalizeVidyEmbedInput(data.player2) : data.player2;
         if (!addedUrls.has(p2)) {
           list.push({
-            label: isVidyUrl(p2) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p2) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p2,
             id: '2',
           });
@@ -248,7 +248,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         const p3 = isVidyUrl(data.player3) ? normalizeVidyEmbedInput(data.player3) : data.player3;
         if (!addedUrls.has(p3)) {
           list.push({
-            label: isVidyUrl(p3) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p3) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p3,
             id: '3',
           });
@@ -259,7 +259,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         const p4 = isVidyUrl(data.player4) ? normalizeVidyEmbedInput(data.player4) : data.player4;
         if (!addedUrls.has(p4)) {
           list.push({
-            label: isVidyUrl(p4) ? 'Vidy — Embed' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+            label: isVidyUrl(p4) ? 'Vidy' : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
             url: p4,
             id: '4',
           });
