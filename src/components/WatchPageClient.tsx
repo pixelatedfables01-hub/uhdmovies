@@ -9,19 +9,15 @@ import type { MediaItem } from '../types';
 
 export function WatchPageClient({
   initialItem = null,
-  initialRelated = [],
-  initialRelatedPromise,
   initialSettings,
 }: {
   initialItem?: MediaItem | null;
-  initialRelated?: MediaItem[];
-  initialRelatedPromise?: Promise<MediaItem[]>;
   initialSettings?: SiteSettings;
 }) {
   const router = useRouter();
   const params = useParams<{ id?: string }>();
   const routeId = params?.id;
-  const { selectedMedia, handleSelectMedia } = useAppContext();
+  const { selectedMedia } = useAppContext();
 
   if (initialSettings) {
     hydrateSiteSettingsCache(initialSettings);
@@ -43,11 +39,8 @@ export function WatchPageClient({
   return (
     <WatchView
       item={resolvedItem}
-      initialRelated={initialRelated}
-      initialRelatedPromise={initialRelatedPromise}
       initialSettings={initialSettings}
       onBack={() => router.back()}
-      onSelectMedia={handleSelectMedia}
     />
   );
 }

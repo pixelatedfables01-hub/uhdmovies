@@ -10,10 +10,10 @@ import {
   Share2,
   Heart,
 } from "lucide-react";
-import React, { Suspense, use, useState, useRef, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, type SiteSettings } from "../firebase";
+import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, type SiteSettings } from "../firebase";
 import { useOptionalAppContext } from "../components/MediaContext";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
@@ -21,7 +21,6 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { RelatedMediaSkeleton } from "../components/RelatedMediaSection";
 import SocialAlertLinks from "../components/SocialAlertLinks";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 
@@ -52,10 +51,6 @@ const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), {
 
 const Markdown = dynamic(() => import("react-markdown"), {
   ssr: false,
-});
-
-const RelatedMediaSection = dynamic(() => import("../components/RelatedMediaSection"), {
-  loading: () => <RelatedMediaSkeleton />,
 });
 import {
   buildVidyMovieUrl,
@@ -102,11 +97,8 @@ import {
 
 interface WatchViewProps {
   item: MediaItem | null;
-  initialRelated?: MediaItem[];
-  initialRelatedPromise?: Promise<MediaItem[]>;
   initialSettings?: SiteSettings;
   onBack: () => void;
-  onSelectMedia?: (item: MediaItem) => void;
 }
 
 function isDirectStreamUrl(url?: string | null): boolean {
@@ -130,69 +122,10 @@ function preloadCustomPlayerChunk() {
   void import("../components/CustomVideoPlayer");
 }
 
-class RelatedSectionErrorBoundary extends React.Component<
-  { children: React.ReactNode; onErrorFallback: () => void },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode; onErrorFallback: () => void }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch() {
-    this.props.onErrorFallback();
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return <RelatedMediaSkeleton />;
-    }
-    return this.props.children;
-  }
-}
-
-function StreamedRelatedSection({
-  relatedPromise,
-  currentType,
-  onSelectRelated,
-  onEmpty,
-}: {
-  relatedPromise: Promise<MediaItem[]>;
-  currentType: "MOVIE" | "TV";
-  onSelectRelated: (relatedItem: MediaItem) => void;
-  onEmpty: () => void;
-}) {
-  const items = use(relatedPromise);
-  useEffect(() => {
-    if (!items || items.length === 0) {
-      onEmpty();
-    }
-  }, [items, onEmpty]);
-
-  if (!items || items.length === 0) {
-    return <RelatedMediaSkeleton />;
-  }
-
-  return (
-    <RelatedMediaSection
-      items={items}
-      currentType={currentType}
-      onSelectRelated={onSelectRelated}
-    />
-  );
-}
-
 export default function WatchView({
   item: propItem,
-  initialRelated = [],
-  initialRelatedPromise,
   initialSettings,
   onBack,
-  onSelectMedia,
 }: WatchViewProps) {
   const params = useParams<{ id: string }>();
   const id = params?.id;
@@ -263,19 +196,6 @@ export default function WatchView({
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
   const [browsingSeasonNumber, setBrowsingSeasonNumber] = useState(defaultSeason?.seasonNumber || null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [relatedItems, setRelatedItems] = useState<MediaItem[]>(initialRelated);
-  const [relatedLoaded, setRelatedLoaded] = useState(initialRelated.length > 0);
-  const [shouldLoadClientRelated, setShouldLoadClientRelated] = useState(false);
-  const [streamedEmptyFallback, setStreamedEmptyFallback] = useState(false);
-  const relatedContainerRef = useRef<HTMLDivElement>(null);
-  const shouldUseStreamedRelated = Boolean(
-    initialRelatedPromise && propItem?.id === item?.id && !streamedEmptyFallback
-  );
-
-  const handleStreamedEmptyOrError = useCallback(() => {
-    setStreamedEmptyFallback(true);
-    setShouldLoadClientRelated(true);
-  }, []);
 
   useEffect(() => {
     if (item?.type === "TV" && item.seasons && item.seasons.length > 0 && !selectedSeason) {
@@ -285,100 +205,6 @@ export default function WatchView({
       setBrowsingSeasonNumber(firstSeason.seasonNumber || null);
     }
   }, [item?.type, item?.seasons, selectedSeason]);
-
-  useEffect(() => {
-    setStreamedEmptyFallback(false);
-    setShouldLoadClientRelated(false);
-    setRelatedLoaded(initialRelated.length > 0 && propItem?.id === item?.id);
-  }, [item?.id, initialRelated.length, propItem?.id]);
-
-  useEffect(() => {
-    if (!item?.id || shouldUseStreamedRelated || shouldLoadClientRelated) return;
-
-    const trigger = () => setShouldLoadClientRelated(true);
-    if (appContext?.customMedia && appContext.customMedia.length > 0) {
-      trigger();
-      return;
-    }
-
-    const el = relatedContainerRef.current;
-    let observer: IntersectionObserver | null = null;
-
-    if (el && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            trigger();
-            observer?.disconnect();
-          }
-        },
-        { rootMargin: "450px 0px" }
-      );
-      observer.observe(el);
-    }
-
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | null = null;
-    let timerId: ReturnType<typeof setTimeout> | null = null;
-
-    if (win.requestIdleCallback) {
-      idleId = win.requestIdleCallback(trigger, { timeout: 1500 });
-    } else {
-      timerId = setTimeout(trigger, 900);
-    }
-
-    return () => {
-      observer?.disconnect();
-      if (idleId !== null) win.cancelIdleCallback?.(idleId);
-      if (timerId !== null) clearTimeout(timerId);
-    };
-  }, [item?.id, shouldUseStreamedRelated, shouldLoadClientRelated, appContext?.customMedia]);
-
-  useEffect(() => {
-    if (!item?.id) return;
-    if (shouldUseStreamedRelated) return;
-    if (initialRelated.length > 0 && propItem?.id === item.id) {
-      setRelatedItems(initialRelated);
-      setRelatedLoaded(true);
-      return;
-    }
-    if (!shouldLoadClientRelated) return;
-
-    let active = true;
-    const genreArg = item.genres && item.genres.length > 0 ? item.genres : item.genre || "";
-    const catalogHint = appContext?.customMedia;
-
-    const fetchRelated = async () => {
-      try {
-        const related = await getRelatedMedia(item.type, genreArg, item.id, catalogHint);
-        if (active) {
-          setRelatedItems(related);
-          setRelatedLoaded(true);
-        }
-      } catch (error) {
-        console.error("Error fetching related items:", error);
-        if (active) setRelatedLoaded(true);
-      }
-    };
-
-    fetchRelated();
-    return () => {
-      active = false;
-    };
-  }, [
-    item?.id,
-    item?.type,
-    item?.genre,
-    item?.genres,
-    initialRelated,
-    shouldUseStreamedRelated,
-    propItem?.id,
-    shouldLoadClientRelated,
-    appContext?.customMedia,
-  ]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
@@ -890,15 +716,6 @@ export default function WatchView({
       alert("No video URL available for this item.");
     }
   };
-
-  const handleSelectRelated = useCallback((relatedItem: MediaItem) => {
-    if (onSelectMedia) {
-      onSelectMedia(relatedItem);
-    } else {
-      router.push(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [onSelectMedia, router]);
 
   const handleAddToWatchlist = async () => {
     if (!item) return;
@@ -1608,32 +1425,8 @@ export default function WatchView({
           </div>
         )}
 
-        {/* In-Feed Banner Ad Slot above Related Items */}
+        {/* In-Feed Banner Ad Slot */}
         <AdBannerSlot slot="inFeed" settings={settings} className="mt-6 mb-2" />
-
-        {/* Related Movies & TV Shows Section (streamed or viewport-lazy loaded) */}
-        <div ref={relatedContainerRef} className="w-full">
-          {shouldUseStreamedRelated && initialRelatedPromise ? (
-            <RelatedSectionErrorBoundary onErrorFallback={handleStreamedEmptyOrError}>
-              <Suspense fallback={<RelatedMediaSkeleton />}>
-                <StreamedRelatedSection
-                  relatedPromise={initialRelatedPromise}
-                  currentType={item.type}
-                  onSelectRelated={handleSelectRelated}
-                  onEmpty={handleStreamedEmptyOrError}
-                />
-              </Suspense>
-            </RelatedSectionErrorBoundary>
-          ) : relatedLoaded ? (
-            <RelatedMediaSection
-              items={relatedItems}
-              currentType={item.type}
-              onSelectRelated={handleSelectRelated}
-            />
-          ) : (
-            <RelatedMediaSkeleton />
-          )}
-        </div>
       </div>
 
       {/* Report Modal */}

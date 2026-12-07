@@ -1,5 +1,5 @@
 import { CatalogSkeleton } from "@/components/Skeletons";
 
 export default function Loading() {
-  return <CatalogSkeleton withHero />;
+  return <CatalogSkeleton withHero={false} />;
 }

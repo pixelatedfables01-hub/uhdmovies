@@ -489,7 +489,7 @@ export default function HomeView({
       <AdBannerSlot slot="header" className="mt-2 mb-4" />
 
       {trendingMedia.length > 0 && (
-        <div className="w-full max-w-7xl mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[280px] sm:min-h-[340px] md:min-h-[400px]">
+        <div className="w-full max-w-7xl mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[260px] sm:min-h-[270px] md:min-h-[285px]">
           <div className="flex items-center mb-4 px-2">
             <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
               <TrendingUp className="text-red-500 w-6 h-6" aria-hidden="true" />
@@ -498,13 +498,13 @@ export default function HomeView({
           </div>
           
           <div className="relative w-full">
-            <div className="flex w-max animate-marquee gap-3 md:gap-4 px-2 pb-4">
+            <div className="flex w-max animate-marquee gap-3 px-2 pb-4">
               {[...trendingMedia, ...trendingMedia].map((media, index) => {
                 const isDuplicate = index >= trendingMedia.length;
                 return (
                   <div
                     key={`${media.id}-${index}`}
-                    className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0"
+                    className="w-[calc((100vw-2.75rem)/2)] sm:w-[140px] md:w-[144px] lg:w-[146px] shrink-0"
                     aria-hidden={isDuplicate || undefined}
                     inert={isDuplicate || undefined}
                   >

@@ -319,7 +319,7 @@ export default function TvSeriesView({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7">
         {currentTv.length > 0 ? (
           currentTv.map((tv) => (
             <MovieCard

@@ -11,9 +11,6 @@ import { ChevronDown, Loader2 } from "lucide-react";
 import SEO from "../components/SEO";
 import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
 
-const HeroCarousel = dynamic(() => import("../components/HeroCarousel"), {
-  loading: () => <div className="w-full h-[280px] sm:h-[360px] rounded-xl bg-[#1a1a1a] border border-white/5 animate-pulse" />,
-});
 const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), { ssr: false });
 
 interface MoviesViewProps {
@@ -118,23 +115,6 @@ export default function MoviesView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Use featured movies or trending for hero slider, fallback to top 10
-  let heroItems = combinedMovies.filter((m) => m.featured || m.trending);
-  if (heroItems.length < 4) {
-    const additional = combinedMovies.filter(m => !heroItems.includes(m)).slice(0, 10 - heroItems.length);
-    heroItems = [...heroItems, ...additional];
-  } else {
-    heroItems = heroItems.slice(0, 10);
-  }
-
-  const carouselItems = heroItems.map((item) => ({
-    ...item,
-    heroUrl: item.bannerUrl || item.imageUrl,
-  }));
-  
-  const leftItems = carouselItems.filter((_, i) => i % 2 === 0);
-  const rightItems = carouselItems.filter((_, i) => i % 2 === 1);
-
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
@@ -149,19 +129,6 @@ export default function MoviesView({
           placeholder={t("nav.search", "Search for movies...")}
           defaultLocalSearch={setSearchTerm}
         />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 mb-8 md:mb-12">
-        {leftItems.length > 0 && (
-          <div className="flex flex-col">
-            <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
-          </div>
-        )}
-        {rightItems.length > 0 && (
-          <div className="hidden md:flex flex-col">
-            <HeroCarousel items={rightItems} onSelectMedia={onSelectMedia} interval={8500} />
-          </div>
-        )}
       </div>
 
       <AdBannerSlot slot="header" className="mb-8" />
@@ -257,7 +224,7 @@ export default function MoviesView({
 
       <SectionHeader title={t("movies.latest", "Latest Movies")} />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-6 gap-y-10" role="list" aria-label="Movies list">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7" role="list" aria-label="Movies list">
         {currentMovies.length > 0 ? (
           currentMovies.map((movie) => (
             <div key={movie.id} role="listitem">

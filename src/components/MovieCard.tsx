@@ -92,7 +92,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
       onMouseEnter={handlePrefetch}
       onTouchStart={handlePrefetch}
       tabIndex={isDuplicate ? -1 : undefined}
-      className="group cursor-pointer flex flex-col gap-3 relative transition-transform duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:z-10 focus-within:z-10"
+      className="group cursor-pointer flex flex-col gap-2 relative transition-transform duration-300 hover:scale-[1.03] hover:-translate-y-1 hover:z-10 focus-within:z-10"
       onClick={() => {
         if (adDirectLink) {
           const newWin = window.open(adDirectLink, '_blank');
@@ -107,13 +107,13 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
         }
       }}
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-[#222222] shadow-[0_4px_10px_rgba(0,0,0,0.5)] border-2 border-transparent group-hover:border-[#2a2a2a]/60">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-[#222222] shadow-[0_4px_10px_rgba(0,0,0,0.5)] border-2 border-transparent group-hover:border-[#2a2a2a]/60">
         {canUseNextImage ? (
           <Image
             src={optimizedSrc}
             alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
             fill
-            sizes="(max-width: 640px) 150px, (max-width: 1024px) 200px, 240px"
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 18vw, 13vw"
             referrerPolicy="no-referrer"
             priority={priority}
             loading={priority ? "eager" : "lazy"}
@@ -127,24 +127,24 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
         {item.isUpcoming && (
-          <div className="absolute top-2 left-2 bg-yellow-500 text-black text-[12px] font-black px-2 py-1 rounded-md shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20">
+          <div className="absolute top-1.5 left-1.5 bg-yellow-500 text-black text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20">
             UPCOMING
           </div>
         )}
 
         {item.rating && (
-          <div className="absolute top-2 right-2 bg-[#f5c518] text-black text-[12px] px-2 py-1 rounded-md flex items-center shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20">
-            <span className="flex items-center gap-1 font-black">
-              <Star className="w-3.5 h-3.5 fill-black text-black" aria-hidden="true" />
-              <span className="text-[13px]">{item.rating}</span>
+          <div className="absolute top-1.5 right-1.5 bg-[#f5c518] text-black text-[10px] px-1.5 py-0.5 rounded flex items-center shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20">
+            <span className="flex items-center gap-0.5 font-black">
+              <Star className="w-2.5 h-2.5 fill-black text-black" aria-hidden="true" />
+              <span className="text-[11px] leading-none">{item.rating}</span>
             </span>
           </div>
         )}
 
-        <div className="absolute bottom-2 left-2 right-2 flex justify-between items-end z-20">
-          <div className="flex gap-1.5">
+        <div className="absolute bottom-1.5 left-1.5 right-1.5 flex justify-between items-end z-20 gap-1">
+          <div className="flex gap-1 min-w-0">
             <span
-              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm border ${
+              className={`text-[9px] font-bold px-1 py-0.5 rounded-sm border leading-none ${
                 item.quality === "HD"
                   ? "bg-[#1a1a1a] text-white border-white/20"
                   : "bg-[#1a1a1a] text-red-400 border-[#2a2a2a]/50"
@@ -153,7 +153,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               {item.quality}
             </span>
             <span
-              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
+              className={`text-[9px] font-bold px-1 py-0.5 rounded-sm leading-none ${
                 item.type === "MOVIE"
                   ? "bg-yellow-500 text-black"
                   : "bg-red-700 text-white"
@@ -163,7 +163,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 z-20">
+          <div className="flex justify-end gap-1 z-20 shrink-0">
             <button
               type="button"
               tabIndex={isDuplicate ? -1 : undefined}
@@ -171,13 +171,13 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               disabled={isFavoriting}
               aria-label={isFavorite ? `Remove ${item.title} from Favorites` : `Add ${item.title} to Favorites`}
               title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              className={`min-w-[28px] min-h-[28px] p-1.5 rounded-md flex items-center justify-center transition-colors ${
+              className={`min-w-[24px] min-h-[24px] p-1 rounded flex items-center justify-center transition-colors ${
                 isFavorite
                   ? "bg-red-700 text-white hover:bg-red-600 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
-              <Heart className={`w-4 h-4 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
+              <Heart className={`w-3.5 h-3.5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -186,16 +186,16 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               disabled={isAdding}
               aria-label={isAdded ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
               title={isAdded ? "Remove from My List" : "Add to My List"}
-              className={`min-w-[28px] min-h-[28px] p-1.5 rounded-md flex items-center justify-center transition-colors ${
+              className={`min-w-[24px] min-h-[24px] p-1 rounded flex items-center justify-center transition-colors ${
                 isAdded
                   ? "bg-red-700 text-white hover:bg-red-600 shadow-md shadow-red-950/50 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
               {isAdded ? (
-                <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
               ) : (
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -203,12 +203,12 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
       </div>
 
       <div>
-        <h3 className="text-[15px] font-bold text-white truncate group-hover:text-red-400 transition-colors">
+        <h3 className="text-[12px] sm:text-[13px] font-bold text-white truncate group-hover:text-red-400 transition-colors leading-snug">
           {item.title}
         </h3>
-        <div className="flex justify-between items-center text-[13px] text-gray-400 mt-1">
+        <div className="flex justify-between items-center text-[11px] text-gray-400 mt-0.5">
           <span>{item.year}</span>
-          {item.duration && <span>{item.duration}</span>}
+          {item.duration && <span className="truncate ml-1">{item.duration}</span>}
         </div>
       </div>
     </Link>

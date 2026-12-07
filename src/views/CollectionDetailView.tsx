@@ -182,7 +182,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         </div>
 
         {collectionItems.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
             {collectionItems.map((item, idx) => (
               <div key={item.id} className="relative group">
                 <div className="absolute top-2 left-2 z-20 w-6 h-6 rounded-full bg-black/80 backdrop-blur-md text-white text-[11px] font-black flex items-center justify-center border border-white/20 shadow-md">

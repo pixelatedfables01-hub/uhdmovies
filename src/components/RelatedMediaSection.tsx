@@ -15,11 +15,11 @@ export function RelatedMediaSkeleton() {
         <div className="h-7 w-56 bg-white/10 rounded-lg" />
         <div className="h-9 w-48 bg-white/5 rounded-lg" />
       </div>
-      <div className="flex overflow-x-auto gap-3 sm:gap-4 pb-2 hide-scrollbar">
-        {Array.from({ length: 6 }).map((_, idx) => (
+      <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
+        {Array.from({ length: 8 }).map((_, idx) => (
           <div
             key={idx}
-            className="w-[130px] sm:w-[160px] md:w-[190px] lg:w-[210px] shrink-0 aspect-[2/3] rounded-xl bg-[#222222]"
+            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] xl:w-[calc((100%-5.25rem)/8)] shrink-0 aspect-[2/3] rounded-lg bg-[#222222]"
           />
         ))}
       </div>
@@ -185,12 +185,12 @@ export default function RelatedMediaSection({
 
       <div
         ref={scrollRef}
-        className="flex overflow-x-auto gap-3 sm:gap-4 pb-2 hide-scrollbar snap-x snap-mandatory"
+        className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar snap-x snap-mandatory"
       >
         {visibleItems.map((relatedItem) => (
           <div
             key={relatedItem.id}
-            className="w-[130px] sm:w-[160px] md:w-[190px] lg:w-[210px] shrink-0 snap-start"
+            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] xl:w-[calc((100%-5.25rem)/8)] shrink-0 snap-start"
           >
             <MovieCard
               item={relatedItem}
