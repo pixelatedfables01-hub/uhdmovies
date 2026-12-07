@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import dns from "dns";
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
@@ -151,48 +152,151 @@ export function getServerSupabase() {
   });
 }
 
-function mapSupabaseMediaForSEO(d: any) {
+function mapSupabaseMediaFull(d: any): MediaItem {
   const extra = d.subtitles && typeof d.subtitles === "object" ? d.subtitles : {};
+  const normalizedType: "MOVIE" | "TV" =
+    d.type === "TV" || d.type === "TV_SHOW" ? "TV" : "MOVIE";
+  const rawGenres = d.genres ?? d.itemGenres ?? extra.genres;
+  const genres =
+    Array.isArray(rawGenres) && rawGenres.length > 0
+      ? rawGenres
+      : d.genre
+        ? String(d.genre)
+            .split(",")
+            .map((g) => g.trim())
+            .filter(Boolean)
+        : [];
+  const releaseDate = d.release_date || d.releaseDate || extra.releaseDate || "";
+  const createdAtMillis = getServerCreatedTimestamp(d.created_at);
+
   return {
-    id: d.id,
-    title: d.title,
-    type: d.type === "TV_SHOW" ? "TV" : d.type,
-    imageUrl: d.image_url,
-    bannerUrl: d.banner_url,
-    description: d.description,
-    year: d.year,
-    releaseDate: extra.releaseDate || undefined,
-    rating: d.rating,
-    genre: d.genre,
-    genres: extra.genres,
-    slug: d.custom_slug,
-    videoUrl: d.stream_url,
-    cast: d.cast_list,
-    seoTitle: extra.seoTitle || undefined,
-    metaDescription: extra.metaDescription || undefined,
-    keywords: extra.keywords || undefined,
-    schemaMarkup: extra.schemaMarkup || undefined,
+    id: String(d.id),
+    title: d.title || "Untitled",
+    type: normalizedType,
+    imageUrl: d.image_url || "",
+    bannerUrl: d.banner_url || extra.bannerUrl || "",
+    description: d.description || "",
+    year: d.year ? String(d.year) : releaseDate ? String(releaseDate).slice(0, 4) : "",
+    releaseDate,
+    duration: d.duration || extra.duration || "",
+    quality: d.quality || "HD",
+    rating: d.rating ? String(d.rating) : "",
+    genre: d.genre || genres[0] || "",
+    genres,
+    country: d.country || "",
+    network: d.network || "",
+    slug: d.custom_slug || "",
+    tmdbId: d.tmdbId || d.tmdb_id || extra.tmdbId || "",
+    videoUrl: d.stream_url || "",
+    trailerUrl: d.trailerUrl || d.trailer_url || extra.trailerUrl || "",
+    subtitleUrl: extra.subtitleUrl || "",
+    subtitle_vtt: extra.subtitle_vtt || "",
+    language: d.language || extra.language || "",
+    cast: Array.isArray(d.cast_list) ? d.cast_list : [],
+    seasons: Array.isArray(d.seasons) ? d.seasons : [],
+    players: d.players || extra.players || undefined,
+    downloads: d.downloads || extra.downloads || undefined,
+    featured: parseBooleanFlag(d.featured),
+    trending: parseBooleanFlag(d.trending),
+    isUpcoming: parseBooleanFlag(d.is_upcoming ?? d.isUpcoming ?? extra.isUpcoming),
+    status: (d.status || d.itemStatus || extra.status || "Published") as "Published" | "Draft",
+    seoTitle: d.seo_title || extra.seoTitle || undefined,
+    metaDescription: d.meta_description || extra.metaDescription || undefined,
+    keywords: Array.isArray(d.keywords)
+      ? d.keywords
+      : Array.isArray(extra.keywords)
+        ? extra.keywords
+        : undefined,
+    articleBody: d.article_body || extra.articleBody || "",
+    schemaMarkup: d.schema_markup || extra.schemaMarkup || undefined,
+    createdAt: createdAtMillis > 0 ? new Date(createdAtMillis).toISOString() : undefined,
+    _isSummary: false,
   };
 }
 
-export async function fetchMediaItemForSEO(idOrSlug: string): Promise<any | null> {
-  // 1. Check Supabase primary database first
-  const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-    supabase.from("media").select("*").eq("custom_slug", idOrSlug).maybeSingle()
-  );
-  if (bySlugRes?.data) {
-    return mapSupabaseMediaForSEO(bySlugRes.data);
-  }
-  if (!shouldSkipServerSupabase()) {
-    const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-      supabase.from("media").select("*").eq("id", idOrSlug).maybeSingle()
+function serializeFirestoreMediaForServer(id: string, raw: any): MediaItem {
+  const extra = raw?.subtitles && typeof raw.subtitles === "object" ? raw.subtitles : {};
+  const normalizedType: "MOVIE" | "TV" =
+    raw?.type === "TV" || raw?.type === "TV_SHOW" ? "TV" : "MOVIE";
+  const rawGenres = raw?.genres ?? extra.genres;
+  const genres =
+    Array.isArray(rawGenres) && rawGenres.length > 0
+      ? rawGenres
+      : raw?.genre
+        ? String(raw.genre)
+            .split(",")
+            .map((g) => g.trim())
+            .filter(Boolean)
+        : [];
+  const releaseDate = raw?.releaseDate || raw?.release_date || extra.releaseDate || "";
+  const createdAtMillis = getServerCreatedTimestamp(raw?.createdAt ?? raw?.created_at);
+
+  return {
+    id: String(id),
+    title: raw?.title || "Untitled",
+    type: normalizedType,
+    imageUrl: raw?.imageUrl || raw?.image_url || "",
+    bannerUrl: raw?.bannerUrl || raw?.banner_url || extra.bannerUrl || "",
+    heroUrl: raw?.heroUrl || raw?.hero_url || undefined,
+    rating: raw?.rating ? String(raw.rating) : "",
+    year: raw?.year ? String(raw.year) : releaseDate ? String(releaseDate).slice(0, 4) : "",
+    releaseDate,
+    quality: raw?.quality || "HD",
+    genre: raw?.genre || genres[0] || "",
+    genres,
+    country: raw?.country || "",
+    network: raw?.network || "",
+    description: raw?.description || "",
+    duration: raw?.duration || extra.duration || "",
+    cast: Array.isArray(raw?.cast) ? raw.cast : Array.isArray(raw?.cast_list) ? raw.cast_list : [],
+    seasons: Array.isArray(raw?.seasons) ? raw.seasons : [],
+    featured: parseBooleanFlag(raw?.featured),
+    trending: parseBooleanFlag(raw?.trending),
+    isUpcoming: parseBooleanFlag(raw?.isUpcoming ?? raw?.is_upcoming ?? extra.isUpcoming),
+    status: (raw?.status || extra.status || "Published") as "Published" | "Draft",
+    slug: raw?.slug || raw?.custom_slug || "",
+    tmdbId: raw?.tmdbId || raw?.tmdb_id || extra.tmdbId || "",
+    videoUrl: raw?.videoUrl || raw?.stream_url || "",
+    trailerUrl: raw?.trailerUrl || raw?.trailer_url || extra.trailerUrl || "",
+    subtitleUrl: raw?.subtitleUrl || extra.subtitleUrl || "",
+    subtitle_vtt: raw?.subtitle_vtt || extra.subtitle_vtt || "",
+    language: raw?.language || extra.language || "",
+    seoTitle: raw?.seoTitle || raw?.seo_title || extra.seoTitle || "",
+    metaDescription: raw?.metaDescription || raw?.meta_description || extra.metaDescription || "",
+    keywords: Array.isArray(raw?.keywords)
+      ? raw.keywords
+      : Array.isArray(extra.keywords)
+        ? extra.keywords
+        : undefined,
+    articleBody: raw?.articleBody || raw?.article_body || extra.articleBody || "",
+    schemaMarkup: raw?.schemaMarkup || raw?.schema_markup || extra.schemaMarkup || "",
+    players: raw?.players || extra.players || undefined,
+    downloads: raw?.downloads || extra.downloads || undefined,
+    createdAt: createdAtMillis > 0 ? new Date(createdAtMillis).toISOString() : undefined,
+    _isSummary: false,
+  };
+}
+
+export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
+  // 1. Check Supabase primary database only when custom Supabase env is configured
+  if (hasCustomServerSupabaseEnv()) {
+    const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
+      supabase.from("media").select("*").eq("custom_slug", idOrSlug).maybeSingle()
     );
-    if (byIdRes?.data) {
-      return mapSupabaseMediaForSEO(byIdRes.data);
+    if (bySlugRes?.data) {
+      return mapSupabaseMediaFull(bySlugRes.data);
+    }
+    if (!shouldSkipServerSupabase()) {
+      const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
+        supabase.from("media").select("*").eq("id", idOrSlug).maybeSingle()
+      );
+      if (byIdRes?.data) {
+        return mapSupabaseMediaFull(byIdRes.data);
+      }
     }
   }
 
-  // 2. Fallback to Firestore
+  // 2. Firestore lookup
   const db = getServerFirestore();
   if (db) {
     try {
@@ -200,7 +304,7 @@ export async function fetchMediaItemForSEO(idOrSlug: string): Promise<any | null
         const docRef = doc(db, "media", idOrSlug);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          return { id: docSnap.id, ...docSnap.data() };
+          return serializeFirestoreMediaForServer(docSnap.id, docSnap.data());
         }
       }
       const slugQuery = query(
@@ -210,7 +314,13 @@ export async function fetchMediaItemForSEO(idOrSlug: string): Promise<any | null
       );
       const slugSnap = await getDocs(slugQuery);
       if (!slugSnap.empty) {
-        return { id: slugSnap.docs[0].id, ...slugSnap.docs[0].data() };
+        return serializeFirestoreMediaForServer(slugSnap.docs[0].id, slugSnap.docs[0].data());
+      }
+      if (idOrSlug.length !== 20) {
+        const idSnap = await getDoc(doc(db, "media", idOrSlug));
+        if (idSnap.exists()) {
+          return serializeFirestoreMediaForServer(idSnap.id, idSnap.data());
+        }
       }
     } catch (err) {
       console.error("Server Firestore fetchMediaItemForSEO error:", err);
@@ -218,44 +328,46 @@ export async function fetchMediaItemForSEO(idOrSlug: string): Promise<any | null
   }
 
   return null;
-}
+});
 
 export async function fetchCollectionForSEO(slugOrId: string): Promise<any | null> {
-  // 1. Check Supabase collections table first
-  const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-    supabase.from("collections").select("*").eq("slug", slugOrId).maybeSingle()
-  );
-  if (bySlugRes?.data) {
-    const bySlug = bySlugRes.data;
-    return {
-      id: bySlug.id,
-      title: bySlug.title,
-      slug: bySlug.slug,
-      description: bySlug.description,
-      backdropUrl: bySlug.backdrop_url,
-      posterUrl: bySlug.poster_url,
-      category: bySlug.category,
-      featured: bySlug.featured,
-      itemIds: bySlug.item_ids || [],
-    };
-  }
-  if (!shouldSkipServerSupabase()) {
-    const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-      supabase.from("collections").select("*").eq("id", slugOrId).maybeSingle()
+  // 1. Check Supabase collections table only when custom Supabase env is configured
+  if (hasCustomServerSupabaseEnv()) {
+    const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
+      supabase.from("collections").select("*").eq("slug", slugOrId).maybeSingle()
     );
-    if (byIdRes?.data) {
-      const byId = byIdRes.data;
+    if (bySlugRes?.data) {
+      const bySlug = bySlugRes.data;
       return {
-        id: byId.id,
-        title: byId.title,
-        slug: byId.slug,
-        description: byId.description,
-        backdropUrl: byId.backdrop_url,
-        posterUrl: byId.poster_url,
-        category: byId.category,
-        featured: byId.featured,
-        itemIds: byId.item_ids || [],
+        id: bySlug.id,
+        title: bySlug.title,
+        slug: bySlug.slug,
+        description: bySlug.description,
+        backdropUrl: bySlug.backdrop_url,
+        posterUrl: bySlug.poster_url,
+        category: bySlug.category,
+        featured: bySlug.featured,
+        itemIds: bySlug.item_ids || [],
       };
+    }
+    if (!shouldSkipServerSupabase()) {
+      const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
+        supabase.from("collections").select("*").eq("id", slugOrId).maybeSingle()
+      );
+      if (byIdRes?.data) {
+        const byId = byIdRes.data;
+        return {
+          id: byId.id,
+          title: byId.title,
+          slug: byId.slug,
+          description: byId.description,
+          backdropUrl: byId.backdrop_url,
+          posterUrl: byId.poster_url,
+          category: byId.category,
+          featured: byId.featured,
+          itemIds: byId.item_ids || [],
+        };
+      }
     }
   }
 
@@ -490,3 +602,106 @@ export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Pro
   if (typeFilter === "TV") return fetchCatalogTvCached();
   return fetchCatalogAllCached();
 }
+
+const fetchRelatedPoolCached = unstable_cache(
+  async (type: "MOVIE" | "TV"): Promise<MediaItem[]> => {
+    const db = getServerFirestore();
+    if (!db) return [];
+    try {
+      const snap = await Promise.race([
+        getDocs(query(collection(db, "media"), where("type", "==", type), limit(25))),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+      ]);
+      if (!snap) return [];
+      const items: MediaItem[] = [];
+      snap.forEach((docSnap) => {
+        const mapped = toSummaryMediaItem({ id: docSnap.id, ...docSnap.data() });
+        if (mapped.status !== "Draft") {
+          items.push(mapped);
+        }
+      });
+      return items;
+    } catch {
+      return [];
+    }
+  },
+  ["related-pool-v1"],
+  { revalidate: 120 }
+);
+
+export async function fetchRelatedMediaForServer(
+  type: "MOVIE" | "TV",
+  genre: string,
+  excludeId: string
+): Promise<MediaItem[]> {
+  const pool = (await fetchRelatedPoolCached(type)).filter((m) => m.id !== excludeId);
+  if (pool.length === 0) return [];
+  const lowerGenre = (genre || "").toLowerCase();
+  const sameGenre = lowerGenre
+    ? pool.filter((m) => (m.genre || "").toLowerCase() === lowerGenre)
+    : [];
+  const sameIds = new Set(sameGenre.map((m) => m.id));
+  const others = pool.filter((m) => !sameIds.has(m.id));
+  return [...sameGenre, ...others].slice(0, 10);
+}
+
+export const fetchSiteSettingsForServer = unstable_cache(
+  async (): Promise<Record<string, any>> => {
+    let fileSettings: Record<string, any> = {};
+    try {
+      const settingsPath = path.resolve(process.cwd(), ".data", "site-settings.json");
+      if (fs.existsSync(settingsPath)) {
+        const raw = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+        if (raw && typeof raw === "object") {
+          fileSettings = raw;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    let fsSettings: Record<string, any> = {};
+    const db = getServerFirestore();
+    if (db) {
+      try {
+        const snap = await Promise.race([
+          getDoc(doc(db, "settings", "global")),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+        if (snap && snap.exists()) {
+          fsSettings = snap.data() || {};
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const merged = {
+      adDirectLink: fileSettings.adDirectLink || fsSettings.adDirectLink || "",
+      telegramLink: fileSettings.telegramLink || fsSettings.telegramLink || "",
+      discordLink: fileSettings.discordLink || fsSettings.discordLink || "",
+      facebookLink: fileSettings.facebookLink || fsSettings.facebookLink || "",
+      adBannerHeader: fileSettings.adBannerHeader || fsSettings.adBannerHeader || "",
+      adBannerHeaderMobile: fileSettings.adBannerHeaderMobile || fsSettings.adBannerHeaderMobile || "",
+      adBannerWatchTop: fileSettings.adBannerWatchTop || fsSettings.adBannerWatchTop || "",
+      adBannerWatchTopMobile: fileSettings.adBannerWatchTopMobile || fsSettings.adBannerWatchTopMobile || "",
+      adBannerWatchBottom: fileSettings.adBannerWatchBottom || fsSettings.adBannerWatchBottom || "",
+      adBannerWatchBottomMobile: fileSettings.adBannerWatchBottomMobile || fsSettings.adBannerWatchBottomMobile || "",
+      adBannerInFeed: fileSettings.adBannerInFeed || fsSettings.adBannerInFeed || "",
+      adBannerInFeedMobile: fileSettings.adBannerInFeedMobile || fsSettings.adBannerInFeedMobile || "",
+      adBannerFooter: fileSettings.adBannerFooter || fsSettings.adBannerFooter || "",
+      adBannerFooterMobile: fileSettings.adBannerFooterMobile || fsSettings.adBannerFooterMobile || "",
+      showAdPlaceholders:
+        typeof fileSettings.showAdPlaceholders === "boolean" && fileSettings.updatedAt > 0
+          ? fileSettings.showAdPlaceholders
+          : typeof fsSettings.showAdPlaceholders === "boolean"
+            ? fsSettings.showAdPlaceholders
+            : true,
+      updatedAt: typeof fileSettings.updatedAt === "number" ? fileSettings.updatedAt : 0,
+    };
+
+    return merged;
+  },
+  ["server-site-settings-v1"],
+  { revalidate: 60 }
+);

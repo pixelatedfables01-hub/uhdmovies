@@ -247,7 +247,7 @@ export default function Navbar({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const { watchlistCount } = useAppContext();
+  const { watchlistCount, ensureCatalogLoaded } = useAppContext();
 
   const navItems: { label: string; view: ViewState; badge?: number }[] = [
     { label: t("nav.home", "Home"), view: "home" },
@@ -301,7 +301,10 @@ export default function Navbar({
           type="button"
           aria-label={t("nav.search", "Search")}
           className="md:hidden text-gray-300 hover:text-white shrink-0 hover:bg-[#222222] p-1.5 rounded-md transition-colors"
-          onClick={() => setIsMobileSearchOpen(true)}
+          onClick={() => {
+            ensureCatalogLoaded();
+            setIsMobileSearchOpen(true);
+          }}
         >
           <Search className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -316,6 +319,7 @@ export default function Navbar({
               placeholder={t("nav.search", "Search...")}
               value={searchQuery}
               onChange={(e) => {
+                ensureCatalogLoaded();
                 setSearchQuery(e.target.value);
                 setIsSearchOpen(true);
               }}
@@ -345,7 +349,10 @@ export default function Navbar({
                   setIsSearchOpen(false);
                 }
               }}
-              onFocus={() => setIsSearchOpen(true)}
+              onFocus={() => {
+                ensureCatalogLoaded();
+                setIsSearchOpen(true);
+              }}
               className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none w-24 lg:w-28 xl:w-44 2xl:w-52 placeholder:text-sm"
             />
             <button

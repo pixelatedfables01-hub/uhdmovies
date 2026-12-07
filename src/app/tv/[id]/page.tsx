@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { WatchPageClient } from "@/components/RouteWrappers";
-import { fetchMediaItemForSEO } from "@/lib/server-media";
+import {
+  fetchMediaItemForSEO,
+  fetchRelatedMediaForServer,
+  fetchSiteSettingsForServer,
+} from "@/lib/server-media";
 import { buildWatchMetadata, buildWatchJsonLd } from "@/lib/seo-schema";
 
 export async function generateMetadata({
@@ -18,7 +22,13 @@ export default async function TvWatchPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const item = await fetchMediaItemForSEO(id);
+  const [item, siteSettings] = await Promise.all([
+    fetchMediaItemForSEO(id),
+    fetchSiteSettingsForServer(),
+  ]);
+  const relatedItems = item
+    ? await fetchRelatedMediaForServer(item.type, item.genre || "", item.id)
+    : [];
   const { primarySchema, breadcrumbSchema } = buildWatchJsonLd(item);
 
   return (
@@ -35,7 +45,11 @@ export default async function TvWatchPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
         />
       )}
-      <WatchPageClient />
+      <WatchPageClient
+        initialItem={item}
+        initialRelated={relatedItems}
+        initialSettings={siteSettings}
+      />
     </>
   );
 }

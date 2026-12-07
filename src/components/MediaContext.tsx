@@ -18,6 +18,7 @@ interface MediaContextValue {
   loadMore: () => void;
   loadingMore: boolean;
   refreshMedia: () => void;
+  ensureCatalogLoaded: () => void;
   selectedMedia: MediaItem | null;
   setSelectedMedia: (item: MediaItem | null) => void;
   handleSelectMedia: (item: MediaItem) => void;
@@ -48,13 +49,18 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
     pathname === '/discover' ||
     pathname === '/movies' ||
     pathname === '/tv-series';
+  const isWatchDetailRoute =
+    pathname.startsWith('/movie/') ||
+    pathname.startsWith('/tv/') ||
+    pathname.startsWith('/watch/');
   const requiresEagerAuth =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/watchlist') ||
     pathname.startsWith('/my-list');
 
-  const { data: customMedia, hasMore, loadMore, loadingMore, refresh } = useMediaData(250, {
+  const { data: customMedia, hasMore, loadMore, loadingMore, refresh, ensureLoaded } = useMediaData(250, {
     defer: isPreloadedCatalogRoute,
+    onDemand: isWatchDetailRoute,
   });
   const { isAdmin, user, loading: authLoading } = useAuth({ eager: requiresEagerAuth });
   const { settings } = useSiteSettings();
@@ -117,6 +123,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
       loadMore,
       loadingMore,
       refreshMedia: refresh,
+      ensureCatalogLoaded: ensureLoaded,
       selectedMedia,
       setSelectedMedia,
       handleSelectMedia,
@@ -138,6 +145,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
       loadMore,
       loadingMore,
       refresh,
+      ensureLoaded,
       selectedMedia,
       handleSelectMedia,
       isLoginModalOpen,

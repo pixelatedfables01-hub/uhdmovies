@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useAppContext } from './MediaContext';
+import { hydrateSiteSettingsCache, type SiteSettings } from '../firebase';
 import type { MediaItem } from '../types';
 
 const RouteFallback = () => (
@@ -147,12 +148,33 @@ export function WatchlistPageClient() {
   );
 }
 
-export function WatchPageClient() {
+export function WatchPageClient({
+  initialItem = null,
+  initialRelated = [],
+  initialSettings,
+}: {
+  initialItem?: MediaItem | null;
+  initialRelated?: MediaItem[];
+  initialSettings?: SiteSettings;
+}) {
   const router = useRouter();
   const { selectedMedia, handleSelectMedia } = useAppContext();
+  if (initialSettings) {
+    hydrateSiteSettingsCache(initialSettings);
+  }
+  const resolvedItem =
+    selectedMedia &&
+    initialItem &&
+    (selectedMedia.id === initialItem.id ||
+      (selectedMedia.slug && selectedMedia.slug === initialItem.slug)) &&
+    selectedMedia._isSummary
+      ? initialItem
+      : selectedMedia || initialItem;
   return (
     <WatchView
-      item={selectedMedia}
+      item={resolvedItem}
+      initialRelated={initialRelated}
+      initialSettings={initialSettings}
       onBack={() => router.back()}
       onSelectMedia={handleSelectMedia}
     />

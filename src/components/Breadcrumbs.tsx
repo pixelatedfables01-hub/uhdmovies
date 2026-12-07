@@ -16,7 +16,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
     "@type": "ListItem",
     "position": index + 1,
     "name": item.label,
-    "item": item.path ? (typeof window !== 'undefined' ? `${window.location.origin}${item.path}` : item.path) : undefined
+    "item": item.path ? `https://moviezen.me${item.path}` : undefined
   }));
 
   const schemaOrg = {
@@ -31,7 +31,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaOrg) }}
       />
-      <nav className="flex items-center text-sm text-gray-500 mb-6 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide" aria-label="Breadcrumb">
+      <nav className="flex items-center text-sm text-gray-400 mb-6 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide" aria-label="Breadcrumb">
         <ol className="flex items-center space-x-2">
           <li>
             <Link href="/" className="hover:text-red-600 transition-colors flex items-center">

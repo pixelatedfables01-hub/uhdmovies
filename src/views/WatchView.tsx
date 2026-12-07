@@ -8,25 +8,40 @@ import {
   Plus,
   Check,
   Share2,
+  ChevronDown,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, useAuth } from "../firebase";
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, useAuth, type SiteSettings } from "../firebase";
 import { useWatchlist } from "../services/watchlist";
-import Hls from "hls.js";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
-import CustomVideoPlayer from "../components/CustomVideoPlayer";
 import Breadcrumbs from "../components/Breadcrumbs";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import LZString from "lz-string";
-import ShareModal from "../components/ShareModal";
 import MovieCard from "../components/MovieCard";
 import SocialAlertLinks from "../components/SocialAlertLinks";
 import AdBannerSlot from "../components/AdBannerSlot";
-import Markdown from 'react-markdown';
-import { ChevronDown } from "lucide-react";
+import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
+
+const CustomVideoPlayer = dynamic(() => import("../components/CustomVideoPlayer"), {
+  ssr: false,
+  loading: () => (
+    <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black z-10">
+      <div className="w-10 h-10 border-4 border-red-600/30 border-t-red-600 rounded-full animate-spin" />
+    </div>
+  ),
+});
+
+const ShareModal = dynamic(() => import("../components/ShareModal"), {
+  ssr: false,
+});
+
+const Markdown = dynamic(() => import("react-markdown"), {
+  ssr: false,
+});
 import {
   buildVidyMovieUrl,
   buildVidyTvUrl,
@@ -72,19 +87,27 @@ import {
 
 interface WatchViewProps {
   item: MediaItem | null;
+  initialRelated?: MediaItem[];
+  initialSettings?: SiteSettings;
   onBack: () => void;
   onSelectMedia?: (item: MediaItem) => void;
 }
 
 import CastMember from "../components/CastMember";
 
-export default function WatchView({ item: propItem, onBack, onSelectMedia }: WatchViewProps) {
+export default function WatchView({
+  item: propItem,
+  initialRelated = [],
+  initialSettings,
+  onBack,
+  onSelectMedia,
+}: WatchViewProps) {
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const router = useRouter();
   const [item, setItem] = useState<MediaItem | null>(propItem);
   const [loading, setLoading] = useState(!propItem);
-  const { settings } = useSiteSettings();
+  const { settings } = useSiteSettings(initialSettings);
 
   useEffect(() => {
     let active = true;
@@ -153,7 +176,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   const [selectedEpisode, setSelectedEpisode] = useState(defaultEpisode);
   const [browsingSeasonNumber, setBrowsingSeasonNumber] = useState(defaultSeason?.seasonNumber || null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [relatedItems, setRelatedItems] = useState<MediaItem[]>([]);
+  const [relatedItems, setRelatedItems] = useState<MediaItem[]>(initialRelated);
 
   useEffect(() => {
     if (item?.type === "TV" && item.seasons && item.seasons.length > 0 && !selectedSeason) {
@@ -165,19 +188,26 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   }, [item?.type, item?.seasons, selectedSeason]);
 
   useEffect(() => {
-    if (item?.id) {
-      const fetchRelated = async () => {
-        try {
-          const related = await getRelatedMedia(item.type, item.genre || '', item.id);
-          setRelatedItems(related);
-        } catch (error) {
-          console.error("Error fetching related items:", error);
-        }
-      };
-
-      fetchRelated();
+    if (!item?.id) return;
+    if (initialRelated.length > 0 && propItem?.id === item.id) {
+      setRelatedItems(initialRelated);
+      return;
     }
-  }, [item?.id, item?.type, item?.genre]);
+    let active = true;
+    const fetchRelated = async () => {
+      try {
+        const related = await getRelatedMedia(item.type, item.genre || '', item.id);
+        if (active) setRelatedItems(related);
+      } catch (error) {
+        console.error("Error fetching related items:", error);
+      }
+    };
+
+    fetchRelated();
+    return () => {
+      active = false;
+    };
+  }, [item?.id, item?.type, item?.genre, initialRelated, propItem?.id]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
@@ -517,31 +547,43 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
     ? selectedEpisode?.subtitle_vtt
     : item?.subtitle_vtt);
 
-  const subtitleVttText = useMemo(() => {
-    if (!subtitleVttTextRaw) return null;
-    try {
-      const decompressed = LZString.decompressFromUTF16(subtitleVttTextRaw);
-      return decompressed || subtitleVttTextRaw;
-    } catch {
-      return subtitleVttTextRaw;
-    }
-  }, [subtitleVttTextRaw]);
-
   const [dynamicSubtitleUrl, setDynamicSubtitleUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (subtitleVttText) {
-      const blob = new Blob([subtitleVttText], { type: 'text/vtt' });
-      const url = URL.createObjectURL(blob);
-      setDynamicSubtitleUrl(url);
-      
-      return () => {
-        URL.revokeObjectURL(url);
-      };
-    } else {
+    if (!subtitleVttTextRaw) {
       setDynamicSubtitleUrl(null);
+      return;
     }
-  }, [subtitleVttText]);
+
+    let active = true;
+    let objectUrl: string | null = null;
+
+    const prepareSubtitle = async () => {
+      let text = subtitleVttTextRaw;
+      if (!subtitleVttTextRaw.trimStart().startsWith("WEBVTT")) {
+        try {
+          const LZString = (await import("lz-string")).default;
+          const decompressed = LZString.decompressFromUTF16(subtitleVttTextRaw);
+          if (decompressed) text = decompressed;
+        } catch {
+          text = subtitleVttTextRaw;
+        }
+      }
+      if (!active) return;
+      const blob = new Blob([text], { type: 'text/vtt' });
+      objectUrl = URL.createObjectURL(blob);
+      setDynamicSubtitleUrl(objectUrl);
+    };
+
+    prepareSubtitle();
+
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [subtitleVttTextRaw]);
 
   const currentSubtitleUrl = playingMode === "trailer" ? null : 
     (dynamicSubtitleUrl || (isSeries ? selectedEpisode?.subtitleUrl : item?.subtitleUrl));
@@ -715,15 +757,20 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
   }
 
 
+  const playerBackdropSrc = optimizeImageUrl(item.bannerUrl || item.heroUrl || item.imageUrl, "hero");
+  const detailsPosterSrc = optimizeImageUrl(item.imageUrl, "poster");
+
   return (
     <>
       <SEO item={item} type={item.type === 'MOVIE' ? 'video.movie' : 'video.tv_show'} />
-      <ShareModal 
-        isOpen={isShareModalOpen} 
-        onClose={() => setIsShareModalOpen(false)} 
-        url={typeof window !== 'undefined' ? window.location.href : ''} 
-        title={item.title} 
-      />
+      {isShareModalOpen && (
+        <ShareModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          url={typeof window !== 'undefined' ? window.location.href : ''}
+          title={item.title}
+        />
+      )}
 
       <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow flex flex-col items-center">
         {/* Breadcrumb Navigation */}
@@ -744,6 +791,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 w-full md:w-auto">
             <div className="relative">
               <select
+                aria-label="Filter by genre"
                 defaultValue=""
                 onChange={(e) => router.push(`/discover?genre=${encodeURIComponent(e.target.value)}`)}
                 className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
@@ -753,11 +801,12 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   <option key={g} value={g}>{g}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
+              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
             </div>
             
             <div className="relative">
               <select
+                aria-label="Filter by year"
                 defaultValue=""
                 onChange={(e) => router.push(`/discover?year=${encodeURIComponent(e.target.value)}`)}
                 className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2 text-sm text-gray-300 hover:bg-[#222222] appearance-none focus:outline-none cursor-pointer pr-8"
@@ -767,7 +816,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
-              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" />
+              <ChevronDown className="w-3 h-3 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
             </div>
           </div>
 
@@ -881,21 +930,25 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               </>
             ) : (
               <>
-                <img
-                src={item.imageUrl}
-                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-                width="1920"
-                height="1080"
-                className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-black/30"></div>
+                {isOptimizableImageSrc(playerBackdropSrc) && (
+                  <Image
+                    src={playerBackdropSrc}
+                    alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Backdrop`}
+                    fill
+                    priority
+                    loading="eager"
+                    sizes="(max-width: 768px) 100vw, 1152px"
+                    referrerPolicy="no-referrer"
+                    className="object-cover opacity-45"
+                  />
+                )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/45"></div>
 
               <div className="relative z-10 flex flex-col items-center gap-6">
                 {item.isUpcoming && !currentVideoUrl ? (
                   <div className="flex flex-col items-center gap-4 bg-black/60 px-8 py-6 rounded-2xl border border-yellow-500/30 backdrop-blur-md shadow-[0_0_50px_rgba(234,179,8,0.15)] max-w-sm text-center">
                     <span className="text-yellow-500 font-bold uppercase tracking-widest text-sm">UPCOMING</span>
-                    <h3 className="text-white font-black text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</h3>
+                    <p className="text-white font-black text-2xl">This {item.type === "MOVIE" ? "Movie" : "Series"} is Upcoming</p>
                     <p className="text-gray-400 text-sm">
                       Check back later when it's officially released!
                     </p>
@@ -1020,15 +1073,18 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
         {/* Unified Details Hero Card */}
         <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8 flex flex-col md:flex-row gap-8 mb-8">
-          <div className="w-40 sm:w-56 shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-transparent flex items-start justify-center">
-            <img
-              src={item.imageUrl}
-              alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
-              width="300"
-              height="450"
-              className="w-full max-h-[24rem] object-contain object-top rounded-lg"
-              loading="lazy"
-            />
+          <div className="w-40 sm:w-56 aspect-[2/3] shrink-0 relative rounded-lg overflow-hidden shadow-lg shadow-black/50 mx-auto md:mx-0 bg-[#141414]">
+            {isOptimizableImageSrc(detailsPosterSrc) && (
+              <Image
+                src={detailsPosterSrc}
+                alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
+                fill
+                sizes="(max-width: 640px) 160px, 224px"
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                className="object-cover rounded-lg"
+              />
+            )}
           </div>
           <div className="flex flex-col max-w-3xl w-full">
             <div className="flex items-center gap-4 mb-2 flex-wrap">
@@ -1061,14 +1117,14 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
               </div>
               {((item.genres && item.genres.length > 0) || item.genre) && (
                 <span className="flex items-center gap-2 flex-wrap">
-                  <span className="text-gray-500">Genre:</span>{" "}
+                  <span className="text-gray-400">Genre:</span>{" "}
                   {item.genres && item.genres.length > 0 
                     ? item.genres.map((g, i) => (
                         <React.Fragment key={g}>
                           <Link href={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                             {g}
                           </Link>
-                          {i < (item.genres?.length || 0) - 1 ? <span className="text-gray-500">,</span> : null}
+                          {i < (item.genres?.length || 0) - 1 ? <span className="text-gray-400">,</span> : null}
                         </React.Fragment>
                       ))
                     : item.genre?.split(',').map((g, i, arr) => (
@@ -1076,38 +1132,38 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
                           <Link href={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                             {g.trim()}
                           </Link>
-                          {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
+                          {i < arr.length - 1 ? <span className="text-gray-400">,</span> : null}
                         </React.Fragment>
                       ))}
                 </span>
               )}
               {item.duration && (
                 <span>
-                  <span className="text-gray-500">Duration:</span>{" "}
+                  <span className="text-gray-400">Duration:</span>{" "}
                   {item.duration}
                 </span>
               )}
               {item.country && (
                 <span className="flex items-center gap-2 flex-wrap">
-                  <span className="text-gray-500">Country:</span>{" "}
+                  <span className="text-gray-400">Country:</span>{" "}
                   {item.country.split(',').map((c, i, arr) => (
                     <React.Fragment key={c}>
                       <Link href={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
                         {c.trim()}
                       </Link>
-                      {i < arr.length - 1 ? <span className="text-gray-500">,</span> : null}
+                      {i < arr.length - 1 ? <span className="text-gray-400">,</span> : null}
                     </React.Fragment>
                   ))}
                 </span>
               )}
               {item.releaseDate && (
                 <span>
-                  <span className="text-gray-500">Released:</span>{" "}
+                  <span className="text-gray-400">Released:</span>{" "}
                   {item.releaseDate}
                 </span>
               )}
               <span>
-                <span className="text-gray-500">Type:</span>{" "}
+                <span className="text-gray-400">Type:</span>{" "}
                 {item.type === "MOVIE" ? "Movie" : "TV Series"}
               </span>
             </div>
@@ -1196,7 +1252,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         {/* Cast section - common for both */}
         {item.cast && item.cast.length > 0 && (
           <div className="w-full mb-8 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-            <h3 className="text-white font-bold text-xl mb-6">Cast</h3>
+            <h2 className="text-white font-bold text-xl mb-6">Cast</h2>
             <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
               {item.cast.map((actor, i) => (
                 <CastMember key={i} name={actor} />
@@ -1210,7 +1266,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
           <div className="flex flex-col gap-4 w-full mb-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div className="flex items-center gap-3">
-                <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white">
+                <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white" aria-hidden="true">
                   <path d="M2 11h20v2H2zm0-4h20v2H2zm0 8h20v2H2z" />
                 </svg>
                 <h2 className="text-2xl font-bold text-white">
@@ -1220,6 +1276,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
 
               {item.seasons && item.seasons.length > 0 && (
                 <select
+                  aria-label="Select season"
                   className="bg-[#1a1a1a] border border-[#2a2a2a] text-white px-4 py-2 rounded-lg cursor-pointer hover:border-gray-500 transition-colors focus:outline-none focus:border-[#2a2a2a]"
                   value={browsingSeasonNumber || undefined}
                   onChange={(e) => setBrowsingSeasonNumber(Number(e.target.value))}
@@ -1309,7 +1366,7 @@ export default function WatchView({ item: propItem, onBack, onSelectMedia }: Wat
         {/* Related Items Section */}
         {relatedItems.length > 0 && (
           <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-            <h3 className="text-white font-bold text-xl mb-6">You May Also Like</h3>
+            <h2 className="text-white font-bold text-xl mb-6">You May Also Like</h2>
             <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
               {relatedItems.map((relatedItem) => (
                 <div key={relatedItem.id} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">

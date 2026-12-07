@@ -196,7 +196,7 @@ function AdBannerFrame({
       data-ad-slot={slot}
       className={`w-full ${containerMaxWidthClass} mx-auto flex flex-col items-center overflow-hidden ${className}`}
     >
-      <span className="text-[10px] uppercase tracking-widest text-gray-500 font-semibold mb-1 select-none">
+      <span className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold mb-1 select-none">
         Advertisement
       </span>
       <div className="w-full rounded-xl overflow-hidden bg-[#121215]/70 border border-white/5 flex items-center justify-center">
@@ -229,7 +229,7 @@ export default function AdBannerSlot({
   settings: settingsProp,
   isAdmin: isAdminProp,
 }: AdBannerSlotProps) {
-  const { settings: hookSettings } = useSiteSettings();
+  const { settings: hookSettings, loading: settingsLoading } = useSiteSettings(settingsProp);
   const appCtx = useOptionalAppContext();
   const resolvedSettings = settingsProp ?? hookSettings;
   const resolvedIsAdmin = typeof isAdminProp === 'boolean' ? isAdminProp : Boolean(appCtx?.isAdmin);
@@ -257,6 +257,7 @@ export default function AdBannerSlot({
   const showPlaceholders = resolvedSettings?.showAdPlaceholders !== false;
 
   if (!hasAnyCode) {
+    if (!settingsProp && settingsLoading) return null;
     if (!showPlaceholders) return null;
 
     return (
@@ -271,7 +272,7 @@ export default function AdBannerSlot({
             </div>
             <div className="min-w-0">
               <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400 bg-[#1f1f24] px-2 py-0.5 rounded border border-white/5">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-gray-300 bg-[#1f1f24] px-2 py-0.5 rounded border border-white/5">
                   Ad Space
                 </span>
                 <span className="text-xs font-bold text-gray-200 truncate">{meta.title}</span>
@@ -304,10 +305,13 @@ export default function AdBannerSlot({
   }
 
   if (!viewportState.ready) {
+    const mobileH = (mobileCode ? meta.mobileHeight : meta.desktopHeight) + 22;
+    const desktopH = (desktopCode ? meta.desktopHeight : meta.mobileHeight) + 22;
     return (
       <div
         data-ad-slot={slot}
-        className={`w-full ${meta.containerMaxWidthClass} mx-auto min-h-[90px] ${className}`}
+        className={`w-full ${meta.containerMaxWidthClass} mx-auto ${className}`}
+        style={{ minHeight: `${Math.min(mobileH, desktopH)}px` }}
         aria-hidden="true"
       />
     );

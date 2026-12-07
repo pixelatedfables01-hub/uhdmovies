@@ -800,6 +800,13 @@ function mergeNonEmptySettings(base: SiteSettings, overlay: SiteSettings): SiteS
   return result;
 }
 
+export function hydrateSiteSettingsCache(initialSettings?: SiteSettings | null) {
+  if (!initialSettings || typeof initialSettings !== 'object') return;
+  if (!cachedSiteSettings) {
+    cachedSiteSettings = normalizeSiteSettingsRecord(initialSettings);
+  }
+}
+
 async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
   if (!force && cachedSiteSettings) return cachedSiteSettings;
   if (!force && siteSettingsFetchPromise) return siteSettingsFetchPromise;
@@ -879,9 +886,12 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
   return siteSettingsFetchPromise;
 }
 
-export function useSiteSettings() {
-  const [settings, setSettings] = useState<SiteSettings>(() => cachedSiteSettings || {});
-  const [loading, setLoading] = useState(!cachedSiteSettings);
+export function useSiteSettings(initialSettings?: SiteSettings | null) {
+  if (initialSettings && !cachedSiteSettings) {
+    hydrateSiteSettingsCache(initialSettings);
+  }
+  const [settings, setSettings] = useState<SiteSettings>(() => cachedSiteSettings || initialSettings || {});
+  const [loading, setLoading] = useState(!cachedSiteSettings && !initialSettings);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -1584,10 +1594,11 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
 const LIGHTWEIGHT_MEDIA_COLUMNS =
   'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres, tmdbId:subtitles->>tmdbId, trailerUrl:subtitles->>trailerUrl';
 
-export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
+export function useMediaData(pageSize = 250, options?: { defer?: boolean; onDemand?: boolean }) {
   const defer = Boolean(options?.defer);
+  const onDemand = Boolean(options?.onDemand);
   const [data, setData] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(!defer);
+  const [loading, setLoading] = useState(!defer && !onDemand);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1665,6 +1676,7 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
   );
 
   useEffect(() => {
+    if (onDemand) return;
     if (data.length > 0 && !defer) return;
     if (!defer) {
       fetchMedia(false);
@@ -1690,7 +1702,7 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageSize, defer]);
+  }, [pageSize, defer, onDemand]);
 
   const loadMore = () => {
     if (!loadingMore && hasMore) {
@@ -1698,9 +1710,15 @@ export function useMediaData(pageSize = 250, options?: { defer?: boolean }) {
     }
   };
 
+  const ensureLoaded = useCallback(() => {
+    if (data.length === 0 && !loading) {
+      fetchMedia(false);
+    }
+  }, [data.length, loading, fetchMedia]);
+
   const refresh = () => fetchMedia(false);
 
-  return { data, loading, loadingMore, hasMore, error, loadMore, refresh };
+  return { data, loading, loadingMore, hasMore, error, loadMore, refresh, ensureLoaded };
 }
 
 export function useCollectionsData() {
