@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import fs from "fs";
 import path from "path";
-import { createClient } from "@supabase/supabase-js";
 
 export function getAllowedAdminEmails(): string[] {
   const defaults = [
@@ -55,37 +54,6 @@ export async function verifyAdminRequest(request: NextRequest): Promise<boolean>
         const userRecord = data?.users?.[0];
         const email = userRecord?.email?.toLowerCase();
         if (email && allowedEmails.includes(email)) {
-          return true;
-        }
-      }
-    } catch {
-      // Try Supabase auth below
-    }
-  }
-
-  // 2. Verify Supabase JWT if configured (or default project)
-  const supabaseUrl =
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    "https://haeospomrrhjhkyxyfpq.supabase.co";
-  const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhhZW9zcG9tcnJoamhreXh5ZnBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3Mjg5MDgsImV4cCI6MjA5ODMwNDkwOH0.h_RbTvPwJNHQSXtF10gepz_rilykisKPdHgqnrzb2aU";
-
-  if (supabaseUrl && supabaseKey) {
-    try {
-      const sb = createClient(supabaseUrl, supabaseKey);
-      const { data, error } = await sb.auth.getUser(token);
-      if (!error && data?.user) {
-        const u = data.user;
-        const email = u.email?.toLowerCase();
-        if (
-          u.app_metadata?.role === "admin" ||
-          u.app_metadata?.is_admin === true ||
-          u.user_metadata?.role === "admin" ||
-          (email && allowedEmails.includes(email))
-        ) {
           return true;
         }
       }

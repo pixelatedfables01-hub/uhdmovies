@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { MediaCollection } from '../types';
-import { getFirestoreDbLazy, supabase } from '../firebase';
+import { supabase, isUsingCustomSupabaseEnv } from '../firebase';
 
 export const DEFAULT_COLLECTIONS: MediaCollection[] = [
   {
@@ -136,7 +136,7 @@ export function useCollections() {
     let remoteCollections: MediaCollection[] = [];
 
     // 1. Primary source: Supabase `collections` table
-    if (supabase) {
+    if (isUsingCustomSupabaseEnv) {
       try {
         const { data, error: sbError } = await supabase
           .from('collections')
@@ -150,26 +150,6 @@ export function useCollections() {
         }
       } catch (err: any) {
         setError(err?.message || 'Failed to connect to Supabase collections');
-      }
-    }
-
-    // 2. Fallback: Firestore if Supabase had no rows
-    if (remoteCollections.length === 0) {
-      try {
-        const [dbInstance, { collection, getDocs }] = await Promise.all([
-          getFirestoreDbLazy(),
-          import('firebase/firestore'),
-        ]);
-        const colRef = collection(dbInstance, 'collections');
-        const snap = await getDocs(colRef);
-        if (!snap.empty) {
-          remoteCollections = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as any),
-          })) as MediaCollection[];
-        }
-      } catch (_) {
-        // Ignore Firestore fallback errors
       }
     }
 
@@ -208,7 +188,13 @@ export function useCollections() {
       updatedAt: new Date().toISOString(),
     };
 
-    // Persist directly to Supabase first
+    if (!isUsingCustomSupabaseEnv) {
+      throw new Error(
+        'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to save collections.'
+      );
+    }
+
+    // Persist directly to Supabase
     const { error: sbError } = await supabase.from('collections').upsert({
       id: record.id,
       title: record.title,
@@ -237,33 +223,16 @@ export function useCollections() {
       return updated;
     });
 
-    // Optional mirror to Firestore (non-blocking)
-    try {
-      const [dbInstance, { doc, setDoc }] = await Promise.all([
-        getFirestoreDbLazy(),
-        import('firebase/firestore'),
-      ]);
-      await setDoc(
-        doc(dbInstance, 'collections', id),
-        {
-          title: record.title,
-          slug: record.slug,
-          description: record.description,
-          backdropUrl: record.backdropUrl,
-          posterUrl: record.posterUrl,
-          category: record.category,
-          featured: record.featured,
-          itemIds: record.itemIds,
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
-    } catch (_) {}
-
     return record;
   };
 
   const deleteCollection = async (id: string) => {
+    if (!isUsingCustomSupabaseEnv) {
+      throw new Error(
+        'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to delete collections.'
+      );
+    }
+
     const { error: sbError } = await supabase.from('collections').delete().eq('id', id);
     if (sbError) {
       throw new Error(`Supabase collections delete failed: ${sbError.message}`);
@@ -274,14 +243,6 @@ export function useCollections() {
       saveStoredCollections(updated);
       return updated;
     });
-
-    try {
-      const [dbInstance, { doc, deleteDoc }] = await Promise.all([
-        getFirestoreDbLazy(),
-        import('firebase/firestore'),
-      ]);
-      await deleteDoc(doc(dbInstance, 'collections', id));
-    } catch (_) {}
   };
 
   return {

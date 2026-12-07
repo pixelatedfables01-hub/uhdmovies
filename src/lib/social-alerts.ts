@@ -1,6 +1,6 @@
 'use client';
 
-import { getCurrentFirebaseUser, getFirebaseAuthLazy, supabase } from '../firebase';
+import { getCurrentFirebaseUser, getFirebaseAuthLazy } from '../firebase';
 
 export interface SocialAlertConfig {
   siteBaseUrl: string;
@@ -97,17 +97,6 @@ async function getAdminAuthToken(): Promise<string | null> {
     }
     if (fbUser) {
       return await fbUser.getIdToken();
-    }
-  } catch {
-    // Fallback to Supabase session
-  }
-
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      return session.access_token;
     }
   } catch {
     // ignore

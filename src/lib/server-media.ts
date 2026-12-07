@@ -3,38 +3,8 @@ import path from "path";
 import dns from "dns";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { initializeApp, getApps, getApp } from "firebase/app";
-import {
-  getFirestore,
-  collection,
-  getDocs,
-  doc,
-  getDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  Firestore,
-} from "firebase/firestore";
 import { createClient } from "@supabase/supabase-js";
 import type { MediaItem } from "@/types";
-
-let cachedDb: Firestore | null = null;
-
-export function getServerFirestore(): Firestore | null {
-  if (cachedDb) return cachedDb;
-  const configPath = path.resolve(process.cwd(), "firebase-applet-config.json");
-  if (!fs.existsSync(configPath)) return null;
-  try {
-    const firebaseConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-    cachedDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-    return cachedDb;
-  } catch (err) {
-    console.error("Failed to initialize server Firestore:", err);
-    return null;
-  }
-}
 
 let supabaseUnhealthyUntil = 0;
 
@@ -298,50 +268,10 @@ const fetchMediaItemCached = unstable_cache(
       }
     }
 
-    // 2. Firestore lookup
-    const db = getServerFirestore();
-    if (db) {
-      try {
-        if (idOrSlug.length === 20) {
-          const docRef = doc(db, "media", idOrSlug);
-          const docSnap = await Promise.race([
-            getDoc(docRef),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-          ]);
-          if (docSnap && docSnap.exists()) {
-            return serializeFirestoreMediaForServer(docSnap.id, docSnap.data());
-          }
-        }
-        const slugQuery = query(
-          collection(db, "media"),
-          where("slug", "==", idOrSlug),
-          limit(1)
-        );
-        const slugSnap = await Promise.race([
-          getDocs(slugQuery),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-        ]);
-        if (slugSnap && !slugSnap.empty) {
-          return serializeFirestoreMediaForServer(slugSnap.docs[0].id, slugSnap.docs[0].data());
-        }
-        if (idOrSlug.length !== 20) {
-          const idSnap = await Promise.race([
-            getDoc(doc(db, "media", idOrSlug)),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-          ]);
-          if (idSnap && idSnap.exists()) {
-            return serializeFirestoreMediaForServer(idSnap.id, idSnap.data());
-          }
-        }
-      } catch (err) {
-        console.error("Server Firestore fetchMediaItemForSEO error:", err);
-      }
-    }
-
     return null;
   },
-  ["watch-media-item-v1"],
-  { revalidate: 60, tags: ["media-catalog"] }
+  ["watch-media-item-v3"],
+  { revalidate: 600, tags: ["media-catalog"] }
 );
 
 export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
@@ -349,7 +279,6 @@ export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<Medi
 });
 
 export async function fetchCollectionForSEO(slugOrId: string): Promise<any | null> {
-  // 1. Check Supabase collections table only when custom Supabase env is configured
   if (hasCustomServerSupabaseEnv()) {
     const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
       supabase.from("collections").select("*").eq("slug", slugOrId).maybeSingle()
@@ -389,23 +318,6 @@ export async function fetchCollectionForSEO(slugOrId: string): Promise<any | nul
     }
   }
 
-  // 2. Fallback to Firestore
-  const db = getServerFirestore();
-  if (db) {
-    try {
-      const slugQuery = query(
-        collection(db, "collections"),
-        where("slug", "==", slugOrId),
-        limit(1)
-      );
-      const slugSnap = await getDocs(slugQuery);
-      if (!slugSnap.empty) {
-        return { id: slugSnap.docs[0].id, ...slugSnap.docs[0].data() };
-      }
-    } catch (err) {
-      console.error("Server Firestore fetchCollectionForSEO error:", err);
-    }
-  }
   return null;
 }
 
@@ -492,153 +404,7 @@ function compareServerMediaDesc(a: MediaItem, b: MediaItem): number {
   return getServerCreatedTimestamp(b.createdAt) - getServerCreatedTimestamp(a.createdAt);
 }
 
-async function getLatestFirestoreMediaDocs(db: Firestore, limitCount: number) {
-  try {
-    const orderedSnap = await Promise.race([
-      getDocs(query(collection(db, "media"), orderBy("createdAt", "desc"), limit(limitCount))),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
-    ]);
-    if (orderedSnap && !orderedSnap.empty) {
-      return orderedSnap;
-    }
-  } catch {
-    // Fallback to unordered query if createdAt index/data isn't available
-  }
-
-  return Promise.race([
-    getDocs(query(collection(db, "media"), limit(limitCount))),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
-  ]);
-}
-
-async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
-  const items: MediaItem[] = [];
-
-  if (hasCustomServerSupabaseEnv()) {
-    const result: any = await runSupabaseWithTimeout(
-      async (supabase) =>
-        supabase
-          .from("media")
-          .select("id, title, type, image_url, rating, year, quality, custom_slug, featured, trending, created_at")
-          .order("created_at", { ascending: false })
-          .limit(60),
-      900
-    );
-    if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
-      for (const row of result.data) {
-        const mapped = toSummaryMediaItem(row);
-        if (mapped.status !== "Draft" && mapped.imageUrl) {
-          items.push(mapped);
-        }
-      }
-    }
-  }
-
-  if (items.length === 0) {
-    const db = getServerFirestore();
-    if (db) {
-      try {
-        const snap = await getLatestFirestoreMediaDocs(db, 60);
-        if (snap) {
-          snap.forEach((docSnapshot) => {
-            const mapped = toSummaryMediaItem({ id: docSnapshot.id, ...docSnapshot.data() });
-            if (mapped.status !== "Draft" && mapped.imageUrl) {
-              items.push(mapped);
-            }
-          });
-        }
-      } catch {
-        // Ignore server fallback errors
-      }
-    }
-  }
-
-  return items
-    .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
-    .slice(0, 12);
-}
-
-export const fetchHomeTrendingMedia = unstable_cache(
-  fetchHomeTrendingMediaUncached,
-  ["home-trending-media-v3"],
-  { revalidate: 60, tags: ["media-catalog"] }
-);
-
-async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
-  const items: MediaItem[] = [];
-
-  if (hasCustomServerSupabaseEnv()) {
-    const result: any = await runSupabaseWithTimeout(async (supabase) => {
-      let q = supabase
-        .from("media")
-        .select(
-          "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
-        )
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (typeFilter === "MOVIE") {
-        q = q.eq("type", "MOVIE");
-      }
-      return q;
-    }, 900);
-
-    if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
-      for (const row of result.data) {
-        const mapped = toSummaryMediaItem(row);
-        if (mapped.status === "Draft") continue;
-        if (typeFilter && mapped.type !== typeFilter) continue;
-        items.push(mapped);
-      }
-    }
-  }
-
-  if (items.length === 0) {
-    const db = getServerFirestore();
-    if (db) {
-      try {
-        const snap = await getLatestFirestoreMediaDocs(db, 120);
-        if (snap) {
-          snap.forEach((docSnapshot) => {
-            const mapped = toSummaryMediaItem({ id: docSnapshot.id, ...docSnapshot.data() });
-            if (mapped.status === "Draft") return;
-            if (typeFilter && mapped.type !== typeFilter) return;
-            items.push(mapped);
-          });
-        }
-      } catch {
-        // Ignore server fallback errors
-      }
-    }
-  }
-
-  return items.sort(compareServerMediaDesc).slice(0, 48);
-}
-
-const fetchCatalogAllCached = unstable_cache(
-  () => fetchCatalogInitialMediaUncached(),
-  ["catalog-initial-all-v3"],
-  { revalidate: 60, tags: ["media-catalog"] }
-);
-
-const fetchCatalogMoviesCached = unstable_cache(
-  () => fetchCatalogInitialMediaUncached("MOVIE"),
-  ["catalog-initial-movie-v3"],
-  { revalidate: 60, tags: ["media-catalog"] }
-);
-
-const fetchCatalogTvCached = unstable_cache(
-  () => fetchCatalogInitialMediaUncached("TV"),
-  ["catalog-initial-tv-v3"],
-  { revalidate: 60, tags: ["media-catalog"] }
-);
-
-export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
-  if (typeFilter === "MOVIE") return fetchCatalogMoviesCached();
-  if (typeFilter === "TV") return fetchCatalogTvCached();
-  return fetchCatalogAllCached();
-}
-
-const fetchRelatedPoolCached = unstable_cache(
+const fetchSharedMediaPoolCached = unstable_cache(
   async (): Promise<MediaItem[]> => {
     const items: MediaItem[] = [];
 
@@ -648,10 +414,10 @@ const fetchRelatedPoolCached = unstable_cache(
           supabase
             .from("media")
             .select(
-              "id, title, type, image_url, rating, year, quality, genre, custom_slug, featured, trending, created_at, duration:subtitles->>duration, itemStatus:subtitles->>status, itemGenres:subtitles->genres"
+              "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
             )
             .order("created_at", { ascending: false })
-            .limit(60),
+            .limit(80),
         900
       );
       if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
@@ -664,28 +430,29 @@ const fetchRelatedPoolCached = unstable_cache(
       }
     }
 
-    if (items.length === 0) {
-      const db = getServerFirestore();
-      if (!db) return [];
-      try {
-        const snap = await getLatestFirestoreMediaDocs(db, 60);
-        if (!snap) return [];
-        snap.forEach((docSnap) => {
-          const mapped = toSummaryMediaItem({ id: docSnap.id, ...docSnap.data() });
-          if (mapped.status !== "Draft") {
-            items.push(mapped);
-          }
-        });
-      } catch {
-        return [];
-      }
-    }
-
-    return items;
+    return items.sort(compareServerMediaDesc);
   },
-  ["related-pool-v3"],
-  { revalidate: 60, tags: ["media-catalog"] }
+  ["shared-media-pool-v2"],
+  { revalidate: 600, tags: ["media-catalog"] }
 );
+
+export async function fetchHomeTrendingMedia(): Promise<MediaItem[]> {
+  const pool = await fetchSharedMediaPoolCached();
+  return pool
+    .filter((m) => Boolean(m.imageUrl))
+    .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
+    .slice(0, 12);
+}
+
+export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
+  const pool = await fetchSharedMediaPoolCached();
+  const filtered = typeFilter ? pool.filter((m) => m.type === typeFilter) : pool;
+  return filtered.slice(0, 48);
+}
+
+async function fetchRelatedPoolCached(): Promise<MediaItem[]> {
+  return fetchSharedMediaPoolCached();
+}
 
 function normalizeGenreSet(genreInput: string | string[]): Set<string> {
   const rawList = Array.isArray(genreInput) ? genreInput : [genreInput];
@@ -760,48 +527,74 @@ export const fetchSiteSettingsForServer = unstable_cache(
       // ignore
     }
 
-    let fsSettings: Record<string, any> = {};
-    const db = getServerFirestore();
-    if (db) {
-      try {
-        const snap = await Promise.race([
-          getDoc(doc(db, "settings", "global")),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
-        ]);
-        if (snap && snap.exists()) {
-          fsSettings = snap.data() || {};
+    let sbSettings: Record<string, any> = {};
+    if (hasCustomServerSupabaseEnv()) {
+      const sbRes: any = await runSupabaseWithTimeout(
+        async (supabase) =>
+          supabase.from("settings").select("*").in("id", ["global", "global_extended_v1"]),
+        900
+      );
+      if (sbRes?.data && Array.isArray(sbRes.data)) {
+        const globalRow = sbRes.data.find((r: any) => r.id === "global");
+        const extendedRow = sbRes.data.find((r: any) => r.id === "global_extended_v1");
+        if (globalRow) {
+          sbSettings = {
+            adDirectLink: globalRow.ad_direct_link || "",
+            telegramLink: globalRow.telegram_link || "",
+            discordLink: globalRow.discord_link || "",
+            facebookLink: globalRow.facebook_link || "",
+            adBannerHeader: globalRow.ad_banner_header || "",
+            adBannerHeaderMobile: globalRow.ad_banner_header_mobile || "",
+            adBannerWatchTop: globalRow.ad_banner_watch_top || "",
+            adBannerWatchTopMobile: globalRow.ad_banner_watch_top_mobile || "",
+            adBannerWatchBottom: globalRow.ad_banner_watch_bottom || "",
+            adBannerWatchBottomMobile: globalRow.ad_banner_watch_bottom_mobile || "",
+            adBannerInFeed: globalRow.ad_banner_in_feed || "",
+            adBannerInFeedMobile: globalRow.ad_banner_in_feed_mobile || "",
+            adBannerFooter: globalRow.ad_banner_footer || "",
+            adBannerFooterMobile: globalRow.ad_banner_footer_mobile || "",
+            showAdPlaceholders: globalRow.show_ad_placeholders,
+          };
         }
-      } catch {
-        // ignore
+        if (
+          extendedRow &&
+          typeof extendedRow.ad_direct_link === "string" &&
+          extendedRow.ad_direct_link.trim().startsWith("{")
+        ) {
+          try {
+            const parsed = JSON.parse(extendedRow.ad_direct_link);
+            sbSettings = { ...sbSettings, ...parsed };
+          } catch {}
+        }
       }
     }
 
     const merged = {
-      adDirectLink: fileSettings.adDirectLink || fsSettings.adDirectLink || "",
-      telegramLink: fileSettings.telegramLink || fsSettings.telegramLink || "",
-      discordLink: fileSettings.discordLink || fsSettings.discordLink || "",
-      facebookLink: fileSettings.facebookLink || fsSettings.facebookLink || "",
-      adBannerHeader: fileSettings.adBannerHeader || fsSettings.adBannerHeader || "",
-      adBannerHeaderMobile: fileSettings.adBannerHeaderMobile || fsSettings.adBannerHeaderMobile || "",
-      adBannerWatchTop: fileSettings.adBannerWatchTop || fsSettings.adBannerWatchTop || "",
-      adBannerWatchTopMobile: fileSettings.adBannerWatchTopMobile || fsSettings.adBannerWatchTopMobile || "",
-      adBannerWatchBottom: fileSettings.adBannerWatchBottom || fsSettings.adBannerWatchBottom || "",
-      adBannerWatchBottomMobile: fileSettings.adBannerWatchBottomMobile || fsSettings.adBannerWatchBottomMobile || "",
-      adBannerInFeed: fileSettings.adBannerInFeed || fsSettings.adBannerInFeed || "",
-      adBannerInFeedMobile: fileSettings.adBannerInFeedMobile || fsSettings.adBannerInFeedMobile || "",
-      adBannerFooter: fileSettings.adBannerFooter || fsSettings.adBannerFooter || "",
-      adBannerFooterMobile: fileSettings.adBannerFooterMobile || fsSettings.adBannerFooterMobile || "",
+      adDirectLink: fileSettings.adDirectLink || sbSettings.adDirectLink || "",
+      telegramLink: fileSettings.telegramLink || sbSettings.telegramLink || "",
+      discordLink: fileSettings.discordLink || sbSettings.discordLink || "",
+      facebookLink: fileSettings.facebookLink || sbSettings.facebookLink || "",
+      adBannerHeader: fileSettings.adBannerHeader || sbSettings.adBannerHeader || "",
+      adBannerHeaderMobile: fileSettings.adBannerHeaderMobile || sbSettings.adBannerHeaderMobile || "",
+      adBannerWatchTop: fileSettings.adBannerWatchTop || sbSettings.adBannerWatchTop || "",
+      adBannerWatchTopMobile: fileSettings.adBannerWatchTopMobile || sbSettings.adBannerWatchTopMobile || "",
+      adBannerWatchBottom: fileSettings.adBannerWatchBottom || sbSettings.adBannerWatchBottom || "",
+      adBannerWatchBottomMobile: fileSettings.adBannerWatchBottomMobile || sbSettings.adBannerWatchBottomMobile || "",
+      adBannerInFeed: fileSettings.adBannerInFeed || sbSettings.adBannerInFeed || "",
+      adBannerInFeedMobile: fileSettings.adBannerInFeedMobile || sbSettings.adBannerInFeedMobile || "",
+      adBannerFooter: fileSettings.adBannerFooter || sbSettings.adBannerFooter || "",
+      adBannerFooterMobile: fileSettings.adBannerFooterMobile || sbSettings.adBannerFooterMobile || "",
       showAdPlaceholders:
         typeof fileSettings.showAdPlaceholders === "boolean" && fileSettings.updatedAt > 0
           ? fileSettings.showAdPlaceholders
-          : typeof fsSettings.showAdPlaceholders === "boolean"
-            ? fsSettings.showAdPlaceholders
+          : typeof sbSettings.showAdPlaceholders === "boolean"
+            ? sbSettings.showAdPlaceholders
             : true,
       updatedAt: typeof fileSettings.updatedAt === "number" ? fileSettings.updatedAt : 0,
     };
 
     return merged;
   },
-  ["server-site-settings-v1"],
-  { revalidate: 60 }
+  ["server-site-settings-v3"],
+  { revalidate: 600 }
 );

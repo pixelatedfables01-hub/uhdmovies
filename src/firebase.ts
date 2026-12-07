@@ -3,12 +3,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { FirebaseApp } from 'firebase/app';
-import type { Firestore, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import { MediaItem, BlogPost, MovieCollection } from './types';
 
 let firebaseAppPromise: Promise<FirebaseApp> | null = null;
-let firestoreDbPromise: Promise<Firestore> | null = null;
 let firebaseAuthPromise: Promise<Auth> | null = null;
 let cachedFirebaseAuth: Auth | null = null;
 let cachedFirebaseUser: FirebaseUser | null = null;
@@ -59,30 +57,10 @@ type MediaMutationEvent =
 
 const recentlyDeletedMediaIds = new Set<string>();
 const mediaMutationSubscribers = new Set<(event: MediaMutationEvent) => void>();
-let firestoreWriteFallbackFlag = false;
 let revalidateTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function isMediaRecentlyDeleted(id?: string): boolean {
   return Boolean(id && recentlyDeletedMediaIds.has(id));
-}
-
-function markFirestoreFallbackActive() {
-  firestoreWriteFallbackFlag = true;
-  if (typeof window !== 'undefined') {
-    try {
-      sessionStorage.setItem('mz_fs_fallback_active', '1');
-    } catch {}
-  }
-}
-
-function isFirestoreFallbackActive(): boolean {
-  if (firestoreWriteFallbackFlag) return true;
-  if (typeof window !== 'undefined') {
-    try {
-      return sessionStorage.getItem('mz_fs_fallback_active') === '1';
-    } catch {}
-  }
-  return false;
 }
 
 function broadcastMediaMutation(event: MediaMutationEvent) {
@@ -128,31 +106,6 @@ export async function getFirebaseAppLazy(): Promise<FirebaseApp> {
   return firebaseAppPromise;
 }
 
-let firestoreConnectionChecked = false;
-
-export async function getFirestoreDbLazy(): Promise<Firestore> {
-  if (!firestoreDbPromise) {
-    firestoreDbPromise = (async () => {
-      const [app, { getFirestore, doc, getDocFromServer }, configMod] = await Promise.all([
-        getFirebaseAppLazy(),
-        import('firebase/firestore'),
-        import('../firebase-applet-config.json'),
-      ]);
-      const dbInstance = getFirestore(app, configMod.default.firestoreDatabaseId);
-      if (!firestoreConnectionChecked && typeof window !== 'undefined') {
-        firestoreConnectionChecked = true;
-        getDocFromServer(doc(dbInstance, 'test', 'connection')).catch((error: unknown) => {
-          if (error instanceof Error && error.message.includes('the client is offline')) {
-            console.error('Please check your Firebase configuration.');
-          }
-        });
-      }
-      return dbInstance;
-    })();
-  }
-  return firestoreDbPromise;
-}
-
 export async function getFirebaseAuthLazy(): Promise<Auth> {
   if (!firebaseAuthPromise) {
     firebaseAuthPromise = (async () => {
@@ -190,61 +143,12 @@ export function hasLikelyAuthSession(): boolean {
     if (localStorage.getItem('moviezen_has_auth') === '1') return true;
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key.startsWith('sb-') || key.startsWith('firebase:authUser'))) {
+      if (key && key.startsWith('firebase:authUser')) {
         return true;
       }
     }
   } catch {}
   return false;
-}
-
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
-
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const currentUser = getCurrentFirebaseUser();
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: currentUser?.uid,
-      email: currentUser?.email,
-      emailVerified: currentUser?.emailVerified,
-      isAnonymous: currentUser?.isAnonymous,
-      tenantId: currentUser?.tenantId,
-      providerInfo:
-        currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
 }
 
 const envSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -267,11 +171,25 @@ export const supabaseProjectHost = (() => {
   }
 })();
 
+const SUPABASE_CONFIG_ERROR =
+  'Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your environment variables.';
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-export const auth = supabase.auth;
 export const db = supabase; // Exported for compatibility
 export const storage = supabase.storage;
+
+async function getFirebaseUidAsync(): Promise<string | null> {
+  const cached = getCurrentFirebaseUser()?.uid;
+  if (cached) return cached;
+  if (typeof window === 'undefined') return null;
+  try {
+    const auth = await getFirebaseAuthLazy();
+    return auth.currentUser?.uid || null;
+  } catch {
+    return null;
+  }
+}
 
 export interface SupabaseResourceStatus {
   name: string;
@@ -291,6 +209,20 @@ export interface SupabaseDiagnostics {
 export async function testSupabaseConnection(): Promise<SupabaseDiagnostics> {
   const tables = ['media', 'collections', 'reports', 'settings'] as const;
   const resources: SupabaseResourceStatus[] = [];
+
+  if (!hasReachableSupabaseConfig) {
+    for (const table of tables) {
+      resources.push({ name: table, ok: false, error: SUPABASE_CONFIG_ERROR });
+    }
+    resources.push({ name: 'storage:files', ok: false, error: SUPABASE_CONFIG_ERROR });
+    return {
+      connected: false,
+      host: supabaseProjectHost,
+      usingCustomEnv: isUsingCustomSupabaseEnv,
+      checkedAt: new Date().toISOString(),
+      resources,
+    };
+  }
 
   for (const table of tables) {
     try {
@@ -352,13 +284,12 @@ export async function testSupabaseConnection(): Promise<SupabaseDiagnostics> {
 }
 
 export async function saveFormSubmission(usernameOrEmail: string) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  if (!hasReachableSupabaseConfig) return false;
+  const userId = await getFirebaseUidAsync();
   const { error } = await supabase.from('submissions').insert({
     id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     username_or_email: usernameOrEmail,
-    user_id: session?.user?.id || null,
+    user_id: userId,
   });
   if (error) {
     console.warn('Supabase saveFormSubmission warning:', error.message);
@@ -367,10 +298,8 @@ export async function saveFormSubmission(usernameOrEmail: string) {
 }
 
 export async function saveReport(mediaItemId: string, reason: string, details?: string) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid || 'anonymous';
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
+  const userId = (await getFirebaseUidAsync()) || 'anonymous';
 
   const { error } = await supabase.from('reports').insert({
     id: `report_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
@@ -385,11 +314,9 @@ export async function saveReport(mediaItemId: string, reason: string, details?: 
 }
 
 export async function saveToWatchlist(mediaItemId: string) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
+  const userId = await getFirebaseUidAsync();
   if (!userId) throw new Error('User must be authenticated to add to watchlist');
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
 
   const { error } = await supabase.from('watchlist').upsert({
     id: `wl_${userId}_${mediaItemId}`,
@@ -401,11 +328,9 @@ export async function saveToWatchlist(mediaItemId: string) {
 }
 
 export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
+  const userId = await getFirebaseUidAsync();
   if (!userId) throw new Error('User must be authenticated to favorite an item');
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
 
@@ -425,10 +350,8 @@ export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) 
 }
 
 export async function checkIsFavorite(mediaItemId: string) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const userId = session?.user?.id || getCurrentFirebaseUser()?.uid;
+  if (!hasReachableSupabaseConfig) return false;
+  const userId = await getFirebaseUidAsync();
   if (!userId) return false;
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
@@ -437,34 +360,19 @@ export async function checkIsFavorite(mediaItemId: string) {
 }
 
 export async function fetchFavoriteIds(userId?: string | null): Promise<Set<string>> {
-  const activeUserId =
-    userId ||
-    getCurrentFirebaseUser()?.uid ||
-    (hasReachableSupabaseConfig ? (await supabase.auth.getSession()).data.session?.user?.id : undefined);
+  if (!hasReachableSupabaseConfig) return new Set();
+  const activeUserId = userId || (await getFirebaseUidAsync());
   if (!activeUserId) return new Set();
-  if (hasReachableSupabaseConfig) {
-    try {
-      const { data, error } = await supabase
-        .from('favorites')
-        .select('media_item_id')
-        .eq('user_id', activeUserId);
-      if (!error && data) {
-        return new Set(data.map((row: any) => String(row.media_item_id)));
-      }
-    } catch {}
-  }
   try {
-    const [dbInstance, { collection, getDocs, query, where }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const snap = await getDocs(
-      query(collection(dbInstance, 'favorites'), where('userId', '==', activeUserId))
-    );
-    return new Set(snap.docs.map((d) => String(d.data().mediaItemId)));
-  } catch {
-    return new Set();
-  }
+    const { data, error } = await supabase
+      .from('favorites')
+      .select('media_item_id')
+      .eq('user_id', activeUserId);
+    if (!error && data) {
+      return new Set(data.map((row: any) => String(row.media_item_id)));
+    }
+  } catch {}
+  return new Set();
 }
 
 function stripUndefinedDeep<T>(value: T): T {
@@ -548,7 +456,7 @@ function stripOptionalSupabaseColumns(payload: Record<string, any>): Record<stri
   return next;
 }
 
-function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampVal?: any) {
+function buildLocalMediaItem(id: string, mediaData: any, createdAt?: any): MediaItem {
   const derivedYear =
     mediaData.year ||
     (typeof mediaData.releaseDate === 'string' && mediaData.releaseDate.length >= 4
@@ -557,7 +465,7 @@ function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampV
   const genresList = Array.isArray(mediaData.genres) ? mediaData.genres.filter(Boolean) : [];
   const primaryGenre = String(mediaData.genre || genresList[0] || '').slice(0, 50);
 
-  const payload: Record<string, any> = {
+  return {
     id,
     title: String(mediaData.title || 'Untitled').slice(0, 200),
     type: mediaData.type === 'TV' || mediaData.type === 'TV_SHOW' ? 'TV' : 'MOVIE',
@@ -576,11 +484,10 @@ function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampV
     genres: genresList,
     country: String(mediaData.country || '').slice(0, 50),
     network: String(mediaData.network || '').slice(0, 50),
-    language: String(mediaData.language || ''),
     description: String(mediaData.description || '').slice(0, 5000),
     duration: String(mediaData.duration || ''),
     cast: Array.isArray(mediaData.cast) ? mediaData.cast.slice(0, 100) : [],
-    seasons: Array.isArray(mediaData.seasons) ? mediaData.seasons.slice(0, 50) : [],
+    seasons: Array.isArray(mediaData.seasons) ? stripUndefinedDeep(mediaData.seasons.slice(0, 50)) : [],
     featured: Boolean(mediaData.featured),
     trending: Boolean(mediaData.trending),
     isUpcoming: Boolean(mediaData.isUpcoming),
@@ -588,18 +495,14 @@ function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampV
     slug: String(mediaData.slug || ''),
     seoTitle: String(mediaData.seoTitle || ''),
     metaDescription: String(mediaData.metaDescription || ''),
-    keywords: Array.isArray(mediaData.keywords) ? mediaData.keywords : [],
+    keywords: Array.isArray(mediaData.keywords) ? mediaData.keywords : undefined,
     articleBody: String(mediaData.articleBody || ''),
     schemaMarkup: String(mediaData.schemaMarkup || ''),
-    players: mediaData.players ? stripUndefinedDeep(mediaData.players) : {},
-    downloads: mediaData.downloads ? stripUndefinedDeep(mediaData.downloads) : {},
+    players: mediaData.players ? stripUndefinedDeep(mediaData.players) : undefined,
+    downloads: mediaData.downloads ? stripUndefinedDeep(mediaData.downloads) : undefined,
+    createdAt: createdAt || mediaData.createdAt || new Date().toISOString(),
+    _isSummary: false,
   };
-
-  if (serverTimestampVal !== undefined) {
-    payload.createdAt = serverTimestampVal;
-  }
-
-  return stripUndefinedDeep(payload);
 }
 
 const sessionMediaById = new Map<string, MediaItem>();
@@ -727,60 +630,6 @@ export async function findExistingMediaItem(
     } catch {}
   }
 
-  // 3. Firestore lookup using SINGLE-FIELD queries only (no composite index required)
-  try {
-    const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-
-    if (cleanTmdb) {
-      const tmdbSnap = await getDocs(
-        query(collection(dbInstance, 'media'), where('tmdbId', '==', cleanTmdb), limit(5))
-      );
-      for (const docSnap of tmdbSnap.docs) {
-        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
-        if (item.type === normType && !isMediaRecentlyDeleted(item.id)) {
-          recordSessionMediaItems([item]);
-          return item;
-        }
-      }
-    }
-
-    if (cleanTitle) {
-      const titleSnap = await getDocs(
-        query(collection(dbInstance, 'media'), where('title', '==', cleanTitle), limit(10))
-      );
-      for (const docSnap of titleSnap.docs) {
-        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
-        const itemYear = String(item.year || '').trim().slice(0, 4);
-        if (
-          item.type === normType &&
-          !isMediaRecentlyDeleted(item.id) &&
-          (!normYear || !itemYear || itemYear === normYear)
-        ) {
-          recordSessionMediaItems([item]);
-          return item;
-        }
-      }
-    }
-
-    if (cleanSlug) {
-      const slugSnap = await getDocs(
-        query(collection(dbInstance, 'media'), where('slug', '==', cleanSlug), limit(5))
-      );
-      for (const docSnap of slugSnap.docs) {
-        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
-        if (item.type === normType && !isMediaRecentlyDeleted(item.id)) {
-          recordSessionMediaItems([item]);
-          return item;
-        }
-      }
-    }
-  } catch (err: any) {
-    console.warn('findExistingMediaItem warning:', err?.message || err);
-  }
-
   return null;
 }
 
@@ -808,6 +657,10 @@ export async function saveMediaItem(
   }
 
   const runSave = async () => {
+    if (!hasReachableSupabaseConfig) {
+      throw new Error(SUPABASE_CONFIG_ERROR);
+    }
+
     const duplicateMode = options?.onDuplicate || 'throw';
     const existing = await findExistingMediaItem(
       normType,
@@ -844,67 +697,35 @@ export async function saveMediaItem(
 
     clearMediaClientCache();
     const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const payload = buildSupabaseMediaPayload(mediaData);
 
-    if (hasReachableSupabaseConfig) {
-      try {
-        const payload = buildSupabaseMediaPayload(mediaData);
-        let { data, error } = await supabase
-          .from('media')
-          .insert({ id: mediaId, ...payload })
-          .select()
-          .single();
+    let { data, error } = await supabase
+      .from('media')
+      .insert({ id: mediaId, ...payload })
+      .select()
+      .single();
 
-        if (error && isMissingColumnError(error)) {
-          const retry = await supabase
-            .from('media')
-            .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
-            .select()
-            .single();
-          data = retry.data;
-          error = retry.error;
-        }
-
-        if (!error) {
-          const saved = data
-            ? mapSupabaseMedia(data)
-            : mapFirestoreMedia(mediaId, {
-                ...buildFirestoreMediaPayload(mediaData, mediaId),
-                createdAt: new Date().toISOString(),
-              });
-          recordSessionMediaItems([saved]);
-          broadcastMediaMutation({ type: 'upsert', item: saved });
-          triggerMediaCatalogRevalidation();
-          return saved;
-        }
-        markFirestoreFallbackActive();
-        console.warn('Supabase saveMediaItem falling back to Firestore:', error.message);
-      } catch (err: any) {
-        markFirestoreFallbackActive();
-        console.warn('Supabase saveMediaItem error, falling back to Firestore:', err?.message || err);
-      }
+    if (error && isMissingColumnError(error)) {
+      const retry = await supabase
+        .from('media')
+        .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
     }
 
-    const [dbInstance, { doc, setDoc, serverTimestamp }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId, serverTimestamp());
-    try {
-      await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload);
-      const saved = mapFirestoreMedia(mediaId, {
-        ...firestorePayload,
-        createdAt: new Date().toISOString(),
-      });
-      recordSessionMediaItems([saved]);
-      broadcastMediaMutation({ type: 'upsert', item: saved });
-      triggerMediaCatalogRevalidation();
-      return saved;
-    } catch (err: any) {
-      if (getCurrentFirebaseUser()) {
-        handleFirestoreError(err, OperationType.CREATE, `media/${mediaId}`);
-      }
-      throw err;
+    if (error) {
+      throw new Error(`Failed to save to Supabase: ${error.message}`);
     }
+
+    const saved = data
+      ? mapSupabaseMedia(data)
+      : buildLocalMediaItem(mediaId, mediaData, new Date().toISOString());
+    recordSessionMediaItems([saved]);
+    broadcastMediaMutation({ type: 'upsert', item: saved });
+    triggerMediaCatalogRevalidation();
+    return saved;
   };
 
   const promise = runSave().finally(() => {
@@ -915,89 +736,41 @@ export async function saveMediaItem(
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
+  if (!hasReachableSupabaseConfig) {
+    throw new Error(SUPABASE_CONFIG_ERROR);
+  }
   clearMediaClientCache(mediaId);
-  const localUpdatedItem = mapFirestoreMedia(mediaId, {
-    ...buildFirestoreMediaPayload(mediaData, mediaId),
-    createdAt: mediaData?.createdAt || undefined,
-  });
+  const localUpdatedItem = buildLocalMediaItem(mediaId, mediaData);
 
-  if (hasReachableSupabaseConfig) {
-    try {
-      const payload = buildSupabaseMediaPayload(mediaData);
-      let { error } = await supabase.from('media').update(payload).eq('id', mediaId);
+  const payload = buildSupabaseMediaPayload(mediaData);
+  let { error } = await supabase.from('media').update(payload).eq('id', mediaId);
 
-      if (error && isMissingColumnError(error)) {
-        const retry = await supabase
-          .from('media')
-          .update(stripOptionalSupabaseColumns(payload))
-          .eq('id', mediaId);
-        error = retry.error;
-      }
-
-      if (!error) {
-        recordSessionMediaItems([localUpdatedItem]);
-        broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
-        triggerMediaCatalogRevalidation();
-        return true;
-      }
-      markFirestoreFallbackActive();
-      console.warn('Supabase updateMediaItem falling back to Firestore:', error.message);
-    } catch (err: any) {
-      markFirestoreFallbackActive();
-      console.warn('Supabase updateMediaItem error, falling back to Firestore:', err?.message || err);
-    }
+  if (error && isMissingColumnError(error)) {
+    const retry = await supabase
+      .from('media')
+      .update(stripOptionalSupabaseColumns(payload))
+      .eq('id', mediaId);
+    error = retry.error;
   }
 
-  const [dbInstance, { doc, setDoc }] = await Promise.all([
-    getFirestoreDbLazy(),
-    import('firebase/firestore'),
-  ]);
-  const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId);
-  try {
-    await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload, { merge: true });
-    recordSessionMediaItems([localUpdatedItem]);
-    broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
-    triggerMediaCatalogRevalidation();
-    return true;
-  } catch (err: any) {
-    if (getCurrentFirebaseUser()) {
-      handleFirestoreError(err, OperationType.UPDATE, `media/${mediaId}`);
-    }
-    throw err;
+  if (error) {
+    throw new Error(`Failed to update media in Supabase: ${error.message}`);
   }
+
+  recordSessionMediaItems([localUpdatedItem]);
+  broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
+  triggerMediaCatalogRevalidation();
+  return true;
 }
 
 export async function deleteMediaItem(mediaId: string) {
-  clearMediaClientCache(mediaId);
-  let deletedFromSupabase = false;
-  if (hasReachableSupabaseConfig) {
-    try {
-      const { error } = await supabase.from('media').delete().eq('id', mediaId);
-      if (!error) {
-        deletedFromSupabase = true;
-      } else {
-        console.warn('Supabase deleteMediaItem falling back to Firestore:', error.message);
-      }
-    } catch (err: any) {
-      console.warn('Supabase deleteMediaItem error, falling back to Firestore:', err?.message || err);
-    }
+  if (!hasReachableSupabaseConfig) {
+    throw new Error(SUPABASE_CONFIG_ERROR);
   }
-
-  if (!deletedFromSupabase || isFirestoreFallbackActive()) {
-    const [dbInstance, { doc, deleteDoc }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    try {
-      await deleteDoc(doc(dbInstance, 'media', mediaId));
-    } catch (err: any) {
-      if (!deletedFromSupabase) {
-        if (getCurrentFirebaseUser()) {
-          handleFirestoreError(err, OperationType.DELETE, `media/${mediaId}`);
-        }
-        throw err;
-      }
-    }
+  clearMediaClientCache(mediaId);
+  const { error } = await supabase.from('media').delete().eq('id', mediaId);
+  if (error) {
+    throw new Error(`Failed to delete media in Supabase: ${error.message}`);
   }
 
   const deletedExisting = sessionMediaById.get(mediaId);
@@ -1015,6 +788,7 @@ export async function deleteMediaItem(mediaId: string) {
 }
 
 export async function uploadSubtitleFile(file: File): Promise<string> {
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const filePath = `subtitles/${Date.now()}_${safeName}`;
   const { error } = await supabase.storage.from('files').upload(filePath, file, { upsert: true });
@@ -1025,6 +799,7 @@ export async function uploadSubtitleFile(file: File): Promise<string> {
 }
 
 export async function uploadImageFile(file: File): Promise<string> {
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
   const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'image';
   const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
   const filePath = `images/${Date.now()}_${baseName}.${ext}`;
@@ -1054,48 +829,31 @@ export function useReportsData() {
     setLoading(true);
     setError(null);
     try {
-      if (hasReachableSupabaseConfig) {
-        const { data: rows, error: sbError } = await supabase
-          .from('reports')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (sbError) {
-          setError(sbError.message);
-        } else if (rows) {
-          setData(
-            rows.map(
-              (d) =>
-                ({
-                  id: d.id,
-                  userId: d.user_id,
-                  mediaItemId: d.media_item_id,
-                  reason: d.reason,
-                  details: d.details,
-                  status: d.status || 'pending',
-                  createdAt: d.created_at,
-                }) as Report
-            )
-          );
-        }
-      } else {
-        const [dbInstance, { collection, getDocs, query, limit }] = await Promise.all([
-          getFirestoreDbLazy(),
-          import('firebase/firestore'),
-        ]);
-        const snap = await getDocs(query(collection(dbInstance, 'reports'), limit(100)));
+      if (!hasReachableSupabaseConfig) {
+        setData([]);
+        setError(SUPABASE_CONFIG_ERROR);
+        return;
+      }
+      const { data: rows, error: sbError } = await supabase
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (sbError) {
+        setError(sbError.message);
+      } else if (rows) {
         setData(
-          snap.docs.map((docSnap) => {
-            const d = docSnap.data();
-            return {
-              id: docSnap.id,
-              userId: d.userId || '',
-              mediaItemId: d.mediaItemId || '',
-              reason: d.reason || '',
-              details: d.details || '',
-              status: d.status || 'pending',
-              createdAt: d.createdAt,
-            } as Report;
-          })
+          rows.map(
+            (d) =>
+              ({
+                id: d.id,
+                userId: d.user_id,
+                mediaItemId: d.media_item_id,
+                reason: d.reason,
+                details: d.details,
+                status: d.status || 'pending',
+                createdAt: d.created_at,
+              }) as Report
+          )
         );
       }
     } catch (err: any) {
@@ -1113,6 +871,7 @@ export function useReportsData() {
 }
 
 export async function updateReportStatus(reportId: string, status: 'pending' | 'reviewed' | 'resolved') {
+  if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
   const { error } = await supabase.from('reports').update({ status }).eq('id', reportId);
   if (error) throw error;
   return true;
@@ -1162,17 +921,6 @@ async function getActiveAuthBearerToken(): Promise<string | null> {
     }
     if (fbUser) {
       return await fbUser.getIdToken();
-    }
-  } catch {
-    // Fallback to Supabase session token below
-  }
-
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      return session.access_token;
     }
   } catch {
     // ignore
@@ -1253,27 +1001,14 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
   if (!force && siteSettingsFetchPromise) return siteSettingsFetchPromise;
 
   siteSettingsFetchPromise = (async () => {
-    const [apiResult, sbResult, fsResult] = await Promise.allSettled([
+    const [apiResult, sbResult] = await Promise.allSettled([
       typeof window !== 'undefined'
         ? fetch('/api/settings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
         : Promise.resolve(null),
       isUsingCustomSupabaseEnv
         ? supabase.from('settings').select('*').in('id', ['global', 'global_extended_v1'])
         : Promise.resolve(null),
-      (async () => {
-        const [dbInstance, { doc, getDoc }] = await Promise.all([
-          getFirestoreDbLazy(),
-          import('firebase/firestore'),
-        ]);
-        const snap = await getDoc(doc(dbInstance, 'settings', 'global'));
-        return snap.exists() ? snap.data() : null;
-      })(),
     ]);
-
-    const fsSettings: SiteSettings =
-      fsResult.status === 'fulfilled' && fsResult.value
-        ? normalizeSiteSettingsRecord(fsResult.value)
-        : {};
 
     let sbGlobalSettings: SiteSettings = {};
     let sbExtendedSettings: SiteSettings = {};
@@ -1297,8 +1032,7 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
         ? normalizeSiteSettingsRecord(apiResult.value.settings)
         : {};
 
-    // Start from Firestore + Supabase column baseline (preserving existing adDirectLink etc.)
-    let resolved = mergeNonEmptySettings(fsSettings, sbGlobalSettings);
+    let resolved = mergeNonEmptySettings({}, sbGlobalSettings);
 
     // Apply timestamped sources in chronological order so explicit clears & edits always win
     const timestampedSources = [sbExtendedSettings, apiSettings]
@@ -1409,7 +1143,6 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
 
   const updatedAt = Date.now();
   let savedToServer = false;
-  let savedToFirestore = false;
   let savedToSupabase = false;
   let lastError: any = null;
 
@@ -1438,7 +1171,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     }
   }
 
-  // 2. Save to custom Supabase project if configured
+  // 2. Save to Supabase settings table
   if (isUsingCustomSupabaseEnv) {
     try {
       const { error } = await supabase.from('settings').upsert({
@@ -1488,38 +1221,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     }
   }
 
-  // 3. Mirror to Firestore when permitted by deployed security rules
-  try {
-    const [dbInstance, { doc, setDoc }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    await setDoc(doc(dbInstance, 'settings', 'global'), firestorePayload, { merge: true });
-    savedToFirestore = true;
-  } catch (err: any) {
-    lastError = err;
-    // If legacy live rules only allow adDirectLink, keep adDirectLink synced when updating it
-    if (settings.adDirectLink !== undefined) {
-      try {
-        const [dbInstance, { doc, setDoc }] = await Promise.all([
-          getFirestoreDbLazy(),
-          import('firebase/firestore'),
-        ]);
-        await setDoc(
-          doc(dbInstance, 'settings', 'global'),
-          { adDirectLink: firestorePayload.adDirectLink },
-          { merge: true }
-        );
-      } catch {
-        // ignore fallback rejection
-      }
-    }
-    if (!savedToServer && !savedToSupabase && getCurrentFirebaseUser()) {
-      handleFirestoreError(err, OperationType.WRITE, 'settings/global');
-    }
-  }
-
-  if (!savedToServer && !savedToFirestore && !savedToSupabase) {
+  if (!savedToServer && !savedToSupabase) {
     throw lastError || new Error('Failed to save settings. Please ensure you are signed in as an admin.');
   }
 
@@ -1556,21 +1258,8 @@ async function fetchMediaByIdUncached(id: string): Promise<MediaItem | null> {
       const { data } = await supabase.from('media').select('*').eq('id', id).maybeSingle();
       if (data) return mapSupabaseMedia(data);
     } catch (err) {
-      console.warn('Supabase getMediaById fallback:', err);
+      console.warn('Supabase getMediaById error:', err);
     }
-  }
-
-  try {
-    const [dbInstance, { doc, getDoc }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const snap = await getDoc(doc(dbInstance, 'media', id));
-    if (snap.exists()) {
-      return mapFirestoreMedia(snap.id, snap.data());
-    }
-  } catch (err) {
-    console.warn('Firestore getMediaById fallback:', err);
   }
 
   return null;
@@ -1614,28 +1303,8 @@ async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null>
       const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
       if (data) return mapSupabaseMedia(data);
     } catch (err) {
-      console.warn('Supabase getMediaBySlug fallback:', err);
+      console.warn('Supabase getMediaBySlug error:', err);
     }
-  }
-
-  try {
-    const [dbInstance, { collection, doc, getDoc, getDocs, query, where, limit }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const slugSnap = await getDocs(
-      query(collection(dbInstance, 'media'), where('slug', '==', slug), limit(1))
-    );
-    if (!slugSnap.empty) {
-      const firstDoc = slugSnap.docs[0];
-      return mapFirestoreMedia(firstDoc.id, firstDoc.data());
-    }
-    const idSnap = await getDoc(doc(dbInstance, 'media', slug));
-    if (idSnap.exists()) {
-      return mapFirestoreMedia(idSnap.id, idSnap.data());
-    }
-  } catch (err) {
-    console.warn('Firestore getMediaBySlug fallback:', err);
   }
 
   if (WP_API_URL) {
@@ -1767,29 +1436,7 @@ export async function getRelatedMedia(
           .limit(60);
         pool = (data || []).map(mapSupabaseMedia);
       } catch (err) {
-        console.warn('Supabase getRelatedMedia fallback:', err);
-      }
-    }
-
-    if (pool.length === 0) {
-      try {
-        const [dbInstance, { collection, getDocs, query, orderBy, limit }] = await Promise.all([
-          getFirestoreDbLazy(),
-          import('firebase/firestore'),
-        ]);
-        let snap = null as Awaited<ReturnType<typeof getDocs>> | null;
-        try {
-          const ordered = await getDocs(
-            query(collection(dbInstance, 'media'), orderBy('createdAt', 'desc'), limit(60))
-          );
-          if (!ordered.empty) snap = ordered;
-        } catch {}
-        if (!snap) {
-          snap = await getDocs(query(collection(dbInstance, 'media'), limit(60)));
-        }
-        pool = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
-      } catch (err) {
-        console.warn('Firestore getRelatedMedia fallback:', err);
+        console.warn('Supabase getRelatedMedia error:', err);
       }
     }
 
@@ -1881,26 +1528,6 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
     } catch {}
   }
 
-  if (sbItems.length === 0) {
-    try {
-      const [dbInstance, { collection, getDocs, query, orderBy, limit }] = await Promise.all([
-        getFirestoreDbLazy(),
-        import('firebase/firestore'),
-      ]);
-      let snap = null;
-      try {
-        const ordered = await getDocs(
-          query(collection(dbInstance, 'media'), orderBy('createdAt', 'desc'), limit(120))
-        );
-        if (!ordered.empty) snap = ordered;
-      } catch {}
-      if (!snap) {
-        snap = await getDocs(query(collection(dbInstance, 'media'), limit(120)));
-      }
-      sbItems = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
-    } catch {}
-  }
-
   const wpItems = WP_API_URL ? await fetchFromWordPress() : [];
   const allItems = [...sbItems, ...wpItems];
 
@@ -1926,66 +1553,6 @@ function parseBooleanFlag(value: unknown): boolean {
   }
   return value === 1;
 }
-
-export const mapFirestoreMedia = (id: string, raw: any): MediaItem => {
-  const extra = raw?.subtitles && typeof raw.subtitles === 'object' ? raw.subtitles : {};
-  const normalizedType: 'MOVIE' | 'TV' =
-    raw?.type === 'TV' || raw?.type === 'TV_SHOW' ? 'TV' : 'MOVIE';
-  const rawGenres = raw?.genres ?? extra.genres;
-  const genres =
-    Array.isArray(rawGenres) && rawGenres.length > 0
-      ? rawGenres
-      : raw?.genre
-        ? String(raw.genre)
-            .split(',')
-            .map((g) => g.trim())
-            .filter(Boolean)
-        : [];
-  const releaseDate = raw?.releaseDate || raw?.release_date || extra.releaseDate || '';
-  return {
-    id,
-    title: raw?.title || 'Untitled',
-    type: normalizedType,
-    imageUrl: raw?.imageUrl || raw?.image_url || '',
-    bannerUrl: raw?.bannerUrl || raw?.banner_url || extra.bannerUrl || '',
-    rating: raw?.rating ? String(raw.rating) : '',
-    year: raw?.year ? String(raw.year) : releaseDate ? String(releaseDate).slice(0, 4) : '',
-    releaseDate,
-    quality: raw?.quality || 'HD',
-    genre: raw?.genre || genres[0] || '',
-    genres,
-    country: raw?.country || '',
-    network: raw?.network || '',
-    description: raw?.description || '',
-    duration: raw?.duration || extra.duration || '',
-    cast: raw?.cast || raw?.cast_list || [],
-    seasons: raw?.seasons || [],
-    featured: parseBooleanFlag(raw?.featured),
-    trending: parseBooleanFlag(raw?.trending),
-    isUpcoming: parseBooleanFlag(raw?.isUpcoming ?? raw?.is_upcoming ?? extra.isUpcoming),
-    status: (raw?.status || extra.status || 'Published') as 'Published' | 'Draft',
-    slug: raw?.slug || raw?.custom_slug || '',
-    tmdbId: raw?.tmdbId || raw?.tmdb_id || extra.tmdbId || '',
-    videoUrl: raw?.videoUrl || raw?.stream_url || '',
-    trailerUrl: raw?.trailerUrl || raw?.trailer_url || extra.trailerUrl || '',
-    subtitleUrl: raw?.subtitleUrl || extra.subtitleUrl || '',
-    subtitle_vtt: raw?.subtitle_vtt || extra.subtitle_vtt || '',
-    language: raw?.language || extra.language || '',
-    seoTitle: raw?.seoTitle || raw?.seo_title || extra.seoTitle || '',
-    metaDescription: raw?.metaDescription || raw?.meta_description || extra.metaDescription || '',
-    keywords: Array.isArray(raw?.keywords)
-      ? raw.keywords
-      : Array.isArray(extra.keywords)
-        ? extra.keywords
-        : undefined,
-    articleBody: raw?.articleBody || raw?.article_body || extra.articleBody || '',
-    schemaMarkup: raw?.schemaMarkup || raw?.schema_markup || extra.schemaMarkup || '',
-    players: raw?.players || extra.players || undefined,
-    downloads: raw?.downloads || extra.downloads || undefined,
-    createdAt: raw?.createdAt || raw?.created_at || undefined,
-    _isSummary: false,
-  };
-};
 
 export const mapSupabaseMedia = (d: any): MediaItem => {
   const extra = d.subtitles && typeof d.subtitles === 'object' ? d.subtitles : {};
@@ -2153,18 +1720,12 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const pageRef = useRef(0);
-  const lastFirestoreDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
-  const firestoreModeRef = useRef<'createdAt' | 'docId'>('createdAt');
 
   const fetchMedia = useCallback(
     async (isLoadMore = false) => {
       try {
         if (isLoadMore) setLoadingMore(true);
-        else {
-          setLoading(true);
-          lastFirestoreDocRef.current = null;
-          firestoreModeRef.current = 'createdAt';
-        }
+        else setLoading(true);
         setError(null);
 
         const currentPage = isLoadMore ? pageRef.current + 1 : 0;
@@ -2176,104 +1737,15 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
                 .select(LIGHTWEIGHT_MEDIA_COLUMNS)
                 .order('created_at', { ascending: false })
                 .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1)
-            : Promise.resolve({ data: null, error: { message: 'Using Firestore' } as any }),
+            : Promise.resolve({ data: [] as any[], error: null as any }),
           !isLoadMore && WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
         ]);
 
         let sbItems: MediaItem[] = [];
-        const shouldAlsoReadFirestore =
-          Boolean(sbResults.error) || isFirestoreFallbackActive();
-
-        if (!sbResults.error && Array.isArray(sbResults.data)) {
+        if (sbResults.error) {
+          setError(sbResults.error.message || 'Failed to load media from Supabase');
+        } else if (Array.isArray(sbResults.data)) {
           sbItems = sbResults.data.map(mapSupabaseMedia);
-        }
-
-        if (shouldAlsoReadFirestore) {
-          if (!isLoadMore || lastFirestoreDocRef.current) {
-            try {
-              const [
-                dbInstance,
-                {
-                  collection,
-                  getDocs,
-                  query: firestoreQuery,
-                  limit: firestoreLimit,
-                  orderBy: firestoreOrderBy,
-                  documentId,
-                  startAfter,
-                },
-              ] = await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
-
-              let snap = null as Awaited<ReturnType<typeof getDocs>> | null;
-              if (firestoreModeRef.current === 'createdAt') {
-                try {
-                  const orderedConstraints = [
-                    firestoreOrderBy('createdAt', 'desc'),
-                    ...(isLoadMore && lastFirestoreDocRef.current
-                      ? [startAfter(lastFirestoreDocRef.current)]
-                      : []),
-                    firestoreLimit(pageSize),
-                  ];
-                  const orderedSnap = await getDocs(
-                    firestoreQuery(collection(dbInstance, 'media'), ...orderedConstraints)
-                  );
-                  if (!orderedSnap.empty || isLoadMore) {
-                    snap = orderedSnap;
-                  } else {
-                    firestoreModeRef.current = 'docId';
-                  }
-                } catch {
-                  if (!isLoadMore) {
-                    firestoreModeRef.current = 'docId';
-                  }
-                }
-              }
-
-              if (!snap && firestoreModeRef.current === 'docId') {
-                const docIdConstraints = [
-                  firestoreOrderBy(documentId()),
-                  ...(isLoadMore && lastFirestoreDocRef.current
-                    ? [startAfter(lastFirestoreDocRef.current)]
-                    : []),
-                  firestoreLimit(pageSize),
-                ];
-                snap = await getDocs(
-                  firestoreQuery(collection(dbInstance, 'media'), ...docIdConstraints)
-                );
-              }
-
-              if (snap) {
-                lastFirestoreDocRef.current =
-                  snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
-                const fsItems = snap.docs.map((docSnap) =>
-                  mapFirestoreMedia(docSnap.id, docSnap.data())
-                );
-                if (sbItems.length === 0) {
-                  sbItems = fsItems;
-                } else {
-                  const seenIds = new Set(sbItems.map((m) => m.id));
-                  for (const fsItem of fsItems) {
-                    if (!seenIds.has(fsItem.id)) {
-                      sbItems.push(fsItem);
-                      seenIds.add(fsItem.id);
-                    }
-                  }
-                }
-              }
-
-              if (!isLoadMore && hasReachableSupabaseConfig && sbResults.error && sbItems.length === 0) {
-                setError(sbResults.error.message);
-              }
-            } catch (fsErr: any) {
-              if (sbResults.error) {
-                setError(
-                  hasReachableSupabaseConfig
-                    ? sbResults.error.message
-                    : fsErr?.message || 'Failed to load media from Firestore'
-                );
-              }
-            }
-          }
         }
 
         const combined = [...wpItems, ...sbItems]
@@ -2282,7 +1754,7 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
 
         recordSessionMediaItems(combined);
 
-        if (sbItems.length < pageSize) setHasMore(false);
+        if (!hasReachableSupabaseConfig || sbItems.length < pageSize) setHasMore(false);
         else setHasMore(true);
 
         if (isLoadMore) {
@@ -2300,7 +1772,7 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
           setPage(0);
         }
       } catch (err: any) {
-        setError(err?.message || 'Failed to fetch media from database');
+        setError(err?.message || 'Failed to fetch media from Supabase');
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -2445,6 +1917,7 @@ export function useCollectionsData() {
   }, [fetchCollections]);
 
   const saveCollection = async (item: MovieCollection) => {
+    if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
     const { error } = await supabase.from('collections').upsert({
       id: item.id,
       title: item.title,
@@ -2470,6 +1943,7 @@ export function useCollectionsData() {
   };
 
   const deleteCollection = async (id: string) => {
+    if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
     const { error } = await supabase.from('collections').delete().eq('id', id);
     if (error) throw error;
 
@@ -2598,42 +2072,13 @@ export async function ensureAuthInitialized() {
           loading: false,
         });
       } else {
-        supabase.auth
-          .getSession()
-          .then(({ data: { session } }) => {
-            if (session?.user) {
-              markAuthSessionHint(true);
-              publishAuthSnapshot({
-                user: session.user,
-                isAdmin: computeIsAdmin(session.user.email, session.user),
-                loading: false,
-              });
-            } else {
-              publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
-            }
-          })
-          .catch(() => {
-            publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
-          });
+        markAuthSessionHint(false);
+        publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
       }
     });
   } catch {
     publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
   }
-
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
-      markAuthSessionHint(true);
-      publishAuthSnapshot({
-        user: session.user,
-        isAdmin: computeIsAdmin(session.user.email, session.user),
-        loading: false,
-      });
-    } else if (!getCurrentFirebaseUser()) {
-      markAuthSessionHint(false);
-      publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
-    }
-  });
 }
 
 function scheduleAuthListeners(eager = false) {
@@ -2684,9 +2129,6 @@ export async function signOutUser() {
       import('firebase/auth'),
     ]);
     await signOut(fbAuth);
-  } catch (_) {}
-  try {
-    await supabase.auth.signOut();
   } catch (_) {}
   publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
 }

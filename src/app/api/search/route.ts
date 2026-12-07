@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { collection, getDocs } from "firebase/firestore";
 import {
-  getServerFirestore,
+  fetchCatalogInitialMedia,
   getServerSupabase,
   shouldSkipServerSupabase,
   markServerSupabaseUnhealthy,
@@ -59,24 +58,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. Also include Firestore items if available and not duplicated
+    // 2. Also check cached Supabase catalog pool
     if (results.length < 12) {
-      const db = getServerFirestore();
-      if (db) {
-        try {
-          const querySnapshot = await getDocs(collection(db, "media"));
-          querySnapshot.forEach((docSnapshot) => {
-            if (seenIds.has(docSnapshot.id)) return;
-            const data = docSnapshot.data();
-            const titleStr = String(data.title || "").toLowerCase();
-            if (titleStr.includes(queryLower)) {
-              seenIds.add(docSnapshot.id);
-              results.push({ id: docSnapshot.id, ...data });
-            }
-          });
-        } catch (err) {
-          console.warn("Firestore search fallback:", err);
+      try {
+        const cachedPool = await fetchCatalogInitialMedia();
+        for (const item of cachedPool) {
+          if (seenIds.has(item.id)) continue;
+          const titleStr = String(item.title || "").toLowerCase();
+          if (titleStr.includes(queryLower)) {
+            seenIds.add(item.id);
+            results.push(item);
+          }
         }
+      } catch {
+        // Ignore cache error
       }
     }
 

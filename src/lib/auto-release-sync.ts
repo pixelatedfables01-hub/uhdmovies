@@ -6,8 +6,9 @@ import {
   checkDuplicateMedia,
   getCurrentFirebaseUser,
   getFirebaseAuthLazy,
-  getFirestoreDbLazy,
-  mapFirestoreMedia,
+  supabase,
+  isUsingCustomSupabaseEnv,
+  mapSupabaseMedia,
 } from '../firebase';
 import { buildVidyMovieUrl, normalizeVidyEmbedInput } from './vidy';
 import { buildVidFastMovieUrl, normalizeVidFastEmbedInput } from './vidfast';
@@ -286,13 +287,18 @@ async function resolveExistingMovies(existingMedia?: MediaItem[]): Promise<Media
   if (Array.isArray(existingMedia) && existingMedia.length > 0) {
     return existingMedia;
   }
+  if (!isUsingCustomSupabaseEnv) {
+    return [];
+  }
   try {
-    const [dbInstance, { collection, getDocs, query, limit }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const snap = await getDocs(query(collection(dbInstance, 'media'), limit(500)));
-    return snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
+    const { data, error } = await supabase
+      .from('media')
+      .select('id, title, type, year, subtitles')
+      .eq('type', 'MOVIE')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error || !data) return [];
+    return data.map(mapSupabaseMedia);
   } catch {
     return [];
   }

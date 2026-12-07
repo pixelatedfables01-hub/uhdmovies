@@ -92,12 +92,20 @@ CREATE TABLE IF NOT EXISTS public.reports (
 CREATE TABLE IF NOT EXISTS public.submissions (
   id text PRIMARY KEY, username_or_email text, user_id text, created_at timestamptz DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS public.watchlist (
+  id text PRIMARY KEY, user_id text, media_item_id text, created_at timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.favorites (
+  id text PRIMARY KEY, user_id text, media_item_id text, created_at timestamptz DEFAULT now()
+);
 
 ALTER TABLE public.media ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.watchlist ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow all actions on media" ON public.media;
 CREATE POLICY "Allow all actions on media" ON public.media FOR ALL USING (true) WITH CHECK (true);
@@ -109,6 +117,10 @@ DROP POLICY IF EXISTS "Allow all actions on reports" ON public.reports;
 CREATE POLICY "Allow all actions on reports" ON public.reports FOR ALL USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow all actions on submissions" ON public.submissions;
 CREATE POLICY "Allow all actions on submissions" ON public.submissions FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on watchlist" ON public.watchlist;
+CREATE POLICY "Allow all actions on watchlist" ON public.watchlist FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all actions on favorites" ON public.favorites;
+CREATE POLICY "Allow all actions on favorites" ON public.favorites FOR ALL USING (true) WITH CHECK (true);
 
 INSERT INTO storage.buckets (id, name, public) VALUES ('files', 'files', true) ON CONFLICT (id) DO NOTHING;
 DROP POLICY IF EXISTS "Public read access for files" ON storage.objects;

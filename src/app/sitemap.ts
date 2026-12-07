@@ -1,13 +1,11 @@
 import type { MetadataRoute } from "next";
-import { collection, getDocs } from "firebase/firestore";
 import {
-  getServerFirestore,
   getServerSupabase,
   shouldSkipServerSupabase,
   markServerSupabaseUnhealthy,
 } from "@/lib/server-media";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const canonicalDomain = "https://moviezen.me";
@@ -74,46 +72,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     } catch (error) {
       markServerSupabaseUnhealthy(true);
       console.warn("Supabase sitemap query warning:", error);
-    }
-  }
-
-  // 2. Include Firestore entries if present
-  const db = getServerFirestore();
-  if (db) {
-    try {
-      const querySnapshot = await getDocs(collection(db, "media"));
-      querySnapshot.forEach((docSnapshot) => {
-        const item = docSnapshot.data();
-        const typePath = item.type === "MOVIE" ? "movie" : "tv";
-        const urlPath = item.slug || docSnapshot.id;
-        const url = `${canonicalDomain}/${typePath}/${urlPath}`;
-        if (!seenUrls.has(url)) {
-          seenUrls.add(url);
-          entries.push({
-            url,
-            lastModified: item.createdAt?.toDate ? item.createdAt.toDate() : new Date(),
-            changeFrequency: "weekly",
-            priority: 0.8,
-          });
-        }
-      });
-
-      const collectionsSnapshot = await getDocs(collection(db, "collections"));
-      collectionsSnapshot.forEach((docSnapshot) => {
-        const item = docSnapshot.data();
-        const url = `${canonicalDomain}/collections/${item.slug || docSnapshot.id}`;
-        if (!seenUrls.has(url)) {
-          seenUrls.add(url);
-          entries.push({
-            url,
-            lastModified: item.updatedAt?.toDate ? item.updatedAt.toDate() : new Date(),
-            changeFrequency: "weekly",
-            priority: 0.8,
-          });
-        }
-      });
-    } catch (error) {
-      console.error("Error generating Firestore sitemap entries:", error);
     }
   }
 

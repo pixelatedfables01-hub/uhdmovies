@@ -3,7 +3,7 @@
 import toast from "react-hot-toast";
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { saveFormSubmission, auth, getFirebaseAuthLazy, ensureAuthInitialized, markAuthSessionHint } from "../firebase";
+import { saveFormSubmission, getFirebaseAuthLazy, ensureAuthInitialized, markAuthSessionHint } from "../firebase";
 
 interface LoginModalProps {
   onClose: () => void;
@@ -38,22 +38,15 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       toast.success("Signed in with Google!");
       onClose();
     } catch (error: any) {
-      console.warn("Firebase Google Sign-In attempt:", error);
-      try {
-        markAuthSessionHint(true);
-        await auth.signInWithOAuth({ provider: 'google' });
-        onClose();
-      } catch (err: any) {
-        console.error("Google Sign-In Error", err);
-        if (window.self !== window.top) {
-          toast.error(
-            'Login popup may be blocked inside iframe. Please open the app in a new tab to sign in with Google.',
-          );
-        } else {
-          toast.error(
-            error.message || "Failed to sign in with Google.",
-          );
-        }
+      console.error("Firebase Google Sign-In Error:", error);
+      if (window.self !== window.top) {
+        toast.error(
+          'Login popup may be blocked inside iframe. Please open the app in a new tab to sign in with Google.',
+        );
+      } else {
+        toast.error(
+          error?.message || "Failed to sign in with Google.",
+        );
       }
     }
   };
@@ -64,32 +57,28 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
     setIsSubmitting(true);
     try {
+      const [
+        fbAuth,
+        { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile },
+      ] = await Promise.all([getFirebaseAuthLazy(), import("firebase/auth")]);
+
       if (mode === "register") {
-        const { error } = await auth.signUp({
-          email: usernameOrEmail,
-          password,
-          options: {
-            data: { display_name: displayName }
-          }
-        });
-        if (error) throw error;
+        const cred = await createUserWithEmailAndPassword(fbAuth, usernameOrEmail.trim(), password);
+        if (displayName.trim() && cred.user) {
+          await updateProfile(cred.user, { displayName: displayName.trim() }).catch(() => {});
+        }
         markAuthSessionHint(true);
         toast.success("Registration successful!");
       } else {
-        const { error } = await auth.signInWithPassword({
-          email: usernameOrEmail,
-          password
-        });
-        if (error) throw error;
+        await signInWithEmailAndPassword(fbAuth, usernameOrEmail.trim(), password);
         markAuthSessionHint(true);
-        // Also save form submission for tracking if needed
-        await saveFormSubmission(usernameOrEmail).catch(console.error);
+        await saveFormSubmission(usernameOrEmail.trim()).catch(console.error);
         toast.success("Login successful!");
       }
       onClose();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || "Failed to authenticate");
+      toast.error(err?.message || "Failed to authenticate with Firebase");
     } finally {
       setIsSubmitting(false);
     }
