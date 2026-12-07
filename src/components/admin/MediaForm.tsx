@@ -43,6 +43,11 @@ import {
   buildVidFastTvUrl,
   normalizeVidFastEmbedInput,
 } from "../../lib/vidfast";
+import {
+  buildEmbedMasterMovieUrl,
+  buildEmbedMasterTvUrl,
+  normalizeEmbedMasterInput,
+} from "../../lib/embedmaster";
 
 function translateSchemaForOpenRouter(schema: any): any {
   if (!schema) return schema;
@@ -244,6 +249,7 @@ export default function MediaForm({
       player4: "",
       vidy: "",
       vidfast: "",
+      embedmaster: "",
     },
     downloads: {
       telegram: "",
@@ -269,6 +275,7 @@ export default function MediaForm({
           player4?: string;
           vidy?: string;
           vidfast?: string;
+          embedmaster?: string;
         };
         downloads?: {
           telegram?: string;
@@ -336,6 +343,7 @@ export default function MediaForm({
           player4: source.players?.player4 || "",
           vidy: source.players?.vidy || "",
           vidfast: source.players?.vidfast || "",
+          embedmaster: source.players?.embedmaster || "",
         },
         downloads: {
           telegram: source.downloads?.telegram || "",
@@ -361,6 +369,7 @@ export default function MediaForm({
                 player4: ep.players?.player4 || "",
                 vidy: ep.players?.vidy || "",
                 vidfast: ep.players?.vidfast || "",
+                embedmaster: ep.players?.embedmaster || "",
               },
               downloads: {
                 telegram: ep.downloads?.telegram || "",
@@ -480,6 +489,9 @@ export default function MediaForm({
         const autoVidFastUrl = formData.tmdbId
           ? buildVidFastTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
           : "";
+        const autoEmbedMasterUrl = formData.tmdbId
+          ? buildEmbedMasterTvUrl(formData.tmdbId, s.seasonNumber, nextEpNumber)
+          : "";
         return {
           ...s,
           episodes: [
@@ -498,6 +510,7 @@ export default function MediaForm({
                 player4: "",
                 vidy: autoVidyUrl,
                 vidfast: autoVidFastUrl,
+                embedmaster: autoEmbedMasterUrl,
               },
               downloads: {
                 telegram: "",
@@ -718,6 +731,7 @@ export default function MediaForm({
             ...prev.players,
             vidy: prev.players?.vidy || buildVidyMovieUrl(fetchedTmdbId),
             vidfast: prev.players?.vidfast || buildVidFastMovieUrl(fetchedTmdbId),
+            embedmaster: prev.players?.embedmaster || buildEmbedMasterMovieUrl(fetchedTmdbId),
           };
         }
         return newData;
@@ -733,6 +747,7 @@ export default function MediaForm({
                 ...(ep.players || {}),
                 vidy: ep.players?.vidy || buildVidyTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
                 vidfast: ep.players?.vidfast || buildVidFastTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
+                embedmaster: ep.players?.embedmaster || buildEmbedMasterTvUrl(fetchedTmdbId, s.seasonNumber, ep.episodeNumber),
               },
             })),
           }))
@@ -741,8 +756,8 @@ export default function MediaForm({
 
       toast.success(
         bestTrailer?.key
-          ? 'TMDB details, images, Vidy & VidFast embed IDs, and YouTube trailer fetched!'
-          : 'TMDB details, images, and Vidy & VidFast embed IDs fetched!',
+          ? 'TMDB details, images, Vidy/VidFast/EmbedMaster IDs, and YouTube trailer fetched!'
+          : 'TMDB details, images, and Vidy/VidFast/EmbedMaster IDs fetched!',
         { id: toastId }
       );
     } catch (err: any) {
@@ -1063,6 +1078,7 @@ export default function MediaForm({
         ...formData.players,
         vidy: normalizeVidyEmbedInput(formData.players?.vidy),
         vidfast: normalizeVidFastEmbedInput(formData.players?.vidfast),
+        embedmaster: normalizeEmbedMasterInput(formData.players?.embedmaster),
       };
 
       if (formData.type === "TV") {
@@ -1074,6 +1090,7 @@ export default function MediaForm({
               ...(ep.players || {}),
               vidy: normalizeVidyEmbedInput(ep.players?.vidy),
               vidfast: normalizeVidFastEmbedInput(ep.players?.vidfast),
+              embedmaster: normalizeEmbedMasterInput(ep.players?.embedmaster),
             },
           })),
         }));
@@ -1085,6 +1102,7 @@ export default function MediaForm({
                 e.videoUrl?.trim() ||
                 e.players?.vidy?.trim() ||
                 e.players?.vidfast?.trim() ||
+                e.players?.embedmaster?.trim() ||
                 e.players?.player2?.trim() ||
                 e.players?.player3?.trim() ||
                 e.players?.player4?.trim()
@@ -1099,6 +1117,7 @@ export default function MediaForm({
           formData.videoUrl?.trim() ||
           itemToSave.players?.vidy?.trim() ||
           itemToSave.players?.vidfast?.trim() ||
+          itemToSave.players?.embedmaster?.trim() ||
           formData.players?.player2?.trim() ||
           formData.players?.player3?.trim() ||
           formData.players?.player4?.trim() ||
@@ -1404,7 +1423,7 @@ export default function MediaForm({
             </div>
 
             <div className="flex flex-col">
-              <label className={labelClass}>TMDB ID (Auto-fills Vidy &amp; VidFast)</label>
+              <label className={labelClass}>TMDB ID (Auto-fills Vidy, VidFast &amp; EmbedMaster)</label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -1425,7 +1444,8 @@ export default function MediaForm({
                     if (formData.type === "MOVIE") {
                       handlePlayerChange("vidy", buildVidyMovieUrl(cleanId));
                       handlePlayerChange("vidfast", buildVidFastMovieUrl(cleanId));
-                      toast.success("Vidy & VidFast Embed URLs generated!");
+                      handlePlayerChange("embedmaster", buildEmbedMasterMovieUrl(cleanId));
+                      toast.success("Vidy, VidFast & EmbedMaster Embed URLs generated!");
                     } else {
                       setSeasons((prev) =>
                         prev.map((s) => ({
@@ -1436,15 +1456,16 @@ export default function MediaForm({
                               ...(ep.players || {}),
                               vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                              embedmaster: buildEmbedMasterTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                             },
                           })),
                         }))
                       );
-                      toast.success("Vidy & VidFast Embed URLs generated for all episodes!");
+                      toast.success("Vidy, VidFast & EmbedMaster Embed URLs generated for all episodes!");
                     }
                   }}
                   className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5"
-                  title="Generate Vidy & VidFast embed URLs from TMDB ID"
+                  title="Generate Vidy, VidFast & EmbedMaster embed URLs from TMDB ID"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
                   Fill Embeds
@@ -1868,6 +1889,46 @@ export default function MediaForm({
                   </p>
                 </div>
 
+                <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/25 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className={`${labelClass} mb-0 flex items-center gap-2 text-red-400`}>
+                      <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
+                      EmbedMaster — Embed Player URL / Code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cleanId = formData.tmdbId.trim().replace(/[^0-9]/g, "");
+                        if (!cleanId) {
+                          toast.error("Set TMDB ID or run TMDB Auto-fetch first.");
+                          return;
+                        }
+                        handlePlayerChange("embedmaster", buildEmbedMasterMovieUrl(cleanId));
+                        toast.success("Generated EmbedMaster embed URL from TMDB ID");
+                      }}
+                      className="text-[11px] font-bold text-red-400 hover:text-red-300 underline cursor-pointer"
+                    >
+                      Generate from TMDB ID
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={formData.players.embedmaster}
+                    onChange={(e) => handlePlayerChange('embedmaster', e.target.value)}
+                    onBlur={(e) => {
+                      const normalized = normalizeEmbedMasterInput(e.target.value);
+                      if (normalized !== e.target.value) {
+                        handlePlayerChange('embedmaster', normalized);
+                      }
+                    }}
+                    className={`${inputClass} min-h-[72px] resize-y font-mono text-xs`}
+                    placeholder='https://embedmaster.link/movie/{tmdbId}?skin=onyx&welcome_page=off&autoplay=off or paste full <iframe ...></iframe> code'
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Supports <code className="text-gray-300">https://embedmaster.link/movie/&#123;tmdbId&#125;</code>, full <code className="text-gray-300">&lt;iframe&gt;</code> embed code, or auto-resolves from TMDB ID.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className={labelClass}>Player 2 URL</label>
@@ -2003,11 +2064,12 @@ export default function MediaForm({
                                 ...(ep.players || {}),
                                 vidy: buildVidyTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                                 vidfast: buildVidFastTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
+                                embedmaster: buildEmbedMasterTvUrl(cleanId, s.seasonNumber, ep.episodeNumber),
                               },
                             })),
                           }))
                         );
-                        toast.success("Filled Vidy & VidFast Embed URLs for all episodes!");
+                        toast.success("Filled Vidy, VidFast & EmbedMaster Embed URLs for all episodes!");
                       }}
                       className="flex items-center gap-1.5 text-xs font-bold bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 px-3.5 py-2 rounded-full transition"
                     >
@@ -2193,6 +2255,19 @@ export default function MediaForm({
                                   }}
                                   className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-2`}
                                   placeholder="VidFast Embed URL (e.g. https://vidfast.pro/tv/{tmdbId}/1/1)"
+                                />
+                                <textarea
+                                  rows={2}
+                                  value={ep.players?.embedmaster || ""}
+                                  onChange={(e) => handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", e.target.value)}
+                                  onBlur={(e) => {
+                                    const normalized = normalizeEmbedMasterInput(e.target.value);
+                                    if (normalized !== e.target.value) {
+                                      handleEpisodeNestedChange(sIdx, eIdx, "players", "embedmaster", normalized);
+                                    }
+                                  }}
+                                  className={`${inputClass} text-xs py-2 border-red-500/30 md:col-span-4 font-mono resize-y`}
+                                  placeholder="EmbedMaster URL or full <iframe> code (e.g. https://embedmaster.link/tv/{tmdbId}/1/1?skin=onyx&welcome_page=off&autoplay=off)"
                                 />
                                 <input
                                   type="text"
