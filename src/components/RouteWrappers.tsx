@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
@@ -27,7 +27,7 @@ const ActorView = dynamic(() => import('../views/ActorView'), { loading: () => <
 
 export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <HomeView
       setCurrentView={(v) => router.push(v === 'home' ? '/' : `/${v}`)}
@@ -37,12 +37,13 @@ export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
+      isAuthoritativeCatalog={isAuthoritativeCatalog}
     />
   );
 }
 
 export function DiscoverPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <DiscoverView
       onSelectMedia={handleSelectMedia}
@@ -51,12 +52,13 @@ export function DiscoverPageClient({ initialMedia = [] }: { initialMedia?: Media
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
+      isAuthoritativeCatalog={isAuthoritativeCatalog}
     />
   );
 }
 
 export function MoviesPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <MoviesView
       onSelectMedia={handleSelectMedia}
@@ -65,12 +67,13 @@ export function MoviesPageClient({ initialMedia = [] }: { initialMedia?: MediaIt
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
+      isAuthoritativeCatalog={isAuthoritativeCatalog}
     />
   );
 }
 
 export function TvSeriesPageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <TvSeriesView
       onSelectMedia={handleSelectMedia}
@@ -79,6 +82,7 @@ export function TvSeriesPageClient({ initialMedia = [] }: { initialMedia?: Media
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
+      isAuthoritativeCatalog={isAuthoritativeCatalog}
     />
   );
 }
@@ -151,16 +155,25 @@ export function WatchlistPageClient() {
 export { WatchPageClient } from './WatchPageClient';
 
 export function CollectionsListPageClient() {
-  const { customMedia, handleSelectMedia } = useAppContext();
+  const { customMedia, handleSelectMedia, ensureCatalogLoaded } = useAppContext();
+  useEffect(() => {
+    ensureCatalogLoaded();
+  }, [ensureCatalogLoaded]);
   return <CollectionsListView onSelectMedia={handleSelectMedia} customMedia={customMedia} />;
 }
 
 export function CollectionDetailPageClient() {
-  const { customMedia, handleSelectMedia } = useAppContext();
+  const { customMedia, handleSelectMedia, ensureCatalogLoaded } = useAppContext();
+  useEffect(() => {
+    ensureCatalogLoaded();
+  }, [ensureCatalogLoaded]);
   return <CollectionDetailView onSelectMedia={handleSelectMedia} customMedia={customMedia} />;
 }
 
 export function ActorPageClient() {
-  const { customMedia, handleSelectMedia } = useAppContext();
+  const { customMedia, handleSelectMedia, ensureCatalogLoaded } = useAppContext();
+  useEffect(() => {
+    ensureCatalogLoaded();
+  }, [ensureCatalogLoaded]);
   return <ActorView onSelectMedia={handleSelectMedia} customMedia={customMedia} />;
 }

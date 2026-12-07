@@ -17,6 +17,7 @@ interface MediaContextValue {
   hasMore: boolean;
   loadMore: () => void;
   loadingMore: boolean;
+  isAuthoritativeCatalog: boolean;
   refreshMedia: () => void;
   ensureCatalogLoaded: () => void;
   selectedMedia: MediaItem | null;
@@ -58,9 +59,18 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/watchlist') ||
     pathname.startsWith('/my-list');
 
-  const { data: customMedia, hasMore, loadMore, loadingMore, refresh, ensureLoaded } = useMediaData(48, {
+  const {
+    data: customMedia,
+    hasMore,
+    loadMore,
+    loadingMore,
+    isAuthoritative: isAuthoritativeCatalog,
+    refresh,
+    ensureLoaded,
+  } = useMediaData(500, {
     defer: isPreloadedCatalogRoute,
     onDemand: isWatchDetailRoute,
+    autoLoadAll: true,
   });
   const { isAdmin, user, loading: authLoading } = useAuth({ eager: requiresEagerAuth });
   const { settings } = useSiteSettings();
@@ -122,6 +132,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
       hasMore,
       loadMore,
       loadingMore,
+      isAuthoritativeCatalog,
       refreshMedia: refresh,
       ensureCatalogLoaded: ensureLoaded,
       selectedMedia,
@@ -144,6 +155,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
       hasMore,
       loadMore,
       loadingMore,
+      isAuthoritativeCatalog,
       refresh,
       ensureLoaded,
       selectedMedia,

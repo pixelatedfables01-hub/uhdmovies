@@ -13,7 +13,7 @@ const HomeView = dynamic(() => import('../views/HomeView'), {
 
 export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem[] }) {
   const router = useRouter();
-  const { customMedia, hasMore, loadMore, loadingMore, handleSelectMedia } = useAppContext();
+  const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <HomeView
       setCurrentView={(v) => router.push(v === 'home' ? '/' : `/${v}`)}
@@ -23,6 +23,7 @@ export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem
       hasMore={hasMore}
       loadMore={loadMore}
       loadingMore={loadingMore}
+      isAuthoritativeCatalog={isAuthoritativeCatalog}
     />
   );
 }

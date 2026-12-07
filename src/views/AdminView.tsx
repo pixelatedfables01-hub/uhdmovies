@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { useMediaData, supabaseProjectHost } from '../firebase';
+import { useMediaData, supabaseProjectHost, hasReachableSupabaseConfig } from '../firebase';
 import { useCollections } from '../services/collections';
 import { useAppContext } from '../components/MediaContext';
 import { SectionSpinner } from '../components/Skeletons';
@@ -39,7 +39,7 @@ export default function AdminView() {
     loadMore,
     error: mediaError,
     refresh: refreshAdminMedia,
-  } = useMediaData(100);
+  } = useMediaData(500, { autoLoadAll: true, includeDrafts: true });
   const {
     collections,
     loading: collectionsLoading,
@@ -194,8 +194,8 @@ export default function AdminView() {
           <h2 className="text-red-600 font-black text-2xl tracking-tighter uppercase">Admin Panel</h2>
           <div className="mt-2 flex items-center gap-2 text-xs text-gray-400">
             <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate" title={supabaseProjectHost}>
-              Supabase: {supabaseProjectHost}
+            <span className="truncate" title={hasReachableSupabaseConfig ? supabaseProjectHost : 'Local Server Storage (.data/media-catalog.json)'}>
+              {hasReachableSupabaseConfig ? `Supabase: ${supabaseProjectHost}` : 'Storage: Local Server DB'}
             </span>
           </div>
         </div>

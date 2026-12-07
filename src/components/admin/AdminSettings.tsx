@@ -279,9 +279,12 @@ export default function AdminSettings() {
                 Supabase Database &amp; Storage Connection
               </h3>
               <p className="text-sm text-gray-400 mt-1">
-                Active project: <span className="text-gray-200 font-mono">{supabaseProjectHost}</span>{' '}
+                Active mode:{' '}
+                <span className="text-gray-200 font-mono">
+                  {isUsingCustomSupabaseEnv ? supabaseProjectHost : 'Local Server Catalog (.data/media-catalog.json)'}
+                </span>{' '}
                 <span className="text-xs text-gray-500">
-                  ({isUsingCustomSupabaseEnv ? 'Environment Variable Config' : 'Default Project Config'})
+                  ({isUsingCustomSupabaseEnv ? 'Supabase Cloud DB' : 'Local Persistent Mode — add Supabase env vars for cloud hosting'})
                 </span>
               </p>
             </div>

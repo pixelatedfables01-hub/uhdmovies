@@ -20,6 +20,7 @@ interface MoviesViewProps {
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
+  isAuthoritativeCatalog?: boolean;
 }
 
 const genres = [
@@ -39,6 +40,7 @@ export default function MoviesView({
   hasMore,
   loadMore,
   loadingMore,
+  isAuthoritativeCatalog = false,
 }: MoviesViewProps) {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState("");
@@ -51,18 +53,16 @@ export default function MoviesView({
 
   const catalog = useMemo(() => {
     const map = new Map<string, MediaItem>();
-    for (const item of initialMedia || []) {
-      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
-        map.set(item.id, item);
-      }
-    }
-    for (const item of customMedia || []) {
+    const sourceList = isAuthoritativeCatalog
+      ? customMedia || []
+      : [...(initialMedia || []), ...(customMedia || [])];
+    for (const item of sourceList) {
       if (item?.id && !isMediaRecentlyDeleted(item.id)) {
         map.set(item.id, item);
       }
     }
     return Array.from(map.values());
-  }, [customMedia, initialMedia]);
+  }, [customMedia, initialMedia, isAuthoritativeCatalog]);
   const combinedMovies = useMemo(
     () => catalog.filter((m) => m.type === "MOVIE" && m.status !== "Draft"),
     [catalog]

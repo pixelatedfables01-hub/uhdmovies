@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const results: any[] = [];
     const seenIds = new Set<string>();
 
-    // 1. Query Supabase primary database
+    // 1. Query Supabase primary database when configured
     if (!shouldSkipServerSupabase()) {
       try {
         const supabase = getServerSupabase();
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
           .from("media")
           .select("*")
           .ilike("title", `%${q}%`)
-          .limit(20);
+          .limit(30);
         if (error) {
           const msg = String(error?.message || error?.details || "");
           if (msg.includes("ENOTFOUND") || msg.includes("fetch failed") || msg.includes("AbortError")) {
@@ -33,11 +33,14 @@ export async function GET(request: NextRequest) {
           }
         } else if (data) {
           data.forEach((d: any) => {
+            const extra = d.subtitles && typeof d.subtitles === "object" ? d.subtitles : {};
+            const itemStatus = d.status || extra.status || "Published";
+            if (itemStatus === "Draft") return;
             seenIds.add(d.id);
             results.push({
               id: d.id,
               title: d.title || "Untitled",
-              type: d.type === "TV_SHOW" ? "TV" : d.type || "MOVIE",
+              type: d.type === "TV" || d.type === "TV_SHOW" ? "TV" : "MOVIE",
               imageUrl: d.image_url || "",
               rating: d.rating || "",
               year: d.year || "",
@@ -48,7 +51,7 @@ export async function GET(request: NextRequest) {
               description: d.description || "",
               slug: d.custom_slug || "",
               videoUrl: d.stream_url || "",
-              bannerUrl: d.banner_url || "",
+              bannerUrl: d.banner_url || extra.bannerUrl || "",
             });
           });
         }
@@ -58,11 +61,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. Also check cached Supabase catalog pool
-    if (results.length < 12) {
+    // 2. Also check full catalog pool (covers local store & all published items)
+    if (results.length < 20) {
       try {
-        const cachedPool = await fetchCatalogInitialMedia();
-        for (const item of cachedPool) {
+        const fullPool = await fetchCatalogInitialMedia();
+        for (const item of fullPool) {
           if (seenIds.has(item.id)) continue;
           const titleStr = String(item.title || "").toLowerCase();
           if (titleStr.includes(queryLower)) {
@@ -71,7 +74,7 @@ export async function GET(request: NextRequest) {
           }
         }
       } catch {
-        // Ignore cache error
+        // Ignore pool fallback error
       }
     }
 
@@ -87,7 +90,7 @@ export async function GET(request: NextRequest) {
       return bRating - aRating || aTitle.localeCompare(bTitle);
     });
 
-    return NextResponse.json({ results: results.slice(0, 12) });
+    return NextResponse.json({ results: results.slice(0, 20) });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

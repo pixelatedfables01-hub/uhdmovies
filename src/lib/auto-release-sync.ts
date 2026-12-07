@@ -288,17 +288,32 @@ async function resolveExistingMovies(existingMedia?: MediaItem[]): Promise<Media
     return existingMedia;
   }
   if (!isUsingCustomSupabaseEnv) {
+    try {
+      const res = await fetch('/api/media?includeDrafts=1', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        return Array.isArray(json?.items) ? json.items : [];
+      }
+    } catch {}
     return [];
   }
   try {
-    const { data, error } = await supabase
-      .from('media')
-      .select('id, title, type, year, subtitles')
-      .eq('type', 'MOVIE')
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (error || !data) return [];
-    return data.map(mapSupabaseMedia);
+    const items: MediaItem[] = [];
+    const BATCH_SIZE = 500;
+    for (let page = 0; page < 20; page++) {
+      const from = page * BATCH_SIZE;
+      const to = from + BATCH_SIZE - 1;
+      const { data, error } = await supabase
+        .from('media')
+        .select('id, title, type, year, subtitles')
+        .eq('type', 'MOVIE')
+        .order('created_at', { ascending: false })
+        .range(from, to);
+      if (error || !data) break;
+      items.push(...data.map(mapSupabaseMedia));
+      if (data.length < BATCH_SIZE) break;
+    }
+    return items;
   } catch {
     return [];
   }

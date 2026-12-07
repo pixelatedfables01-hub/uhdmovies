@@ -160,7 +160,7 @@ const supabaseAnonKey =
 
 export const isUsingCustomSupabaseEnv = Boolean(envSupabaseUrl && envSupabaseAnonKey);
 const DEAD_PLACEHOLDER_SUPABASE_HOST = 'haeospomrrhjhkyxyfpq.supabase.co';
-const hasReachableSupabaseConfig =
+export const hasReachableSupabaseConfig =
   isUsingCustomSupabaseEnv || !supabaseUrl.includes(DEAD_PLACEHOLDER_SUPABASE_HOST);
 
 export const supabaseProjectHost = (() => {
@@ -172,7 +172,7 @@ export const supabaseProjectHost = (() => {
 })();
 
 const SUPABASE_CONFIG_ERROR =
-  'Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your environment variables.';
+  'Supabase is not configured. Using local server storage until NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are added.';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
@@ -448,8 +448,24 @@ function isMissingColumnError(err: any): boolean {
   return msg.includes('column') && (msg.includes('schema cache') || msg.includes('does not exist'));
 }
 
-function stripOptionalSupabaseColumns(payload: Record<string, any>): Record<string, any> {
+function extractMissingColumnName(err: any): string | null {
+  const raw = String(err?.message || err?.details || '');
+  const schemaCacheMatch = /could not find the '([^']+)' column/i.exec(raw);
+  if (schemaCacheMatch?.[1]) return schemaCacheMatch[1];
+  const pgMatch = /column\s+"?([a-zA-Z0-9_]+)"?\s+(?:of relation|does not exist)/i.exec(raw);
+  if (pgMatch?.[1]) return pgMatch[1];
+  return null;
+}
+
+function stripOptionalSupabaseColumns(
+  payload: Record<string, any>,
+  missingCol?: string | null
+): Record<string, any> {
   const next = { ...payload };
+  if (missingCol && missingCol in next) {
+    delete next[missingCol];
+    return next;
+  }
   delete next.banner_url;
   delete next.downloads;
   delete next.players;
@@ -575,25 +591,33 @@ export async function findExistingMediaItem(
   const cleanTmdb = String(tmdbId || '').trim();
   const cleanSlug = String(slug || '').trim();
 
-  // 1. Instant in-memory check (catches items already loaded or saved in this session)
+  // 1. Instant in-memory check (only return non-summary records or hydrate before update)
   if (cleanTmdb) {
     const byTmdb = sessionMediaByKey.get(`${normType}:tmdb:${cleanTmdb}`);
-    if (byTmdb && !isMediaRecentlyDeleted(byTmdb.id)) return byTmdb;
+    if (byTmdb && !isMediaRecentlyDeleted(byTmdb.id)) {
+      if (!byTmdb._isSummary || !hasReachableSupabaseConfig) return byTmdb;
+    }
   }
   if (normTitle) {
     const byTitleYear = sessionMediaByKey.get(`${normType}:title:${normTitle}::${normYear}`);
-    if (byTitleYear && !isMediaRecentlyDeleted(byTitleYear.id)) return byTitleYear;
+    if (byTitleYear && !isMediaRecentlyDeleted(byTitleYear.id)) {
+      if (!byTitleYear._isSummary || !hasReachableSupabaseConfig) return byTitleYear;
+    }
     if (!normYear) {
       const byTitleOnly = sessionMediaByKey.get(`${normType}:titleonly:${normTitle}`);
-      if (byTitleOnly && !isMediaRecentlyDeleted(byTitleOnly.id)) return byTitleOnly;
+      if (byTitleOnly && !isMediaRecentlyDeleted(byTitleOnly.id)) {
+        if (!byTitleOnly._isSummary || !hasReachableSupabaseConfig) return byTitleOnly;
+      }
     }
   }
   if (cleanSlug) {
     const bySlug = sessionMediaByKey.get(`${normType}:slug:${cleanSlug.toLowerCase()}`);
-    if (bySlug && !isMediaRecentlyDeleted(bySlug.id)) return bySlug;
+    if (bySlug && !isMediaRecentlyDeleted(bySlug.id)) {
+      if (!bySlug._isSummary || !hasReachableSupabaseConfig) return bySlug;
+    }
   }
 
-  // 2. Supabase lookup (single-field filters)
+  // 2. Supabase lookup (single-field filters, limit(1) to avoid PGRST116)
   if (hasReachableSupabaseConfig) {
     try {
       if (cleanTmdb) {
@@ -619,18 +643,57 @@ export async function findExistingMediaItem(
         if (matched) return mapSupabaseMedia(matched);
       }
       if (cleanSlug) {
-        const { data: slugRow } = await supabase
+        const { data: slugRows } = await supabase
           .from('media')
           .select('*')
           .eq('custom_slug', cleanSlug)
           .eq('type', normType)
-          .maybeSingle();
-        if (slugRow) return mapSupabaseMedia(slugRow);
+          .limit(1);
+        if (slugRows && slugRows[0]) return mapSupabaseMedia(slugRows[0]);
+      }
+    } catch {}
+  } else if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/media?includeDrafts=1', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        const items: MediaItem[] = Array.isArray(json?.items) ? json.items : [];
+        const matched = items.find((item) => {
+          if (normalizeMediaType(item.type) !== normType) return false;
+          if (cleanTmdb && String(item.tmdbId || '').trim() === cleanTmdb) return true;
+          if (cleanSlug && String(item.slug || '').trim().toLowerCase() === cleanSlug.toLowerCase()) return true;
+          if (normTitle && normalizeDuplicateTitleKey(item.title) === normTitle) {
+            const rowYear = String(item.year || '').trim().slice(0, 4);
+            return !normYear || !rowYear || rowYear === normYear;
+          }
+          return false;
+        });
+        if (matched) return matched;
       }
     } catch {}
   }
 
   return null;
+}
+
+async function saveLocalApiMediaItem(item: MediaItem): Promise<MediaItem> {
+  const token = await getActiveAuthBearerToken();
+  if (!token) {
+    throw new Error('Please sign in as an admin to save movies and TV shows.');
+  }
+  const res = await fetch('/api/media', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(item),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json?.error || `Failed to save media item (HTTP ${res.status})`);
+  }
+  return json?.item || item;
 }
 
 export async function saveMediaItem(
@@ -657,12 +720,8 @@ export async function saveMediaItem(
   }
 
   const runSave = async () => {
-    if (!hasReachableSupabaseConfig) {
-      throw new Error(SUPABASE_CONFIG_ERROR);
-    }
-
     const duplicateMode = options?.onDuplicate || 'throw';
-    const existing = await findExistingMediaItem(
+    let existing = await findExistingMediaItem(
       normType,
       mediaData?.title || '',
       derivedYear,
@@ -675,6 +734,10 @@ export async function saveMediaItem(
         return existing;
       }
       if (duplicateMode === 'update') {
+        if (existing._isSummary && existing.id) {
+          const fullExisting = await fetchMediaByIdUncached(existing.id).catch(() => null);
+          if (fullExisting) existing = fullExisting;
+        }
         const merged = {
           ...existing,
           ...mediaData,
@@ -697,31 +760,38 @@ export async function saveMediaItem(
 
     clearMediaClientCache();
     const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    const payload = buildSupabaseMediaPayload(mediaData);
+    const localItem = buildLocalMediaItem(mediaId, mediaData, new Date().toISOString());
 
-    let { data, error } = await supabase
-      .from('media')
-      .insert({ id: mediaId, ...payload })
-      .select()
-      .single();
+    let saved: MediaItem;
+    if (hasReachableSupabaseConfig) {
+      let payload: Record<string, any> = buildSupabaseMediaPayload(mediaData);
+      let data: any = null;
+      let error: any = null;
 
-    if (error && isMissingColumnError(error)) {
-      const retry = await supabase
-        .from('media')
-        .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
-        .select()
-        .single();
-      data = retry.data;
-      error = retry.error;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const res = await supabase
+          .from('media')
+          .insert({ id: mediaId, ...payload })
+          .select()
+          .limit(1);
+        data = res.data?.[0] || null;
+        error = res.error;
+        if (!error || !isMissingColumnError(error)) break;
+        const missingCol = extractMissingColumnName(error);
+        const nextPayload = stripOptionalSupabaseColumns(payload, missingCol);
+        if (Object.keys(nextPayload).length === Object.keys(payload).length) break;
+        payload = nextPayload;
+      }
+
+      if (error) {
+        throw new Error(`Failed to save to Supabase: ${error.message}`);
+      }
+
+      saved = data ? mapSupabaseMedia(data) : localItem;
+    } else {
+      saved = await saveLocalApiMediaItem(localItem);
     }
 
-    if (error) {
-      throw new Error(`Failed to save to Supabase: ${error.message}`);
-    }
-
-    const saved = data
-      ? mapSupabaseMedia(data)
-      : buildLocalMediaItem(mediaId, mediaData, new Date().toISOString());
     recordSessionMediaItems([saved]);
     broadcastMediaMutation({ type: 'upsert', item: saved });
     triggerMediaCatalogRevalidation();
@@ -736,25 +806,28 @@ export async function saveMediaItem(
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
-  if (!hasReachableSupabaseConfig) {
-    throw new Error(SUPABASE_CONFIG_ERROR);
-  }
   clearMediaClientCache(mediaId);
   const localUpdatedItem = buildLocalMediaItem(mediaId, mediaData);
 
-  const payload = buildSupabaseMediaPayload(mediaData);
-  let { error } = await supabase.from('media').update(payload).eq('id', mediaId);
+  if (hasReachableSupabaseConfig) {
+    let payload: Record<string, any> = buildSupabaseMediaPayload(mediaData);
+    let error: any = null;
 
-  if (error && isMissingColumnError(error)) {
-    const retry = await supabase
-      .from('media')
-      .update(stripOptionalSupabaseColumns(payload))
-      .eq('id', mediaId);
-    error = retry.error;
-  }
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const res = await supabase.from('media').update(payload).eq('id', mediaId);
+      error = res.error;
+      if (!error || !isMissingColumnError(error)) break;
+      const missingCol = extractMissingColumnName(error);
+      const nextPayload = stripOptionalSupabaseColumns(payload, missingCol);
+      if (Object.keys(nextPayload).length === Object.keys(payload).length) break;
+      payload = nextPayload;
+    }
 
-  if (error) {
-    throw new Error(`Failed to update media in Supabase: ${error.message}`);
+    if (error) {
+      throw new Error(`Failed to update media in Supabase: ${error.message}`);
+    }
+  } else {
+    await saveLocalApiMediaItem(localUpdatedItem);
   }
 
   recordSessionMediaItems([localUpdatedItem]);
@@ -764,13 +837,25 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
 }
 
 export async function deleteMediaItem(mediaId: string) {
-  if (!hasReachableSupabaseConfig) {
-    throw new Error(SUPABASE_CONFIG_ERROR);
-  }
   clearMediaClientCache(mediaId);
-  const { error } = await supabase.from('media').delete().eq('id', mediaId);
-  if (error) {
-    throw new Error(`Failed to delete media in Supabase: ${error.message}`);
+  if (hasReachableSupabaseConfig) {
+    const { error } = await supabase.from('media').delete().eq('id', mediaId);
+    if (error) {
+      throw new Error(`Failed to delete media in Supabase: ${error.message}`);
+    }
+  } else {
+    const token = await getActiveAuthBearerToken();
+    if (!token) {
+      throw new Error('Please sign in as an admin to delete items.');
+    }
+    const res = await fetch(`/api/media?id=${encodeURIComponent(mediaId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.error || `Failed to delete media item (HTTP ${res.status})`);
+    }
   }
 
   const deletedExisting = sessionMediaById.get(mediaId);
@@ -1255,11 +1340,19 @@ async function fetchMediaByIdUncached(id: string): Promise<MediaItem | null> {
 
   if (hasReachableSupabaseConfig) {
     try {
-      const { data } = await supabase.from('media').select('*').eq('id', id).maybeSingle();
-      if (data) return mapSupabaseMedia(data);
+      const { data } = await supabase.from('media').select('*').eq('id', id).limit(1);
+      if (data && data[0]) return mapSupabaseMedia(data[0]);
     } catch (err) {
       console.warn('Supabase getMediaById error:', err);
     }
+  } else if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/media?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.item) return json.item;
+      }
+    } catch {}
   }
 
   return null;
@@ -1300,11 +1393,19 @@ export async function checkDuplicateMedia(
 async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null> {
   if (hasReachableSupabaseConfig) {
     try {
-      const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
-      if (data) return mapSupabaseMedia(data);
+      const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).limit(1);
+      if (data && data[0]) return mapSupabaseMedia(data[0]);
     } catch (err) {
       console.warn('Supabase getMediaBySlug error:', err);
     }
+  } else if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/media?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.item) return json.item;
+      }
+    } catch {}
   }
 
   if (WP_API_URL) {
@@ -1519,12 +1620,27 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
   let sbItems: MediaItem[] = [];
   if (hasReachableSupabaseConfig) {
     try {
-      const sbResult = await supabase
-        .from('media')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(120);
-      sbItems = (sbResult.data || []).map(mapSupabaseMedia);
+      const BATCH_SIZE = 500;
+      for (let page = 0; page < 20; page++) {
+        const from = page * BATCH_SIZE;
+        const to = from + BATCH_SIZE - 1;
+        const sbResult = await supabase
+          .from('media')
+          .select(LIGHTWEIGHT_MEDIA_COLUMNS)
+          .order('created_at', { ascending: false })
+          .range(from, to);
+        if (sbResult.error || !Array.isArray(sbResult.data)) break;
+        sbItems.push(...sbResult.data.map(mapSupabaseMedia));
+        if (sbResult.data.length < BATCH_SIZE) break;
+      }
+    } catch {}
+  } else if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/media', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.items)) sbItems = json.items;
+      }
     } catch {}
   }
 
@@ -1710,75 +1826,205 @@ async function fetchFromWordPress(): Promise<MediaItem[]> {
 const LIGHTWEIGHT_MEDIA_COLUMNS =
   'id, title, type, image_url, rating, year, quality, genre, country, network, description, cast_list, featured, trending, custom_slug, banner_url, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres, tmdbId:subtitles->>tmdbId, trailerUrl:subtitles->>trailerUrl';
 
-export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDemand?: boolean }) {
+async function fetchSupabaseMediaBatch(
+  from: number,
+  to: number,
+  useWildcard: boolean
+): Promise<{ rows: any[]; error: any; usedWildcard: boolean }> {
+  const res = await supabase
+    .from('media')
+    .select(useWildcard ? '*' : LIGHTWEIGHT_MEDIA_COLUMNS)
+    .order('created_at', { ascending: false })
+    .range(from, to);
+
+  if (res.error && !useWildcard && isMissingColumnError(res.error)) {
+    const retry = await supabase
+      .from('media')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(from, to);
+    return {
+      rows: Array.isArray(retry.data) ? retry.data : [],
+      error: retry.error,
+      usedWildcard: true,
+    };
+  }
+
+  return {
+    rows: Array.isArray(res.data) ? res.data : [],
+    error: res.error,
+    usedWildcard: useWildcard,
+  };
+}
+
+export function useMediaData(
+  pageSize = 500,
+  options?: {
+    defer?: boolean;
+    onDemand?: boolean;
+    autoLoadAll?: boolean;
+    includeDrafts?: boolean;
+  }
+) {
   const defer = Boolean(options?.defer);
   const onDemand = Boolean(options?.onDemand);
+  const autoLoadAll = options?.autoLoadAll !== false;
+  const includeDrafts = Boolean(options?.includeDrafts);
+
   const [data, setData] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(!defer && !onDemand);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [isAuthoritative, setIsAuthoritative] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const pageRef = useRef(0);
+  const hasLoadedOnceRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const useWildcardRef = useRef(false);
+  const fetchGenerationRef = useRef(0);
 
   const fetchMedia = useCallback(
     async (isLoadMore = false) => {
+      if (inFlightRef.current && isLoadMore) return;
+      inFlightRef.current = true;
+      const myGeneration = isLoadMore ? fetchGenerationRef.current : ++fetchGenerationRef.current;
+
       try {
         if (isLoadMore) setLoadingMore(true);
         else setLoading(true);
         setError(null);
 
-        const currentPage = isLoadMore ? pageRef.current + 1 : 0;
+        if (!hasReachableSupabaseConfig) {
+          const [apiRes, wpItems] = await Promise.all([
+            typeof window !== 'undefined'
+              ? fetch(`/api/media${includeDrafts ? '?includeDrafts=1' : ''}`, {
+                  cache: 'no-store',
+                }).then(async (r) => {
+                  if (!r.ok) throw new Error(`Failed to fetch catalog (HTTP ${r.status})`);
+                  return r.json();
+                })
+              : Promise.resolve({ items: [] }),
+            WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
+          ]);
 
-        const [sbResults, wpItems] = await Promise.all([
-          hasReachableSupabaseConfig
-            ? supabase
-                .from('media')
-                .select(LIGHTWEIGHT_MEDIA_COLUMNS)
-                .order('created_at', { ascending: false })
-                .range(currentPage * pageSize, (currentPage + 1) * pageSize - 1)
-            : Promise.resolve({ data: [] as any[], error: null as any }),
+          if (myGeneration !== fetchGenerationRef.current) return;
+
+          const localItems: MediaItem[] = Array.isArray(apiRes?.items) ? apiRes.items : [];
+          const combined = [...localItems, ...wpItems]
+            .filter((item) => !isMediaRecentlyDeleted(item.id))
+            .sort(compareMediaByReleaseDateDesc);
+
+          recordSessionMediaItems(combined);
+          setData(combined);
+          setHasMore(false);
+          setIsAuthoritative(true);
+          hasLoadedOnceRef.current = true;
+          pageRef.current = 0;
+          setPage(0);
+          return;
+        }
+
+        const currentPage = isLoadMore ? pageRef.current + 1 : 0;
+        const from = currentPage * pageSize;
+        const to = from + pageSize - 1;
+
+        const [sbBatch, wpItems] = await Promise.all([
+          fetchSupabaseMediaBatch(from, to, useWildcardRef.current),
           !isLoadMore && WP_API_URL ? fetchFromWordPress() : Promise.resolve([]),
         ]);
 
-        let sbItems: MediaItem[] = [];
-        if (sbResults.error) {
-          setError(sbResults.error.message || 'Failed to load media from Supabase');
-        } else if (Array.isArray(sbResults.data)) {
-          sbItems = sbResults.data.map(mapSupabaseMedia);
+        if (myGeneration !== fetchGenerationRef.current) return;
+        useWildcardRef.current = sbBatch.usedWildcard;
+
+        if (sbBatch.error) {
+          setError(sbBatch.error.message || 'Failed to load media from Supabase');
+          // Do NOT wipe existing items on transient error
+          return;
         }
 
-        const combined = [...wpItems, ...sbItems]
+        const sbItems = sbBatch.rows.map(mapSupabaseMedia);
+        const batchCombined = [...wpItems, ...sbItems]
           .filter((item) => !isMediaRecentlyDeleted(item.id))
           .sort(compareMediaByReleaseDateDesc);
 
-        recordSessionMediaItems(combined);
+        recordSessionMediaItems(batchCombined);
 
-        if (!hasReachableSupabaseConfig || sbItems.length < pageSize) setHasMore(false);
-        else setHasMore(true);
+        let moreRemaining = sbItems.length >= pageSize;
 
         if (isLoadMore) {
           setData((prev) => {
-            const newItems = combined.filter(
-              (item) => !prev.some((p) => p.id === item.id || (p.slug && p.slug === item.slug))
-            );
+            const existingIds = new Set(prev.map((p) => p.id));
+            const newItems = batchCombined.filter((item) => !existingIds.has(item.id));
             return [...prev, ...newItems].sort(compareMediaByReleaseDateDesc);
           });
           pageRef.current = currentPage;
           setPage(currentPage);
         } else {
-          setData(combined);
+          setData(batchCombined);
           pageRef.current = 0;
           setPage(0);
+          hasLoadedOnceRef.current = true;
+        }
+
+        setHasMore(moreRemaining);
+        setLoading(false);
+
+        // Automatically fetch any remaining batches so every single Movie & TV show is visible
+        if (!isLoadMore && autoLoadAll && moreRemaining) {
+          let nextPage = 1;
+          const MAX_AUTO_PAGES = 20;
+          while (moreRemaining && nextPage < MAX_AUTO_PAGES) {
+            if (myGeneration !== fetchGenerationRef.current) break;
+            const nextFrom = nextPage * pageSize;
+            const nextTo = nextFrom + pageSize - 1;
+            const nextBatch = await fetchSupabaseMediaBatch(
+              nextFrom,
+              nextTo,
+              useWildcardRef.current
+            );
+            if (myGeneration !== fetchGenerationRef.current) break;
+            useWildcardRef.current = nextBatch.usedWildcard;
+
+            if (nextBatch.error) {
+              setError(nextBatch.error.message || 'Failed to load additional media');
+              break;
+            }
+
+            const nextItems = nextBatch.rows
+              .map(mapSupabaseMedia)
+              .filter((item) => !isMediaRecentlyDeleted(item.id));
+
+            if (nextItems.length > 0) {
+              recordSessionMediaItems(nextItems);
+              setData((prev) => {
+                const existingIds = new Set(prev.map((p) => p.id));
+                const deduped = nextItems.filter((item) => !existingIds.has(item.id));
+                if (deduped.length === 0) return prev;
+                return [...prev, ...deduped].sort(compareMediaByReleaseDateDesc);
+              });
+            }
+
+            pageRef.current = nextPage;
+            setPage(nextPage);
+            moreRemaining = nextBatch.rows.length >= pageSize;
+            setHasMore(moreRemaining);
+            nextPage += 1;
+          }
+        }
+
+        if (!moreRemaining) {
+          setIsAuthoritative(true);
         }
       } catch (err: any) {
-        setError(err?.message || 'Failed to fetch media from Supabase');
+        setError(err?.message || 'Failed to fetch media catalog');
       } finally {
+        inFlightRef.current = false;
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [pageSize]
+    [pageSize, autoLoadAll, includeDrafts]
   );
 
   useEffect(() => {
@@ -1808,8 +2054,7 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
   }, []);
 
   useEffect(() => {
-    if (onDemand) return;
-    if (data.length > 0 && !defer) return;
+    if (onDemand || hasLoadedOnceRef.current) return;
     if (!defer) {
       fetchMedia(false);
       return;
@@ -1817,24 +2062,25 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
 
     let cancelled = false;
     const runDeferred = () => {
-      if (!cancelled) fetchMedia(false);
+      if (!cancelled && !hasLoadedOnceRef.current) {
+        fetchMedia(false);
+      }
     };
 
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(runDeferred, { timeout: 2000 });
+      const idleId = window.requestIdleCallback(runDeferred, { timeout: 1500 });
       return () => {
         cancelled = true;
         window.cancelIdleCallback(idleId);
       };
     }
 
-    const timer = setTimeout(runDeferred, 1200);
+    const timer = setTimeout(runDeferred, 800);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageSize, defer, onDemand]);
+  }, [pageSize, defer, onDemand, fetchMedia]);
 
   const loadMore = useCallback(() => {
     if (!loadingMore && hasMore) {
@@ -1843,14 +2089,24 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
   }, [loadingMore, hasMore, fetchMedia]);
 
   const ensureLoaded = useCallback(() => {
-    if (data.length === 0 && !loading) {
+    if (!hasLoadedOnceRef.current && !inFlightRef.current) {
       fetchMedia(false);
     }
-  }, [data.length, loading, fetchMedia]);
+  }, [fetchMedia]);
 
   const refresh = useCallback(() => fetchMedia(false), [fetchMedia]);
 
-  return { data, loading, loadingMore, hasMore, error, loadMore, refresh, ensureLoaded };
+  return {
+    data,
+    loading,
+    loadingMore,
+    hasMore,
+    isAuthoritative,
+    error,
+    loadMore,
+    refresh,
+    ensureLoaded,
+  };
 }
 
 export function useCollectionsData() {

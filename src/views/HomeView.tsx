@@ -23,6 +23,7 @@ interface HomeViewProps {
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
+  isAuthoritativeCatalog?: boolean;
 }
 
 export default function HomeView({ 
@@ -30,6 +31,7 @@ export default function HomeView({
   onSelectMedia, 
   customMedia,
   initialMedia = [],
+  isAuthoritativeCatalog = false,
 }: HomeViewProps) {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
@@ -71,18 +73,16 @@ export default function HomeView({
 
   const catalog = useMemo(() => {
     const map = new Map<string, MediaItem>();
-    for (const item of initialMedia || []) {
-      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
-        map.set(item.id, item);
-      }
-    }
-    for (const item of customMedia || []) {
+    const sourceList = isAuthoritativeCatalog
+      ? customMedia || []
+      : [...(initialMedia || []), ...(customMedia || [])];
+    for (const item of sourceList) {
       if (item?.id && !isMediaRecentlyDeleted(item.id)) {
         map.set(item.id, item);
       }
     }
     return Array.from(map.values());
-  }, [customMedia, initialMedia]);
+  }, [customMedia, initialMedia, isAuthoritativeCatalog]);
 
   useEffect(() => {
     if (!isSearchOpen) return;

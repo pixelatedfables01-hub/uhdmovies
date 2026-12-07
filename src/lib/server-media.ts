@@ -5,12 +5,34 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import type { MediaItem } from "@/types";
+import { readLocalMediaItems, findLocalMediaItem } from "./local-media-store";
+
+const DEAD_PLACEHOLDER_SUPABASE_HOST = "haeospomrrhjhkyxyfpq.supabase.co";
+const SERVER_POOL_CACHE_TTL_MS = 30_000;
+const SERVER_ITEM_CACHE_TTL_MS = 30_000;
 
 let supabaseUnhealthyUntil = 0;
+let serverPoolCache: { items: MediaItem[]; expiresAt: number } | null = null;
+let inFlightPoolPromise: Promise<MediaItem[]> | null = null;
+const serverItemCache = new Map<string, { item: MediaItem; expiresAt: number }>();
 
-function hasCustomServerSupabaseEnv(): boolean {
+export function invalidateServerMediaCache(idOrSlug?: string) {
+  serverPoolCache = null;
+  if (idOrSlug) {
+    serverItemCache.delete(idOrSlug);
+  } else {
+    serverItemCache.clear();
+  }
+}
+
+export function hasCustomServerSupabaseEnv(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL
+    url &&
+      key &&
+      !url.includes(DEAD_PLACEHOLDER_SUPABASE_HOST)
   );
 }
 
@@ -18,7 +40,8 @@ function getServerSupabaseHost(): string {
   const rawUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
-    "https://haeospomrrhjhkyxyfpq.supabase.co";
+    "";
+  if (!rawUrl) return "";
   try {
     return new URL(rawUrl).hostname;
   } catch {
@@ -27,15 +50,16 @@ function getServerSupabaseHost(): string {
 }
 
 async function isSupabaseDnsReachable(): Promise<boolean> {
+  if (!hasCustomServerSupabaseEnv()) return false;
   const host = getServerSupabaseHost();
-  if (!host) return false;
+  if (!host || host === DEAD_PLACEHOLDER_SUPABASE_HOST) return false;
   try {
     const ok = await Promise.race([
       dns.promises
         .lookup(host)
         .then(() => true)
         .catch(() => false),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 250)),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000)),
     ]);
     if (!ok) {
       markServerSupabaseUnhealthy(true);
@@ -48,17 +72,19 @@ async function isSupabaseDnsReachable(): Promise<boolean> {
 }
 
 export function shouldSkipServerSupabase(): boolean {
+  if (!hasCustomServerSupabaseEnv()) return true;
   return Date.now() < supabaseUnhealthyUntil;
 }
 
 export function markServerSupabaseUnhealthy(isPermanentDnsError = false) {
-  const ttlMs = isPermanentDnsError ? 5 * 60_000 : 60_000;
+  // Short cooldown so transient cold-starts or blips never hide movies for minutes
+  const ttlMs = isPermanentDnsError ? 20_000 : 5_000;
   supabaseUnhealthyUntil = Date.now() + ttlMs;
 }
 
 async function runSupabaseWithTimeout<T>(
   fn: (supabase: ReturnType<typeof getServerSupabase>) => PromiseLike<T>,
-  timeoutMs = 1000
+  timeoutMs = 6000
 ): Promise<T | null> {
   if (shouldSkipServerSupabase()) return null;
   if (!(await isSupabaseDnsReachable())) return null;
@@ -74,7 +100,10 @@ async function runSupabaseWithTimeout<T>(
     const res = await Promise.race([
       Promise.resolve(fn(supabase)).catch((err: any) => {
         const msg = String(err?.message || err?.cause?.code || err || "");
-        const isDns = msg.includes("ENOTFOUND") || msg.includes("EAI_AGAIN") || msg.includes("fetch failed");
+        const isDns =
+          msg.includes("ENOTFOUND") ||
+          msg.includes("EAI_AGAIN") ||
+          msg.includes("fetch failed");
         markServerSupabaseUnhealthy(isDns);
         return null;
       }),
@@ -99,7 +128,7 @@ export function getServerSupabase() {
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
-    "https://haeospomrrhjhkyxyfpq.supabase.co";
+    `https://${DEAD_PLACEHOLDER_SUPABASE_HOST}`;
   const supabaseAnonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
@@ -110,7 +139,7 @@ export function getServerSupabase() {
         const controller = new AbortController();
         const timeout = setTimeout(
           () => controller.abort(),
-          hasCustomServerSupabaseEnv() ? 1800 : 800
+          hasCustomServerSupabaseEnv() ? 8000 : 1000
         );
         if (init?.signal) {
           init.signal.addEventListener("abort", () => controller.abort(), { once: true });
@@ -185,106 +214,55 @@ function mapSupabaseMediaFull(d: any): MediaItem {
   };
 }
 
-function serializeFirestoreMediaForServer(id: string, raw: any): MediaItem {
-  const extra = raw?.subtitles && typeof raw.subtitles === "object" ? raw.subtitles : {};
-  const normalizedType: "MOVIE" | "TV" =
-    raw?.type === "TV" || raw?.type === "TV_SHOW" ? "TV" : "MOVIE";
-  const rawGenres = raw?.genres ?? extra.genres;
-  const genres =
-    Array.isArray(rawGenres) && rawGenres.length > 0
-      ? rawGenres
-      : raw?.genre
-        ? String(raw.genre)
-            .split(",")
-            .map((g) => g.trim())
-            .filter(Boolean)
-        : [];
-  const releaseDate = raw?.releaseDate || raw?.release_date || extra.releaseDate || "";
-  const createdAtMillis = getServerCreatedTimestamp(raw?.createdAt ?? raw?.created_at);
+export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
+  const clean = String(idOrSlug || "").trim();
+  if (!clean) return null;
 
-  return {
-    id: String(id),
-    title: raw?.title || "Untitled",
-    type: normalizedType,
-    imageUrl: raw?.imageUrl || raw?.image_url || "",
-    bannerUrl: raw?.bannerUrl || raw?.banner_url || extra.bannerUrl || "",
-    heroUrl: raw?.heroUrl || raw?.hero_url || undefined,
-    rating: raw?.rating ? String(raw.rating) : "",
-    year: raw?.year ? String(raw.year) : releaseDate ? String(releaseDate).slice(0, 4) : "",
-    releaseDate,
-    quality: raw?.quality || "HD",
-    genre: raw?.genre || genres[0] || "",
-    genres,
-    country: raw?.country || "",
-    network: raw?.network || "",
-    description: raw?.description || "",
-    duration: raw?.duration || extra.duration || "",
-    cast: Array.isArray(raw?.cast) ? raw.cast : Array.isArray(raw?.cast_list) ? raw.cast_list : [],
-    seasons: Array.isArray(raw?.seasons) ? raw.seasons : [],
-    featured: parseBooleanFlag(raw?.featured),
-    trending: parseBooleanFlag(raw?.trending),
-    isUpcoming: parseBooleanFlag(raw?.isUpcoming ?? raw?.is_upcoming ?? extra.isUpcoming),
-    status: (raw?.status || extra.status || "Published") as "Published" | "Draft",
-    slug: raw?.slug || raw?.custom_slug || "",
-    tmdbId: raw?.tmdbId || raw?.tmdb_id || extra.tmdbId || "",
-    videoUrl: raw?.videoUrl || raw?.stream_url || "",
-    trailerUrl: raw?.trailerUrl || raw?.trailer_url || extra.trailerUrl || "",
-    subtitleUrl: raw?.subtitleUrl || extra.subtitleUrl || "",
-    subtitle_vtt: raw?.subtitle_vtt || extra.subtitle_vtt || "",
-    language: raw?.language || extra.language || "",
-    seoTitle: raw?.seoTitle || raw?.seo_title || extra.seoTitle || "",
-    metaDescription: raw?.metaDescription || raw?.meta_description || extra.metaDescription || "",
-    keywords: Array.isArray(raw?.keywords)
-      ? raw.keywords
-      : Array.isArray(extra.keywords)
-        ? extra.keywords
-        : undefined,
-    articleBody: raw?.articleBody || raw?.article_body || extra.articleBody || "",
-    schemaMarkup: raw?.schemaMarkup || raw?.schema_markup || extra.schemaMarkup || "",
-    players: raw?.players || extra.players || undefined,
-    downloads: raw?.downloads || extra.downloads || undefined,
-    createdAt: createdAtMillis > 0 ? new Date(createdAtMillis).toISOString() : undefined,
-    _isSummary: false,
-  };
-}
+  const cached = serverItemCache.get(clean);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.item;
+  }
 
-const fetchMediaItemCached = unstable_cache(
-  async (idOrSlug: string): Promise<MediaItem | null> => {
-    // 1. Check Supabase primary database only when custom Supabase env is configured
-    if (hasCustomServerSupabaseEnv()) {
-      const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-        supabase.from("media").select("*").eq("custom_slug", idOrSlug).maybeSingle()
+  let found: MediaItem | null = null;
+
+  if (hasCustomServerSupabaseEnv()) {
+    const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
+      supabase.from("media").select("*").eq("custom_slug", clean).limit(1)
+    );
+    if (bySlugRes?.data && bySlugRes.data[0]) {
+      found = mapSupabaseMediaFull(bySlugRes.data[0]);
+    }
+    if (!found && !shouldSkipServerSupabase()) {
+      const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
+        supabase.from("media").select("*").eq("id", clean).limit(1)
       );
-      if (bySlugRes?.data) {
-        return mapSupabaseMediaFull(bySlugRes.data);
-      }
-      if (!shouldSkipServerSupabase()) {
-        const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-          supabase.from("media").select("*").eq("id", idOrSlug).maybeSingle()
-        );
-        if (byIdRes?.data) {
-          return mapSupabaseMediaFull(byIdRes.data);
-        }
+      if (byIdRes?.data && byIdRes.data[0]) {
+        found = mapSupabaseMediaFull(byIdRes.data[0]);
       }
     }
+  }
 
-    return null;
-  },
-  ["watch-media-item-v3"],
-  { revalidate: 600, tags: ["media-catalog"] }
-);
+  if (!found) {
+    found = findLocalMediaItem(clean);
+  }
 
-export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
-  return fetchMediaItemCached(idOrSlug);
+  if (found) {
+    serverItemCache.set(clean, {
+      item: found,
+      expiresAt: Date.now() + SERVER_ITEM_CACHE_TTL_MS,
+    });
+  }
+
+  return found;
 });
 
 export async function fetchCollectionForSEO(slugOrId: string): Promise<any | null> {
   if (hasCustomServerSupabaseEnv()) {
     const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-      supabase.from("collections").select("*").eq("slug", slugOrId).maybeSingle()
+      supabase.from("collections").select("*").eq("slug", slugOrId).limit(1)
     );
-    if (bySlugRes?.data) {
-      const bySlug = bySlugRes.data;
+    if (bySlugRes?.data && bySlugRes.data[0]) {
+      const bySlug = bySlugRes.data[0];
       return {
         id: bySlug.id,
         title: bySlug.title,
@@ -299,10 +277,10 @@ export async function fetchCollectionForSEO(slugOrId: string): Promise<any | nul
     }
     if (!shouldSkipServerSupabase()) {
       const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-        supabase.from("collections").select("*").eq("id", slugOrId).maybeSingle()
+        supabase.from("collections").select("*").eq("id", slugOrId).limit(1)
       );
-      if (byIdRes?.data) {
-        const byId = byIdRes.data;
+      if (byIdRes?.data && byIdRes.data[0]) {
+        const byId = byIdRes.data[0];
         return {
           id: byId.id,
           title: byId.title,
@@ -354,7 +332,7 @@ function toSummaryMediaItem(raw: any): MediaItem {
     title: raw.title || "Untitled",
     type: normalizedType,
     imageUrl: raw.image_url || raw.imageUrl || "",
-    bannerUrl: raw.banner_url || raw.bannerUrl || "",
+    bannerUrl: raw.banner_url || raw.bannerUrl || extra.bannerUrl || "",
     rating: raw.rating ? String(raw.rating) : "",
     year: raw.year ? String(raw.year) : releaseDate ? String(releaseDate).slice(0, 4) : "",
     releaseDate,
@@ -404,40 +382,120 @@ function compareServerMediaDesc(a: MediaItem, b: MediaItem): number {
   return getServerCreatedTimestamp(b.createdAt) - getServerCreatedTimestamp(a.createdAt);
 }
 
-const fetchSharedMediaPoolCached = unstable_cache(
-  async (): Promise<MediaItem[]> => {
-    const items: MediaItem[] = [];
+const SERVER_LIGHTWEIGHT_COLUMNS =
+  "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres";
 
-    if (hasCustomServerSupabaseEnv()) {
-      const result: any = await runSupabaseWithTimeout(
+async function fetchAllSupabaseMediaPool(): Promise<{ ok: boolean; items: MediaItem[] }> {
+  if (!hasCustomServerSupabaseEnv()) {
+    return { ok: true, items: [] };
+  }
+
+  const BATCH_SIZE = 500;
+  const MAX_PAGES = 20;
+  const allRows: any[] = [];
+  let useWildcardFallback = false;
+  let hadError = false;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const from = page * BATCH_SIZE;
+    const to = from + BATCH_SIZE - 1;
+
+    let res: any = await runSupabaseWithTimeout(
+      async (supabase) =>
+        supabase
+          .from("media")
+          .select(useWildcardFallback ? "*" : SERVER_LIGHTWEIGHT_COLUMNS)
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      6000
+    );
+
+    if (res?.error && !useWildcardFallback) {
+      useWildcardFallback = true;
+      res = await runSupabaseWithTimeout(
         async (supabase) =>
           supabase
             .from("media")
-            .select(
-              "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
-            )
+            .select("*")
             .order("created_at", { ascending: false })
-            .limit(80),
-        900
+            .range(from, to),
+        6000
       );
-      if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
-        for (const row of result.data) {
-          const mapped = toSummaryMediaItem(row);
-          if (mapped.status !== "Draft") {
-            items.push(mapped);
-          }
-        }
+    }
+
+    if (!res || res.error || !Array.isArray(res.data)) {
+      hadError = true;
+      break;
+    }
+
+    allRows.push(...res.data);
+    if (res.data.length < BATCH_SIZE) {
+      break;
+    }
+  }
+
+  const items: MediaItem[] = [];
+  for (const row of allRows) {
+    const mapped = toSummaryMediaItem(row);
+    if (mapped.status !== "Draft") {
+      items.push(mapped);
+    }
+  }
+
+  return { ok: !hadError || items.length > 0, items };
+}
+
+export async function fetchSharedMediaPool(): Promise<MediaItem[]> {
+  if (serverPoolCache && Date.now() < serverPoolCache.expiresAt) {
+    return serverPoolCache.items;
+  }
+
+  if (inFlightPoolPromise) {
+    return inFlightPoolPromise;
+  }
+
+  inFlightPoolPromise = (async () => {
+    const [{ ok: supabaseOk, items: sbItems }, localItems] = await Promise.all([
+      fetchAllSupabaseMediaPool(),
+      Promise.resolve(readLocalMediaItems()),
+    ]);
+
+    const mergedMap = new Map<string, MediaItem>();
+    for (const item of sbItems) {
+      if (item?.id && item.status !== "Draft") {
+        mergedMap.set(item.id, item);
+      }
+    }
+    for (const item of localItems) {
+      if (item?.id && item.status !== "Draft" && !mergedMap.has(item.id)) {
+        mergedMap.set(item.id, toSummaryMediaItem(item));
       }
     }
 
-    return items.sort(compareServerMediaDesc);
-  },
-  ["shared-media-pool-v2"],
-  { revalidate: 600, tags: ["media-catalog"] }
-);
+    const sorted = Array.from(mergedMap.values()).sort(compareServerMediaDesc);
+
+    // Never poison cache when Supabase failed and stale cache exists
+    if (!supabaseOk && serverPoolCache && serverPoolCache.items.length > 0 && sorted.length === 0) {
+      return serverPoolCache.items;
+    }
+
+    if (supabaseOk || sorted.length > 0) {
+      serverPoolCache = {
+        items: sorted,
+        expiresAt: Date.now() + SERVER_POOL_CACHE_TTL_MS,
+      };
+    }
+
+    return sorted;
+  })().finally(() => {
+    inFlightPoolPromise = null;
+  });
+
+  return inFlightPoolPromise;
+}
 
 export async function fetchHomeTrendingMedia(): Promise<MediaItem[]> {
-  const pool = await fetchSharedMediaPoolCached();
+  const pool = await fetchSharedMediaPool();
   return pool
     .filter((m) => Boolean(m.imageUrl))
     .sort((a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0"))
@@ -445,13 +503,8 @@ export async function fetchHomeTrendingMedia(): Promise<MediaItem[]> {
 }
 
 export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
-  const pool = await fetchSharedMediaPoolCached();
-  const filtered = typeFilter ? pool.filter((m) => m.type === typeFilter) : pool;
-  return filtered.slice(0, 48);
-}
-
-async function fetchRelatedPoolCached(): Promise<MediaItem[]> {
-  return fetchSharedMediaPoolCached();
+  const pool = await fetchSharedMediaPool();
+  return typeFilter ? pool.filter((m) => m.type === typeFilter) : pool;
 }
 
 function normalizeGenreSet(genreInput: string | string[]): Set<string> {
@@ -472,10 +525,7 @@ export async function fetchRelatedMediaForServer(
   genre: string | string[],
   excludeId: string
 ): Promise<MediaItem[]> {
-  let basePool = await fetchRelatedPoolCached();
-  if (basePool.length === 0) {
-    basePool = await fetchCatalogInitialMedia().catch(() => []);
-  }
+  const basePool = await fetchSharedMediaPool();
   const pool = basePool.filter((m) => m.id !== excludeId && m.status !== "Draft");
   if (pool.length === 0) return [];
 
@@ -532,7 +582,7 @@ export const fetchSiteSettingsForServer = unstable_cache(
       const sbRes: any = await runSupabaseWithTimeout(
         async (supabase) =>
           supabase.from("settings").select("*").in("id", ["global", "global_extended_v1"]),
-        900
+        4000
       );
       if (sbRes?.data && Array.isArray(sbRes.data)) {
         const globalRow = sbRes.data.find((r: any) => r.id === "global");

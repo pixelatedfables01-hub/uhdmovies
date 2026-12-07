@@ -43,6 +43,7 @@ interface DiscoverViewProps {
   hasMore?: boolean;
   loadMore?: () => void;
   loadingMore?: boolean;
+  isAuthoritativeCatalog?: boolean;
 }
 
 export default function DiscoverView({
@@ -52,6 +53,7 @@ export default function DiscoverView({
   hasMore,
   loadMore,
   loadingMore,
+  isAuthoritativeCatalog = false,
 }: DiscoverViewProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -166,12 +168,10 @@ export default function DiscoverView({
 
   const catalog = useMemo(() => {
     const mergedMap = new Map<string, MediaItem>();
-    for (const item of initialMedia || []) {
-      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
-        mergedMap.set(item.id, item);
-      }
-    }
-    for (const item of customMedia || []) {
+    const sourceList = isAuthoritativeCatalog
+      ? customMedia || []
+      : [...(initialMedia || []), ...(customMedia || [])];
+    for (const item of sourceList) {
       if (item?.id && !isMediaRecentlyDeleted(item.id)) {
         mergedMap.set(item.id, item);
       }
@@ -184,7 +184,7 @@ export default function DiscoverView({
       }
     }
     return Array.from(mergedMap.values());
-  }, [customMedia, initialMedia, queryParam, remoteSearchResults]);
+  }, [customMedia, initialMedia, isAuthoritativeCatalog, queryParam, remoteSearchResults]);
 
   const filteredMovies = useMemo(() => {
     return catalog
