@@ -513,16 +513,16 @@ export async function saveDiscoveredRelease(
   config: AutoReleaseConfig,
   source: 'auto' | 'manual'
 ): Promise<AutoReleaseHistoryItem | null> {
-  // Double-check against Firestore/Supabase so no duplicates are ever created
-  const duplicateInDb = await checkDuplicateMedia('MOVIE', movie.title, movie.year);
-  if (duplicateInDb) {
-    return null;
-  }
-
   const slug = `${movie.title} ${movie.year} ${config.quality}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
+
+  // Double-check against Firestore/Supabase so no duplicates are ever created
+  const duplicateInDb = await checkDuplicateMedia('MOVIE', movie.title, movie.year, movie.tmdbId, slug);
+  if (duplicateInDb) {
+    return null;
+  }
 
   const players: Record<string, string> = {};
   let embedCount = 0;
@@ -559,7 +559,7 @@ export async function saveDiscoveredRelease(
     isUpcoming: false,
     videoUrl: '',
     players,
-  });
+  }, { onDuplicate: 'skip' });
 
   if (config.autoSocialAlert && config.status === 'Published') {
     try {

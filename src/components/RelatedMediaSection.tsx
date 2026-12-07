@@ -10,7 +10,6 @@ export function RelatedMediaSkeleton() {
     <section
       aria-label="Loading related movies and TV shows"
       className="w-full mt-10 sm:mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 sm:p-6 md:p-8 animate-pulse"
-      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 420px' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="h-7 w-56 bg-white/10 rounded-lg" />
@@ -42,8 +41,25 @@ export default function RelatedMediaSection({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'MOVIE' | 'TV'>('ALL');
 
-  const movieCount = useMemo(() => items.filter((m) => m.type === 'MOVIE').length, [items]);
-  const tvCount = useMemo(() => items.filter((m) => m.type === 'TV').length, [items]);
+  const dedupedItems = useMemo(() => {
+    const seenIds = new Set<string>();
+    const seenCanonical = new Set<string>();
+    const out: MediaItem[] = [];
+    for (const m of items || []) {
+      if (!m?.id || seenIds.has(m.id)) continue;
+      const canonical = m.tmdbId
+        ? `${m.type}:tmdb:${String(m.tmdbId).trim()}`
+        : `${m.type}:title:${String(m.title || '').toLowerCase().trim()}::${String(m.year || '').slice(0, 4)}`;
+      if (seenCanonical.has(canonical)) continue;
+      seenIds.add(m.id);
+      seenCanonical.add(canonical);
+      out.push(m);
+    }
+    return out;
+  }, [items]);
+
+  const movieCount = useMemo(() => dedupedItems.filter((m) => m.type === 'MOVIE').length, [dedupedItems]);
+  const tvCount = useMemo(() => dedupedItems.filter((m) => m.type === 'TV').length, [dedupedItems]);
 
   const effectiveFilter =
     activeFilter === 'MOVIE' && movieCount === 0
@@ -53,11 +69,11 @@ export default function RelatedMediaSection({
         : activeFilter;
 
   const visibleItems = useMemo(() => {
-    if (effectiveFilter === 'ALL') return items;
-    return items.filter((m) => m.type === effectiveFilter);
-  }, [items, effectiveFilter]);
+    if (effectiveFilter === 'ALL') return dedupedItems;
+    return dedupedItems.filter((m) => m.type === effectiveFilter);
+  }, [dedupedItems, effectiveFilter]);
 
-  if (!items || items.length === 0) return null;
+  if (dedupedItems.length === 0) return null;
 
   const scrollTrack = (direction: 'left' | 'right') => {
     const el = scrollRef.current;
@@ -73,7 +89,6 @@ export default function RelatedMediaSection({
     <section
       aria-labelledby="related-media-heading"
       className="w-full mt-10 sm:mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-4 sm:p-6 md:p-8"
-      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 420px' }}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
         <div className="flex items-center gap-2.5">
@@ -110,7 +125,7 @@ export default function RelatedMediaSection({
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                All ({items.length})
+                All ({dedupedItems.length})
               </button>
               {movieCount > 0 && (
                 <button

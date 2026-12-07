@@ -496,7 +496,7 @@ async function getLatestFirestoreMediaDocs(db: Firestore, limitCount: number) {
   try {
     const orderedSnap = await Promise.race([
       getDocs(query(collection(db, "media"), orderBy("createdAt", "desc"), limit(limitCount))),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
     ]);
     if (orderedSnap && !orderedSnap.empty) {
       return orderedSnap;
@@ -507,7 +507,7 @@ async function getLatestFirestoreMediaDocs(db: Firestore, limitCount: number) {
 
   return Promise.race([
     getDocs(query(collection(db, "media"), limit(limitCount))),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
   ]);
 }
 
@@ -683,8 +683,8 @@ const fetchRelatedPoolCached = unstable_cache(
 
     return items;
   },
-  ["related-pool-v2"],
-  { revalidate: 120, tags: ["media-catalog"] }
+  ["related-pool-v3"],
+  { revalidate: 60, tags: ["media-catalog"] }
 );
 
 function normalizeGenreSet(genreInput: string | string[]): Set<string> {
@@ -705,7 +705,11 @@ export async function fetchRelatedMediaForServer(
   genre: string | string[],
   excludeId: string
 ): Promise<MediaItem[]> {
-  const pool = (await fetchRelatedPoolCached()).filter((m) => m.id !== excludeId);
+  let basePool = await fetchRelatedPoolCached();
+  if (basePool.length === 0) {
+    basePool = await fetchCatalogInitialMedia().catch(() => []);
+  }
+  const pool = basePool.filter((m) => m.id !== excludeId && m.status !== "Draft");
   if (pool.length === 0) return [];
 
   const targetGenres = normalizeGenreSet(genre);

@@ -1058,20 +1058,26 @@ export default function MediaForm({
     setIsSubmitting(true);
 
     try {
-      if (!initialData?.id) {
-        // Check for duplicate before adding
-        const isDuplicate = await checkDuplicateMedia(formData.type!, formData.title!, formData.year!);
-        if (isDuplicate) {
-          toast.error(`A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title and year already exists.`);
-          setIsSubmitting(false);
-          return;
-        }
-      }
-
       const slug = `${formData.title} ${formData.year || ''} ${formData.quality || ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
+
+      if (!initialData?.id) {
+        // Check for duplicate before adding
+        const isDuplicate = await checkDuplicateMedia(
+          formData.type!,
+          formData.title!,
+          formData.year!,
+          formData.tmdbId,
+          slug
+        );
+        if (isDuplicate) {
+          toast.error(`A ${formData.type === "MOVIE" ? "Movie" : "TV Show"} with this title or TMDB ID already exists.`);
+          setIsSubmitting(false);
+          return;
+        }
+      }
 
       const itemToSave = Object.fromEntries(
         Object.entries(formData).filter(

@@ -602,68 +602,316 @@ function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampV
   return stripUndefinedDeep(payload);
 }
 
-export async function saveMediaItem(mediaData: any) {
-  clearMediaClientCache();
-  const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+const sessionMediaById = new Map<string, MediaItem>();
+const sessionMediaByKey = new Map<string, MediaItem>();
+const inFlightMediaSaves = new Map<string, Promise<any>>();
 
+function normalizeMediaType(type?: string): 'MOVIE' | 'TV' {
+  return type === 'TV' || type === 'TV_SHOW' ? 'TV' : 'MOVIE';
+}
+
+function normalizeDuplicateTitleKey(title?: string): string {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getCanonicalMediaIdentityKeys(
+  type: string,
+  title: string,
+  year?: string,
+  tmdbId?: string,
+  slug?: string
+): string[] {
+  const normType = normalizeMediaType(type);
+  const normTitle = normalizeDuplicateTitleKey(title);
+  const normYear = String(year || '').trim().slice(0, 4);
+  const cleanTmdb = String(tmdbId || '').trim();
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  const keys: string[] = [];
+  if (cleanTmdb) keys.push(`${normType}:tmdb:${cleanTmdb}`);
+  if (normTitle) keys.push(`${normType}:title:${normTitle}::${normYear}`);
+  if (normTitle && !normYear) keys.push(`${normType}:titleonly:${normTitle}`);
+  if (cleanSlug) keys.push(`${normType}:slug:${cleanSlug}`);
+  return keys;
+}
+
+function recordSessionMediaItems(items: MediaItem[]) {
+  for (const item of items) {
+    if (!item?.id) continue;
+    sessionMediaById.set(item.id, item);
+    const keys = getCanonicalMediaIdentityKeys(
+      item.type,
+      item.title,
+      item.year,
+      item.tmdbId,
+      item.slug
+    );
+    for (const k of keys) {
+      sessionMediaByKey.set(k, item);
+    }
+    const normTitle = normalizeDuplicateTitleKey(item.title);
+    if (normTitle) {
+      sessionMediaByKey.set(`${normalizeMediaType(item.type)}:titleonly:${normTitle}`, item);
+    }
+  }
+}
+
+export async function findExistingMediaItem(
+  type: string,
+  title: string,
+  year?: string,
+  tmdbId?: string,
+  slug?: string
+): Promise<MediaItem | null> {
+  const normType = normalizeMediaType(type);
+  const cleanTitle = String(title || '').trim();
+  const normTitle = normalizeDuplicateTitleKey(cleanTitle);
+  const normYear = String(year || '').trim().slice(0, 4);
+  const cleanTmdb = String(tmdbId || '').trim();
+  const cleanSlug = String(slug || '').trim();
+
+  // 1. Instant in-memory check (catches items already loaded or saved in this session)
+  if (cleanTmdb) {
+    const byTmdb = sessionMediaByKey.get(`${normType}:tmdb:${cleanTmdb}`);
+    if (byTmdb && !isMediaRecentlyDeleted(byTmdb.id)) return byTmdb;
+  }
+  if (normTitle) {
+    const byTitleYear = sessionMediaByKey.get(`${normType}:title:${normTitle}::${normYear}`);
+    if (byTitleYear && !isMediaRecentlyDeleted(byTitleYear.id)) return byTitleYear;
+    if (!normYear) {
+      const byTitleOnly = sessionMediaByKey.get(`${normType}:titleonly:${normTitle}`);
+      if (byTitleOnly && !isMediaRecentlyDeleted(byTitleOnly.id)) return byTitleOnly;
+    }
+  }
+  if (cleanSlug) {
+    const bySlug = sessionMediaByKey.get(`${normType}:slug:${cleanSlug.toLowerCase()}`);
+    if (bySlug && !isMediaRecentlyDeleted(bySlug.id)) return bySlug;
+  }
+
+  // 2. Supabase lookup (single-field filters)
   if (hasReachableSupabaseConfig) {
     try {
-      const payload = buildSupabaseMediaPayload(mediaData);
-      let { data, error } = await supabase
-        .from('media')
-        .insert({ id: mediaId, ...payload })
-        .select()
-        .single();
-
-      if (error && isMissingColumnError(error)) {
-        const retry = await supabase
+      if (cleanTmdb) {
+        const { data: tmdbRows } = await supabase
           .from('media')
-          .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
+          .select('*')
+          .eq('type', normType)
+          .filter('subtitles->>tmdbId', 'eq', cleanTmdb)
+          .limit(1);
+        if (tmdbRows && tmdbRows[0]) return mapSupabaseMedia(tmdbRows[0]);
+      }
+      if (cleanTitle) {
+        const { data: titleRows } = await supabase
+          .from('media')
+          .select('*')
+          .eq('type', normType)
+          .ilike('title', cleanTitle)
+          .limit(5);
+        const matched = (titleRows || []).find((row: any) => {
+          const rowYear = String(row.year || '').trim().slice(0, 4);
+          return !normYear || !rowYear || rowYear === normYear;
+        });
+        if (matched) return mapSupabaseMedia(matched);
+      }
+      if (cleanSlug) {
+        const { data: slugRow } = await supabase
+          .from('media')
+          .select('*')
+          .eq('custom_slug', cleanSlug)
+          .eq('type', normType)
+          .maybeSingle();
+        if (slugRow) return mapSupabaseMedia(slugRow);
+      }
+    } catch {}
+  }
+
+  // 3. Firestore lookup using SINGLE-FIELD queries only (no composite index required)
+  try {
+    const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+
+    if (cleanTmdb) {
+      const tmdbSnap = await getDocs(
+        query(collection(dbInstance, 'media'), where('tmdbId', '==', cleanTmdb), limit(5))
+      );
+      for (const docSnap of tmdbSnap.docs) {
+        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
+        if (item.type === normType && !isMediaRecentlyDeleted(item.id)) {
+          recordSessionMediaItems([item]);
+          return item;
+        }
+      }
+    }
+
+    if (cleanTitle) {
+      const titleSnap = await getDocs(
+        query(collection(dbInstance, 'media'), where('title', '==', cleanTitle), limit(10))
+      );
+      for (const docSnap of titleSnap.docs) {
+        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
+        const itemYear = String(item.year || '').trim().slice(0, 4);
+        if (
+          item.type === normType &&
+          !isMediaRecentlyDeleted(item.id) &&
+          (!normYear || !itemYear || itemYear === normYear)
+        ) {
+          recordSessionMediaItems([item]);
+          return item;
+        }
+      }
+    }
+
+    if (cleanSlug) {
+      const slugSnap = await getDocs(
+        query(collection(dbInstance, 'media'), where('slug', '==', cleanSlug), limit(5))
+      );
+      for (const docSnap of slugSnap.docs) {
+        const item = mapFirestoreMedia(docSnap.id, docSnap.data());
+        if (item.type === normType && !isMediaRecentlyDeleted(item.id)) {
+          recordSessionMediaItems([item]);
+          return item;
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn('findExistingMediaItem warning:', err?.message || err);
+  }
+
+  return null;
+}
+
+export async function saveMediaItem(
+  mediaData: any,
+  options?: { onDuplicate?: 'throw' | 'skip' | 'update' }
+) {
+  const normType = normalizeMediaType(mediaData?.type);
+  const derivedYear =
+    mediaData?.year ||
+    (typeof mediaData?.releaseDate === 'string' && mediaData.releaseDate.length >= 4
+      ? mediaData.releaseDate.slice(0, 4)
+      : '');
+  const primaryKey =
+    getCanonicalMediaIdentityKeys(
+      normType,
+      mediaData?.title || '',
+      derivedYear,
+      mediaData?.tmdbId,
+      mediaData?.slug
+    )[0] || '';
+
+  if (primaryKey && inFlightMediaSaves.has(primaryKey)) {
+    return inFlightMediaSaves.get(primaryKey)!;
+  }
+
+  const runSave = async () => {
+    const duplicateMode = options?.onDuplicate || 'throw';
+    const existing = await findExistingMediaItem(
+      normType,
+      mediaData?.title || '',
+      derivedYear,
+      mediaData?.tmdbId,
+      mediaData?.slug
+    );
+
+    if (existing) {
+      if (duplicateMode === 'skip') {
+        return existing;
+      }
+      if (duplicateMode === 'update') {
+        const merged = {
+          ...existing,
+          ...mediaData,
+          players: {
+            ...(existing.players || {}),
+            ...(mediaData?.players || {}),
+          },
+          seasons:
+            Array.isArray(mediaData?.seasons) && mediaData.seasons.length > 0
+              ? mediaData.seasons
+              : existing.seasons || [],
+        };
+        await updateMediaItem(existing.id, merged);
+        return { ...existing, ...merged, id: existing.id };
+      }
+      throw new Error(
+        `A ${normType === 'MOVIE' ? 'Movie' : 'TV Show'} named "${mediaData?.title || 'this title'}" already exists.`
+      );
+    }
+
+    clearMediaClientCache();
+    const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+    if (hasReachableSupabaseConfig) {
+      try {
+        const payload = buildSupabaseMediaPayload(mediaData);
+        let { data, error } = await supabase
+          .from('media')
+          .insert({ id: mediaId, ...payload })
           .select()
           .single();
-        data = retry.data;
-        error = retry.error;
-      }
 
-      if (!error) {
-        const saved = data
-          ? mapSupabaseMedia(data)
-          : mapFirestoreMedia(mediaId, {
-              ...buildFirestoreMediaPayload(mediaData, mediaId),
-              createdAt: new Date().toISOString(),
-            });
-        broadcastMediaMutation({ type: 'upsert', item: saved });
-        triggerMediaCatalogRevalidation();
-        return saved;
+        if (error && isMissingColumnError(error)) {
+          const retry = await supabase
+            .from('media')
+            .insert({ id: mediaId, ...stripOptionalSupabaseColumns(payload) })
+            .select()
+            .single();
+          data = retry.data;
+          error = retry.error;
+        }
+
+        if (!error) {
+          const saved = data
+            ? mapSupabaseMedia(data)
+            : mapFirestoreMedia(mediaId, {
+                ...buildFirestoreMediaPayload(mediaData, mediaId),
+                createdAt: new Date().toISOString(),
+              });
+          recordSessionMediaItems([saved]);
+          broadcastMediaMutation({ type: 'upsert', item: saved });
+          triggerMediaCatalogRevalidation();
+          return saved;
+        }
+        markFirestoreFallbackActive();
+        console.warn('Supabase saveMediaItem falling back to Firestore:', error.message);
+      } catch (err: any) {
+        markFirestoreFallbackActive();
+        console.warn('Supabase saveMediaItem error, falling back to Firestore:', err?.message || err);
       }
-      markFirestoreFallbackActive();
-      console.warn('Supabase saveMediaItem falling back to Firestore:', error.message);
+    }
+
+    const [dbInstance, { doc, setDoc, serverTimestamp }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId, serverTimestamp());
+    try {
+      await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload);
+      const saved = mapFirestoreMedia(mediaId, {
+        ...firestorePayload,
+        createdAt: new Date().toISOString(),
+      });
+      recordSessionMediaItems([saved]);
+      broadcastMediaMutation({ type: 'upsert', item: saved });
+      triggerMediaCatalogRevalidation();
+      return saved;
     } catch (err: any) {
-      markFirestoreFallbackActive();
-      console.warn('Supabase saveMediaItem error, falling back to Firestore:', err?.message || err);
+      if (getCurrentFirebaseUser()) {
+        handleFirestoreError(err, OperationType.CREATE, `media/${mediaId}`);
+      }
+      throw err;
     }
-  }
+  };
 
-  const [dbInstance, { doc, setDoc, serverTimestamp }] = await Promise.all([
-    getFirestoreDbLazy(),
-    import('firebase/firestore'),
-  ]);
-  const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId, serverTimestamp());
-  try {
-    await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload);
-    const saved = mapFirestoreMedia(mediaId, {
-      ...firestorePayload,
-      createdAt: new Date().toISOString(),
-    });
-    broadcastMediaMutation({ type: 'upsert', item: saved });
-    triggerMediaCatalogRevalidation();
-    return saved;
-  } catch (err: any) {
-    if (getCurrentFirebaseUser()) {
-      handleFirestoreError(err, OperationType.CREATE, `media/${mediaId}`);
-    }
-    throw err;
-  }
+  const promise = runSave().finally(() => {
+    if (primaryKey) inFlightMediaSaves.delete(primaryKey);
+  });
+  if (primaryKey) inFlightMediaSaves.set(primaryKey, promise);
+  return promise;
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
@@ -687,6 +935,7 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
       }
 
       if (!error) {
+        recordSessionMediaItems([localUpdatedItem]);
         broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
         triggerMediaCatalogRevalidation();
         return true;
@@ -706,6 +955,7 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
   const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId);
   try {
     await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload, { merge: true });
+    recordSessionMediaItems([localUpdatedItem]);
     broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
     triggerMediaCatalogRevalidation();
     return true;
@@ -750,6 +1000,15 @@ export async function deleteMediaItem(mediaId: string) {
     }
   }
 
+  const deletedExisting = sessionMediaById.get(mediaId);
+  if (deletedExisting) {
+    sessionMediaById.delete(mediaId);
+    for (const [k, v] of sessionMediaByKey.entries()) {
+      if (v.id === mediaId) {
+        sessionMediaByKey.delete(k);
+      }
+    }
+  }
   broadcastMediaMutation({ type: 'delete', id: mediaId });
   triggerMediaCatalogRevalidation();
   return true;
@@ -1338,37 +1597,15 @@ export async function getMediaById(id: string): Promise<MediaItem | null> {
   return request;
 }
 
-export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
-  if (hasReachableSupabaseConfig) {
-    try {
-      const { count, error } = await supabase
-        .from('media')
-        .select('*', { count: 'exact', head: true })
-        .eq('type', type)
-        .eq('title', title)
-        .eq('year', year);
-      if (!error) return (count || 0) > 0;
-    } catch {}
-  }
-
-  try {
-    const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
-      getFirestoreDbLazy(),
-      import('firebase/firestore'),
-    ]);
-    const q = query(
-      collection(dbInstance, 'media'),
-      where('type', '==', type),
-      where('title', '==', title),
-      where('year', '==', year),
-      limit(1)
-    );
-    const snap = await getDocs(q);
-    return !snap.empty;
-  } catch (err: any) {
-    console.warn('Duplicate check warning:', err?.message || err);
-    return false;
-  }
+export async function checkDuplicateMedia(
+  type: string,
+  title: string,
+  year: string,
+  tmdbId?: string,
+  slug?: string
+): Promise<boolean> {
+  const existing = await findExistingMediaItem(type, title, year, tmdbId, slug);
+  return Boolean(existing);
 }
 
 async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null> {
@@ -2042,6 +2279,8 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
         const combined = [...wpItems, ...sbItems]
           .filter((item) => !isMediaRecentlyDeleted(item.id))
           .sort(compareMediaByReleaseDateDesc);
+
+        recordSessionMediaItems(combined);
 
         if (sbItems.length < pageSize) setHasMore(false);
         else setHasMore(true);

@@ -880,7 +880,7 @@ export default function TvBulkImporter({
             seasons,
           };
 
-          await saveMediaItem(payload);
+          await saveMediaItem(payload, { onDuplicate: 'update' });
         }
 
         done += 1;

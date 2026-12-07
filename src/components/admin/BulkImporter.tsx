@@ -720,7 +720,7 @@ export default function BulkImporter({
             players: playersPayload,
           };
 
-          await saveMediaItem(payload);
+          await saveMediaItem(payload, { onDuplicate: 'update' });
         }
 
         done += 1;
