@@ -13,6 +13,107 @@ let firebaseAuthPromise: Promise<Auth> | null = null;
 let cachedFirebaseAuth: Auth | null = null;
 let cachedFirebaseUser: FirebaseUser | null = null;
 
+const CLIENT_MEDIA_CACHE_TTL_MS = 5 * 60 * 1000;
+const mediaDetailCache = new Map<string, { value: MediaItem | null; expiresAt: number }>();
+const inFlightMediaDetailLookups = new Map<string, Promise<MediaItem | null>>();
+const relatedMediaCache = new Map<string, { value: MediaItem[]; expiresAt: number }>();
+const inFlightRelatedLookups = new Map<string, Promise<MediaItem[]>>();
+
+function getCachedMediaLookup(key: string): MediaItem | null | undefined {
+  const entry = mediaDetailCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    mediaDetailCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function setCachedMediaLookup(key: string, value: MediaItem | null) {
+  const expiresAt = Date.now() + CLIENT_MEDIA_CACHE_TTL_MS;
+  mediaDetailCache.set(key, { value, expiresAt });
+  if (value) {
+    if (value.id) {
+      mediaDetailCache.set(`id:${value.id}`, { value, expiresAt });
+    }
+    if (value.slug) {
+      mediaDetailCache.set(`slug:${value.slug}`, { value, expiresAt });
+    }
+  }
+}
+
+export function clearMediaClientCache(idOrSlug?: string) {
+  if (!idOrSlug) {
+    mediaDetailCache.clear();
+    relatedMediaCache.clear();
+    return;
+  }
+  mediaDetailCache.delete(`id:${idOrSlug}`);
+  mediaDetailCache.delete(`slug:${idOrSlug}`);
+  relatedMediaCache.clear();
+}
+
+type MediaMutationEvent =
+  | { type: 'upsert'; item: MediaItem }
+  | { type: 'delete'; id: string };
+
+const recentlyDeletedMediaIds = new Set<string>();
+const mediaMutationSubscribers = new Set<(event: MediaMutationEvent) => void>();
+let firestoreWriteFallbackFlag = false;
+let revalidateTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function isMediaRecentlyDeleted(id?: string): boolean {
+  return Boolean(id && recentlyDeletedMediaIds.has(id));
+}
+
+function markFirestoreFallbackActive() {
+  firestoreWriteFallbackFlag = true;
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem('mz_fs_fallback_active', '1');
+    } catch {}
+  }
+}
+
+function isFirestoreFallbackActive(): boolean {
+  if (firestoreWriteFallbackFlag) return true;
+  if (typeof window !== 'undefined') {
+    try {
+      return sessionStorage.getItem('mz_fs_fallback_active') === '1';
+    } catch {}
+  }
+  return false;
+}
+
+function broadcastMediaMutation(event: MediaMutationEvent) {
+  if (event.type === 'delete') {
+    recentlyDeletedMediaIds.add(event.id);
+  } else if (event.item?.id) {
+    recentlyDeletedMediaIds.delete(event.item.id);
+  }
+  mediaMutationSubscribers.forEach((cb) => cb(event));
+}
+
+function triggerMediaCatalogRevalidation() {
+  if (typeof window === 'undefined') return;
+  if (revalidateTimer) clearTimeout(revalidateTimer);
+  revalidateTimer = setTimeout(async () => {
+    revalidateTimer = null;
+    try {
+      const token = await getActiveAuthBearerToken();
+      if (!token) return;
+      await fetch('/api/media/revalidate', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      // Non-fatal background cache invalidation
+    }
+  }, 500);
+}
+
 export async function getFirebaseAppLazy(): Promise<FirebaseApp> {
   if (!firebaseAppPromise) {
     firebaseAppPromise = (async () => {
@@ -502,6 +603,7 @@ function buildFirestoreMediaPayload(mediaData: any, id: string, serverTimestampV
 }
 
 export async function saveMediaItem(mediaData: any) {
+  clearMediaClientCache();
   const mediaId = `media_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
   if (hasReachableSupabaseConfig) {
@@ -524,10 +626,20 @@ export async function saveMediaItem(mediaData: any) {
       }
 
       if (!error) {
-        return data ? mapSupabaseMedia(data) : { ...mediaData, id: mediaId };
+        const saved = data
+          ? mapSupabaseMedia(data)
+          : mapFirestoreMedia(mediaId, {
+              ...buildFirestoreMediaPayload(mediaData, mediaId),
+              createdAt: new Date().toISOString(),
+            });
+        broadcastMediaMutation({ type: 'upsert', item: saved });
+        triggerMediaCatalogRevalidation();
+        return saved;
       }
+      markFirestoreFallbackActive();
       console.warn('Supabase saveMediaItem falling back to Firestore:', error.message);
     } catch (err: any) {
+      markFirestoreFallbackActive();
       console.warn('Supabase saveMediaItem error, falling back to Firestore:', err?.message || err);
     }
   }
@@ -539,7 +651,13 @@ export async function saveMediaItem(mediaData: any) {
   const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId, serverTimestamp());
   try {
     await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload);
-    return mapFirestoreMedia(mediaId, { ...firestorePayload, createdAt: new Date().toISOString() });
+    const saved = mapFirestoreMedia(mediaId, {
+      ...firestorePayload,
+      createdAt: new Date().toISOString(),
+    });
+    broadcastMediaMutation({ type: 'upsert', item: saved });
+    triggerMediaCatalogRevalidation();
+    return saved;
   } catch (err: any) {
     if (getCurrentFirebaseUser()) {
       handleFirestoreError(err, OperationType.CREATE, `media/${mediaId}`);
@@ -549,6 +667,12 @@ export async function saveMediaItem(mediaData: any) {
 }
 
 export async function updateMediaItem(mediaId: string, mediaData: any) {
+  clearMediaClientCache(mediaId);
+  const localUpdatedItem = mapFirestoreMedia(mediaId, {
+    ...buildFirestoreMediaPayload(mediaData, mediaId),
+    createdAt: mediaData?.createdAt || undefined,
+  });
+
   if (hasReachableSupabaseConfig) {
     try {
       const payload = buildSupabaseMediaPayload(mediaData);
@@ -562,9 +686,15 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
         error = retry.error;
       }
 
-      if (!error) return true;
+      if (!error) {
+        broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
+        triggerMediaCatalogRevalidation();
+        return true;
+      }
+      markFirestoreFallbackActive();
       console.warn('Supabase updateMediaItem falling back to Firestore:', error.message);
     } catch (err: any) {
+      markFirestoreFallbackActive();
       console.warn('Supabase updateMediaItem error, falling back to Firestore:', err?.message || err);
     }
   }
@@ -576,6 +706,8 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
   const firestorePayload = buildFirestoreMediaPayload(mediaData, mediaId);
   try {
     await setDoc(doc(dbInstance, 'media', mediaId), firestorePayload, { merge: true });
+    broadcastMediaMutation({ type: 'upsert', item: localUpdatedItem });
+    triggerMediaCatalogRevalidation();
     return true;
   } catch (err: any) {
     if (getCurrentFirebaseUser()) {
@@ -586,29 +718,41 @@ export async function updateMediaItem(mediaId: string, mediaData: any) {
 }
 
 export async function deleteMediaItem(mediaId: string) {
+  clearMediaClientCache(mediaId);
+  let deletedFromSupabase = false;
   if (hasReachableSupabaseConfig) {
     try {
       const { error } = await supabase.from('media').delete().eq('id', mediaId);
-      if (!error) return true;
-      console.warn('Supabase deleteMediaItem falling back to Firestore:', error.message);
+      if (!error) {
+        deletedFromSupabase = true;
+      } else {
+        console.warn('Supabase deleteMediaItem falling back to Firestore:', error.message);
+      }
     } catch (err: any) {
       console.warn('Supabase deleteMediaItem error, falling back to Firestore:', err?.message || err);
     }
   }
 
-  const [dbInstance, { doc, deleteDoc }] = await Promise.all([
-    getFirestoreDbLazy(),
-    import('firebase/firestore'),
-  ]);
-  try {
-    await deleteDoc(doc(dbInstance, 'media', mediaId));
-    return true;
-  } catch (err: any) {
-    if (getCurrentFirebaseUser()) {
-      handleFirestoreError(err, OperationType.DELETE, `media/${mediaId}`);
+  if (!deletedFromSupabase || isFirestoreFallbackActive()) {
+    const [dbInstance, { doc, deleteDoc }] = await Promise.all([
+      getFirestoreDbLazy(),
+      import('firebase/firestore'),
+    ]);
+    try {
+      await deleteDoc(doc(dbInstance, 'media', mediaId));
+    } catch (err: any) {
+      if (!deletedFromSupabase) {
+        if (getCurrentFirebaseUser()) {
+          handleFirestoreError(err, OperationType.DELETE, `media/${mediaId}`);
+        }
+        throw err;
+      }
     }
-    throw err;
   }
+
+  broadcastMediaMutation({ type: 'delete', id: mediaId });
+  triggerMediaCatalogRevalidation();
+  return true;
 }
 
 export async function uploadSubtitleFile(file: File): Promise<string> {
@@ -1125,7 +1269,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
   return true;
 }
 
-export async function getMediaById(id: string) {
+async function fetchMediaByIdUncached(id: string): Promise<MediaItem | null> {
   if (id.startsWith('wp_')) {
     const rawId = id.replace('wp_', '');
     const cleanUrl = WP_API_URL ? WP_API_URL.replace(/\/+$/, '') : null;
@@ -1173,6 +1317,27 @@ export async function getMediaById(id: string) {
   return null;
 }
 
+export async function getMediaById(id: string): Promise<MediaItem | null> {
+  const cacheKey = `id:${id}`;
+  const cached = getCachedMediaLookup(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const existing = inFlightMediaDetailLookups.get(cacheKey);
+  if (existing) return existing;
+
+  const request = fetchMediaByIdUncached(id)
+    .then((result) => {
+      setCachedMediaLookup(cacheKey, result);
+      return result;
+    })
+    .finally(() => {
+      inFlightMediaDetailLookups.delete(cacheKey);
+    });
+
+  inFlightMediaDetailLookups.set(cacheKey, request);
+  return request;
+}
+
 export async function checkDuplicateMedia(type: string, title: string, year: string): Promise<boolean> {
   if (hasReachableSupabaseConfig) {
     try {
@@ -1206,7 +1371,7 @@ export async function checkDuplicateMedia(type: string, title: string, year: str
   }
 }
 
-export async function getMediaBySlug(slug: string) {
+async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null> {
   if (hasReachableSupabaseConfig) {
     try {
       const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).maybeSingle();
@@ -1255,64 +1420,106 @@ export async function getMediaBySlug(slug: string) {
   return null;
 }
 
-export async function getRelatedMedia(type: string, genre: string, excludeId: string) {
-  let related: MediaItem[] = [];
+export async function getMediaBySlug(slug: string): Promise<MediaItem | null> {
+  const cacheKey = `slug:${slug}`;
+  const cached = getCachedMediaLookup(cacheKey);
+  if (cached !== undefined) return cached;
 
-  if (hasReachableSupabaseConfig) {
-    try {
-      const { data: q1 } = await supabase
-        .from('media')
-        .select('*')
-        .eq('type', type)
-        .eq('genre', genre)
-        .neq('id', excludeId)
-        .limit(15);
-      related = (q1 || []).map(mapSupabaseMedia);
+  const existing = inFlightMediaDetailLookups.get(cacheKey);
+  if (existing) return existing;
 
-      if (related.length < 5) {
-        const { data: q2 } = await supabase
+  const request = fetchMediaBySlugUncached(slug)
+    .then((result) => {
+      setCachedMediaLookup(cacheKey, result);
+      return result;
+    })
+    .finally(() => {
+      inFlightMediaDetailLookups.delete(cacheKey);
+    });
+
+  inFlightMediaDetailLookups.set(cacheKey, request);
+  return request;
+}
+
+export async function getRelatedMedia(type: string, genre: string, excludeId: string): Promise<MediaItem[]> {
+  const cacheKey = `${type}:${genre.toLowerCase()}:${excludeId}`;
+  const cached = relatedMediaCache.get(cacheKey);
+  if (cached && Date.now() <= cached.expiresAt) {
+    return cached.value;
+  }
+
+  const existing = inFlightRelatedLookups.get(cacheKey);
+  if (existing) return existing;
+
+  const request = (async () => {
+    let related: MediaItem[] = [];
+
+    if (hasReachableSupabaseConfig) {
+      try {
+        const { data: q1 } = await supabase
           .from('media')
           .select('*')
           .eq('type', type)
+          .eq('genre', genre)
           .neq('id', excludeId)
           .limit(15);
-        const more = (q2 || []).map(mapSupabaseMedia);
-        const existingIds = new Set(related.map((r) => r.id));
-        for (const m of more) {
-          if (!existingIds.has(m.id)) {
-            related.push(m);
-            existingIds.add(m.id);
+        related = (q1 || []).map(mapSupabaseMedia);
+
+        if (related.length < 5) {
+          const { data: q2 } = await supabase
+            .from('media')
+            .select('*')
+            .eq('type', type)
+            .neq('id', excludeId)
+            .limit(15);
+          const more = (q2 || []).map(mapSupabaseMedia);
+          const existingIds = new Set(related.map((r) => r.id));
+          for (const m of more) {
+            if (!existingIds.has(m.id)) {
+              related.push(m);
+              existingIds.add(m.id);
+            }
           }
         }
+      } catch (err) {
+        console.warn('Supabase getRelatedMedia fallback:', err);
       }
-    } catch (err) {
-      console.warn('Supabase getRelatedMedia fallback:', err);
     }
-  }
 
-  if (related.length === 0) {
-    try {
-      const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
-        getFirestoreDbLazy(),
-        import('firebase/firestore'),
-      ]);
-      const snap = await getDocs(
-        query(collection(dbInstance, 'media'), where('type', '==', type), limit(25))
-      );
-      const fsItems = snap.docs
-        .map((d) => mapFirestoreMedia(d.id, d.data()))
-        .filter((m) => m.id !== excludeId && m.status !== 'Draft');
-      const sameGenre = genre
-        ? fsItems.filter((m) => (m.genre || '').toLowerCase() === genre.toLowerCase())
-        : [];
-      const others = fsItems.filter((m) => !sameGenre.some((s) => s.id === m.id));
-      related = [...sameGenre, ...others];
-    } catch (err) {
-      console.warn('Firestore getRelatedMedia fallback:', err);
+    if (related.length === 0) {
+      try {
+        const [dbInstance, { collection, getDocs, query, where, limit }] = await Promise.all([
+          getFirestoreDbLazy(),
+          import('firebase/firestore'),
+        ]);
+        const snap = await getDocs(
+          query(collection(dbInstance, 'media'), where('type', '==', type), limit(25))
+        );
+        const fsItems = snap.docs
+          .map((d) => mapFirestoreMedia(d.id, d.data()))
+          .filter((m) => m.id !== excludeId && m.status !== 'Draft');
+        const sameGenre = genre
+          ? fsItems.filter((m) => (m.genre || '').toLowerCase() === genre.toLowerCase())
+          : [];
+        const others = fsItems.filter((m) => !sameGenre.some((s) => s.id === m.id));
+        related = [...sameGenre, ...others];
+      } catch (err) {
+        console.warn('Firestore getRelatedMedia fallback:', err);
+      }
     }
-  }
 
-  return related.slice(0, 10);
+    const sliced = related.slice(0, 10);
+    relatedMediaCache.set(cacheKey, {
+      value: sliced,
+      expiresAt: Date.now() + CLIENT_MEDIA_CACHE_TTL_MS,
+    });
+    return sliced;
+  })().finally(() => {
+    inFlightRelatedLookups.delete(cacheKey);
+  });
+
+  inFlightRelatedLookups.set(cacheKey, request);
+  return request;
 }
 
 export function normalizeActorName(name: string): string {
@@ -1381,11 +1588,20 @@ export async function getMediaByActor(actorName: string): Promise<MediaItem[]> {
 
   if (sbItems.length === 0) {
     try {
-      const [dbInstance, { collection, getDocs, query, limit }] = await Promise.all([
+      const [dbInstance, { collection, getDocs, query, orderBy, limit }] = await Promise.all([
         getFirestoreDbLazy(),
         import('firebase/firestore'),
       ]);
-      const snap = await getDocs(query(collection(dbInstance, 'media'), limit(120)));
+      let snap = null;
+      try {
+        const ordered = await getDocs(
+          query(collection(dbInstance, 'media'), orderBy('createdAt', 'desc'), limit(120))
+        );
+        if (!ordered.empty) snap = ordered;
+      } catch {}
+      if (!snap) {
+        snap = await getDocs(query(collection(dbInstance, 'media'), limit(120)));
+      }
       sbItems = snap.docs.map((d) => mapFirestoreMedia(d.id, d.data()));
     } catch {}
   }
@@ -1641,7 +1857,9 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const pageRef = useRef(0);
   const lastFirestoreDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const firestoreModeRef = useRef<'createdAt' | 'docId'>('createdAt');
 
   const fetchMedia = useCallback(
     async (isLoadMore = false) => {
@@ -1650,10 +1868,11 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
         else {
           setLoading(true);
           lastFirestoreDocRef.current = null;
+          firestoreModeRef.current = 'createdAt';
         }
         setError(null);
 
-        const currentPage = isLoadMore ? page + 1 : 0;
+        const currentPage = isLoadMore ? pageRef.current + 1 : 0;
 
         const [sbResults, wpItems] = await Promise.all([
           hasReachableSupabaseConfig
@@ -1667,8 +1886,14 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
         ]);
 
         let sbItems: MediaItem[] = [];
-        if (sbResults.error) {
-          // Fallback to Firestore if Supabase is not configured or unreachable
+        const shouldAlsoReadFirestore =
+          Boolean(sbResults.error) || isFirestoreFallbackActive();
+
+        if (!sbResults.error && Array.isArray(sbResults.data)) {
+          sbItems = sbResults.data.map(mapSupabaseMedia);
+        }
+
+        if (shouldAlsoReadFirestore) {
           if (!isLoadMore || lastFirestoreDocRef.current) {
             try {
               const [
@@ -1684,35 +1909,81 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
                 },
               ] = await Promise.all([getFirestoreDbLazy(), import('firebase/firestore')]);
 
-              const constraints = [
-                firestoreOrderBy(documentId()),
-                ...(isLoadMore && lastFirestoreDocRef.current
-                  ? [startAfter(lastFirestoreDocRef.current)]
-                  : []),
-                firestoreLimit(pageSize),
-              ];
-              const snap = await getDocs(
-                firestoreQuery(collection(dbInstance, 'media'), ...constraints)
-              );
-              lastFirestoreDocRef.current =
-                snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
-              sbItems = snap.docs.map((docSnap) => mapFirestoreMedia(docSnap.id, docSnap.data()));
-              if (!isLoadMore && hasReachableSupabaseConfig && sbItems.length === 0) {
+              let snap = null as Awaited<ReturnType<typeof getDocs>> | null;
+              if (firestoreModeRef.current === 'createdAt') {
+                try {
+                  const orderedConstraints = [
+                    firestoreOrderBy('createdAt', 'desc'),
+                    ...(isLoadMore && lastFirestoreDocRef.current
+                      ? [startAfter(lastFirestoreDocRef.current)]
+                      : []),
+                    firestoreLimit(pageSize),
+                  ];
+                  const orderedSnap = await getDocs(
+                    firestoreQuery(collection(dbInstance, 'media'), ...orderedConstraints)
+                  );
+                  if (!orderedSnap.empty || isLoadMore) {
+                    snap = orderedSnap;
+                  } else {
+                    firestoreModeRef.current = 'docId';
+                  }
+                } catch {
+                  if (!isLoadMore) {
+                    firestoreModeRef.current = 'docId';
+                  }
+                }
+              }
+
+              if (!snap && firestoreModeRef.current === 'docId') {
+                const docIdConstraints = [
+                  firestoreOrderBy(documentId()),
+                  ...(isLoadMore && lastFirestoreDocRef.current
+                    ? [startAfter(lastFirestoreDocRef.current)]
+                    : []),
+                  firestoreLimit(pageSize),
+                ];
+                snap = await getDocs(
+                  firestoreQuery(collection(dbInstance, 'media'), ...docIdConstraints)
+                );
+              }
+
+              if (snap) {
+                lastFirestoreDocRef.current =
+                  snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+                const fsItems = snap.docs.map((docSnap) =>
+                  mapFirestoreMedia(docSnap.id, docSnap.data())
+                );
+                if (sbItems.length === 0) {
+                  sbItems = fsItems;
+                } else {
+                  const seenIds = new Set(sbItems.map((m) => m.id));
+                  for (const fsItem of fsItems) {
+                    if (!seenIds.has(fsItem.id)) {
+                      sbItems.push(fsItem);
+                      seenIds.add(fsItem.id);
+                    }
+                  }
+                }
+              }
+
+              if (!isLoadMore && hasReachableSupabaseConfig && sbResults.error && sbItems.length === 0) {
                 setError(sbResults.error.message);
               }
             } catch (fsErr: any) {
-              setError(
-                hasReachableSupabaseConfig
-                  ? sbResults.error.message
-                  : fsErr?.message || 'Failed to load media from Firestore'
-              );
+              if (sbResults.error) {
+                setError(
+                  hasReachableSupabaseConfig
+                    ? sbResults.error.message
+                    : fsErr?.message || 'Failed to load media from Firestore'
+                );
+              }
             }
           }
-        } else {
-          sbItems = (sbResults.data || []).map(mapSupabaseMedia);
         }
 
-        const combined = [...wpItems, ...sbItems].sort(compareMediaByReleaseDateDesc);
+        const combined = [...wpItems, ...sbItems]
+          .filter((item) => !isMediaRecentlyDeleted(item.id))
+          .sort(compareMediaByReleaseDateDesc);
 
         if (sbItems.length < pageSize) setHasMore(false);
         else setHasMore(true);
@@ -1724,20 +1995,48 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
             );
             return [...prev, ...newItems].sort(compareMediaByReleaseDateDesc);
           });
+          pageRef.current = currentPage;
           setPage(currentPage);
         } else {
           setData(combined);
+          pageRef.current = 0;
           setPage(0);
         }
       } catch (err: any) {
-        setError(err?.message || 'Failed to fetch media from Supabase');
+        setError(err?.message || 'Failed to fetch media from database');
       } finally {
         setLoading(false);
         setLoadingMore(false);
       }
     },
-    [page, pageSize]
+    [pageSize]
   );
+
+  useEffect(() => {
+    const onMutation = (event: MediaMutationEvent) => {
+      setData((prev) => {
+        if (event.type === 'delete') {
+          return prev.filter((item) => item.id !== event.id);
+        }
+        const incoming = event.item;
+        const idx = prev.findIndex((item) => item.id === incoming.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = {
+            ...next[idx],
+            ...incoming,
+            createdAt: incoming.createdAt || next[idx].createdAt,
+          };
+          return next.sort(compareMediaByReleaseDateDesc);
+        }
+        return [incoming, ...prev].sort(compareMediaByReleaseDateDesc);
+      });
+    };
+    mediaMutationSubscribers.add(onMutation);
+    return () => {
+      mediaMutationSubscribers.delete(onMutation);
+    };
+  }, []);
 
   useEffect(() => {
     if (onDemand) return;
@@ -1768,11 +2067,11 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageSize, defer, onDemand]);
 
-  const loadMore = () => {
+  const loadMore = useCallback(() => {
     if (!loadingMore && hasMore) {
       fetchMedia(true);
     }
-  };
+  }, [loadingMore, hasMore, fetchMedia]);
 
   const ensureLoaded = useCallback(() => {
     if (data.length === 0 && !loading) {
@@ -1780,7 +2079,7 @@ export function useMediaData(pageSize = 48, options?: { defer?: boolean; onDeman
     }
   }, [data.length, loading, fetchMedia]);
 
-  const refresh = () => fetchMedia(false);
+  const refresh = useCallback(() => fetchMedia(false), [fetchMedia]);
 
   return { data, loading, loadingMore, hasMore, error, loadMore, refresh, ensureLoaded };
 }

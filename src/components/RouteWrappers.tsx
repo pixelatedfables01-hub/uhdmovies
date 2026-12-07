@@ -5,13 +5,11 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { useAppContext } from './MediaContext';
-import { hydrateSiteSettingsCache, type SiteSettings } from '../firebase';
 import {
   HomeSkeleton,
   CatalogSkeleton,
   AdminSkeleton,
   WatchlistSkeleton,
-  WatchSkeleton,
   CollectionsSkeleton,
   ActorSkeleton,
 } from './Skeletons';
@@ -23,7 +21,6 @@ const MoviesView = dynamic(() => import('../views/MoviesView'), { loading: () =>
 const TvSeriesView = dynamic(() => import('../views/TvSeriesView'), { loading: () => <CatalogSkeleton withHero /> });
 const AdminView = dynamic(() => import('../views/AdminView'), { ssr: false, loading: () => <AdminSkeleton /> });
 const WatchlistView = dynamic(() => import('../views/WatchlistView'), { ssr: false, loading: () => <WatchlistSkeleton /> });
-const WatchView = dynamic(() => import('../views/WatchView'), { loading: () => <WatchSkeleton /> });
 const CollectionsListView = dynamic(() => import('../views/CollectionsListView'), { loading: () => <CollectionsSkeleton /> });
 const CollectionDetailView = dynamic(() => import('../views/CollectionDetailView'), { loading: () => <CollectionsSkeleton /> });
 const ActorView = dynamic(() => import('../views/ActorView'), { loading: () => <ActorSkeleton /> });
@@ -151,38 +148,7 @@ export function WatchlistPageClient() {
   );
 }
 
-export function WatchPageClient({
-  initialItem = null,
-  initialRelated = [],
-  initialSettings,
-}: {
-  initialItem?: MediaItem | null;
-  initialRelated?: MediaItem[];
-  initialSettings?: SiteSettings;
-}) {
-  const router = useRouter();
-  const { selectedMedia, handleSelectMedia } = useAppContext();
-  if (initialSettings) {
-    hydrateSiteSettingsCache(initialSettings);
-  }
-  const resolvedItem =
-    selectedMedia &&
-    initialItem &&
-    (selectedMedia.id === initialItem.id ||
-      (selectedMedia.slug && selectedMedia.slug === initialItem.slug)) &&
-    selectedMedia._isSummary
-      ? initialItem
-      : selectedMedia || initialItem;
-  return (
-    <WatchView
-      item={resolvedItem}
-      initialRelated={initialRelated}
-      initialSettings={initialSettings}
-      onBack={() => router.back()}
-      onSelectMedia={handleSelectMedia}
-    />
-  );
-}
+export { WatchPageClient } from './WatchPageClient';
 
 export function CollectionsListPageClient() {
   const { customMedia, handleSelectMedia } = useAppContext();

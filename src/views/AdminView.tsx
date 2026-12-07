@@ -39,7 +39,7 @@ export default function AdminView() {
     loadMore,
     error: mediaError,
     refresh: refreshAdminMedia,
-  } = useMediaData(50);
+  } = useMediaData(100);
   const {
     collections,
     loading: collectionsLoading,

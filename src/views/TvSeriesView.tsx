@@ -9,7 +9,7 @@ import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import SEO from "../components/SEO";
-import { compareMediaByReleaseDateDesc } from "../firebase";
+import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
 
 const HeroCarousel = dynamic(() => import("../components/HeroCarousel"), {
   loading: () => <div className="w-full h-[280px] sm:h-[360px] rounded-xl bg-[#1a1a1a] border border-white/5 animate-pulse" />,
@@ -75,7 +75,20 @@ export default function TvSeriesView({
   ];
   const qualities = ["All", "HD", "CAM"];
 
-  const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
+  const catalog = useMemo(() => {
+    const map = new Map<string, MediaItem>();
+    for (const item of initialMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    for (const item of customMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  }, [customMedia, initialMedia]);
   const combined = useMemo(
     () => catalog.filter((m) => m.type === "TV" && m.status !== "Draft"),
     [catalog]

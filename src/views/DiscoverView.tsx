@@ -9,7 +9,7 @@ import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import { useSearchParams, useRouter } from "next/navigation";
 import SEO from "../components/SEO";
-import { compareMediaByReleaseDateDesc } from "../firebase";
+import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
 
 const DiscoverHero = dynamic(() => import("../components/DiscoverHero"), {
   loading: () => <div className="w-full h-[360px] sm:h-[460px] rounded-2xl bg-[#1a1a1a] border border-white/5 animate-pulse mb-12" />,
@@ -165,15 +165,22 @@ export default function DiscoverView({
   }, [queryParam]);
 
   const catalog = useMemo(() => {
-    const base = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
-    if (!queryParam || remoteSearchResults.length === 0) return base;
     const mergedMap = new Map<string, MediaItem>();
-    for (const item of base) {
-      mergedMap.set(item.id, item);
-    }
-    for (const item of remoteSearchResults) {
-      if (item?.id && !mergedMap.has(item.id)) {
+    for (const item of initialMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
         mergedMap.set(item.id, item);
+      }
+    }
+    for (const item of customMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
+        mergedMap.set(item.id, item);
+      }
+    }
+    if (queryParam && remoteSearchResults.length > 0) {
+      for (const item of remoteSearchResults) {
+        if (item?.id && !mergedMap.has(item.id) && !isMediaRecentlyDeleted(item.id)) {
+          mergedMap.set(item.id, item);
+        }
       }
     }
     return Array.from(mergedMap.values());

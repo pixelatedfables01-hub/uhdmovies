@@ -12,6 +12,7 @@ import {
   getDoc,
   query,
   where,
+  orderBy,
   limit,
   Firestore,
 } from "firebase/firestore";
@@ -277,57 +278,74 @@ function serializeFirestoreMediaForServer(id: string, raw: any): MediaItem {
   };
 }
 
+const fetchMediaItemCached = unstable_cache(
+  async (idOrSlug: string): Promise<MediaItem | null> => {
+    // 1. Check Supabase primary database only when custom Supabase env is configured
+    if (hasCustomServerSupabaseEnv()) {
+      const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
+        supabase.from("media").select("*").eq("custom_slug", idOrSlug).maybeSingle()
+      );
+      if (bySlugRes?.data) {
+        return mapSupabaseMediaFull(bySlugRes.data);
+      }
+      if (!shouldSkipServerSupabase()) {
+        const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
+          supabase.from("media").select("*").eq("id", idOrSlug).maybeSingle()
+        );
+        if (byIdRes?.data) {
+          return mapSupabaseMediaFull(byIdRes.data);
+        }
+      }
+    }
+
+    // 2. Firestore lookup
+    const db = getServerFirestore();
+    if (db) {
+      try {
+        if (idOrSlug.length === 20) {
+          const docRef = doc(db, "media", idOrSlug);
+          const docSnap = await Promise.race([
+            getDoc(docRef),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+          ]);
+          if (docSnap && docSnap.exists()) {
+            return serializeFirestoreMediaForServer(docSnap.id, docSnap.data());
+          }
+        }
+        const slugQuery = query(
+          collection(db, "media"),
+          where("slug", "==", idOrSlug),
+          limit(1)
+        );
+        const slugSnap = await Promise.race([
+          getDocs(slugQuery),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        if (slugSnap && !slugSnap.empty) {
+          return serializeFirestoreMediaForServer(slugSnap.docs[0].id, slugSnap.docs[0].data());
+        }
+        if (idOrSlug.length !== 20) {
+          const idSnap = await Promise.race([
+            getDoc(doc(db, "media", idOrSlug)),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+          ]);
+          if (idSnap && idSnap.exists()) {
+            return serializeFirestoreMediaForServer(idSnap.id, idSnap.data());
+          }
+        }
+      } catch (err) {
+        console.error("Server Firestore fetchMediaItemForSEO error:", err);
+      }
+    }
+
+    return null;
+  },
+  ["watch-media-item-v1"],
+  { revalidate: 60, tags: ["media-catalog"] }
+);
+
 export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
-  // 1. Check Supabase primary database only when custom Supabase env is configured
-  if (hasCustomServerSupabaseEnv()) {
-    const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-      supabase.from("media").select("*").eq("custom_slug", idOrSlug).maybeSingle()
-    );
-    if (bySlugRes?.data) {
-      return mapSupabaseMediaFull(bySlugRes.data);
-    }
-    if (!shouldSkipServerSupabase()) {
-      const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-        supabase.from("media").select("*").eq("id", idOrSlug).maybeSingle()
-      );
-      if (byIdRes?.data) {
-        return mapSupabaseMediaFull(byIdRes.data);
-      }
-    }
-  }
-
-  // 2. Firestore lookup
-  const db = getServerFirestore();
-  if (db) {
-    try {
-      if (idOrSlug.length === 20) {
-        const docRef = doc(db, "media", idOrSlug);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          return serializeFirestoreMediaForServer(docSnap.id, docSnap.data());
-        }
-      }
-      const slugQuery = query(
-        collection(db, "media"),
-        where("slug", "==", idOrSlug),
-        limit(1)
-      );
-      const slugSnap = await getDocs(slugQuery);
-      if (!slugSnap.empty) {
-        return serializeFirestoreMediaForServer(slugSnap.docs[0].id, slugSnap.docs[0].data());
-      }
-      if (idOrSlug.length !== 20) {
-        const idSnap = await getDoc(doc(db, "media", idOrSlug));
-        if (idSnap.exists()) {
-          return serializeFirestoreMediaForServer(idSnap.id, idSnap.data());
-        }
-      }
-    } catch (err) {
-      console.error("Server Firestore fetchMediaItemForSEO error:", err);
-    }
-  }
-
-  return null;
+  return fetchMediaItemCached(idOrSlug);
 });
 
 export async function fetchCollectionForSEO(slugOrId: string): Promise<any | null> {
@@ -474,6 +492,25 @@ function compareServerMediaDesc(a: MediaItem, b: MediaItem): number {
   return getServerCreatedTimestamp(b.createdAt) - getServerCreatedTimestamp(a.createdAt);
 }
 
+async function getLatestFirestoreMediaDocs(db: Firestore, limitCount: number) {
+  try {
+    const orderedSnap = await Promise.race([
+      getDocs(query(collection(db, "media"), orderBy("createdAt", "desc"), limit(limitCount))),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (orderedSnap && !orderedSnap.empty) {
+      return orderedSnap;
+    }
+  } catch {
+    // Fallback to unordered query if createdAt index/data isn't available
+  }
+
+  return Promise.race([
+    getDocs(query(collection(db, "media"), limit(limitCount))),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+  ]);
+}
+
 async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
   const items: MediaItem[] = [];
 
@@ -484,7 +521,7 @@ async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
           .from("media")
           .select("id, title, type, image_url, rating, year, quality, custom_slug, featured, trending, created_at")
           .order("created_at", { ascending: false })
-          .limit(40),
+          .limit(60),
       900
     );
     if (result?.data && Array.isArray(result.data) && result.data.length > 0) {
@@ -501,10 +538,7 @@ async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
     const db = getServerFirestore();
     if (db) {
       try {
-        const snap = await Promise.race([
-          getDocs(query(collection(db, "media"), limit(40))),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-        ]);
+        const snap = await getLatestFirestoreMediaDocs(db, 60);
         if (snap) {
           snap.forEach((docSnapshot) => {
             const mapped = toSummaryMediaItem({ id: docSnapshot.id, ...docSnapshot.data() });
@@ -526,8 +560,8 @@ async function fetchHomeTrendingMediaUncached(): Promise<MediaItem[]> {
 
 export const fetchHomeTrendingMedia = unstable_cache(
   fetchHomeTrendingMediaUncached,
-  ["home-trending-media-v2"],
-  { revalidate: 60 }
+  ["home-trending-media-v3"],
+  { revalidate: 60, tags: ["media-catalog"] }
 );
 
 async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
@@ -541,7 +575,7 @@ async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Pr
           "id, title, type, image_url, banner_url, rating, year, quality, genre, country, network, description, custom_slug, featured, trending, created_at, releaseDate:subtitles->>releaseDate, duration:subtitles->>duration, isUpcoming:subtitles->isUpcoming, itemStatus:subtitles->>status, language:subtitles->>language, itemGenres:subtitles->genres"
         )
         .order("created_at", { ascending: false })
-        .limit(80);
+        .limit(100);
       if (typeFilter === "MOVIE") {
         q = q.eq("type", "MOVIE");
       }
@@ -562,10 +596,7 @@ async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Pr
     const db = getServerFirestore();
     if (db) {
       try {
-        const snap = await Promise.race([
-          getDocs(query(collection(db, "media"), limit(80))),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
-        ]);
+        const snap = await getLatestFirestoreMediaDocs(db, 120);
         if (snap) {
           snap.forEach((docSnapshot) => {
             const mapped = toSummaryMediaItem({ id: docSnapshot.id, ...docSnapshot.data() });
@@ -585,20 +616,20 @@ async function fetchCatalogInitialMediaUncached(typeFilter?: "MOVIE" | "TV"): Pr
 
 const fetchCatalogAllCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached(),
-  ["catalog-initial-all-v2"],
-  { revalidate: 60 }
+  ["catalog-initial-all-v3"],
+  { revalidate: 60, tags: ["media-catalog"] }
 );
 
 const fetchCatalogMoviesCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached("MOVIE"),
-  ["catalog-initial-movie-v2"],
-  { revalidate: 60 }
+  ["catalog-initial-movie-v3"],
+  { revalidate: 60, tags: ["media-catalog"] }
 );
 
 const fetchCatalogTvCached = unstable_cache(
   () => fetchCatalogInitialMediaUncached("TV"),
-  ["catalog-initial-tv-v2"],
-  { revalidate: 60 }
+  ["catalog-initial-tv-v3"],
+  { revalidate: 60, tags: ["media-catalog"] }
 );
 
 export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
@@ -630,7 +661,7 @@ const fetchRelatedPoolCached = unstable_cache(
     }
   },
   ["related-pool-v1"],
-  { revalidate: 120 }
+  { revalidate: 120, tags: ["media-catalog"] }
 );
 
 export async function fetchRelatedMediaForServer(

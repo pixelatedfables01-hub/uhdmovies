@@ -10,11 +10,11 @@ import {
   Share2,
   Heart,
 } from "lucide-react";
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { Suspense, use, useState, useRef, useEffect, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, useAuth, type SiteSettings } from "../firebase";
-import { useWatchlist } from "../services/watchlist";
+import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, getRelatedMedia, type SiteSettings } from "../firebase";
+import { useOptionalAppContext } from "../components/MediaContext";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -99,14 +99,86 @@ import {
 interface WatchViewProps {
   item: MediaItem | null;
   initialRelated?: MediaItem[];
+  initialRelatedPromise?: Promise<MediaItem[]>;
   initialSettings?: SiteSettings;
   onBack: () => void;
   onSelectMedia?: (item: MediaItem) => void;
 }
 
+function isDirectStreamUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('.mp4') ||
+    lower.includes('.m3u8') ||
+    lower.includes('.mkv') ||
+    lower.includes('.webm') ||
+    lower.includes('firebasestorage.googleapis.com') ||
+    lower.includes('herokuapp.com/stream') ||
+    lower.includes('/stream/')
+  );
+}
+
+let customPlayerPreloadStarted = false;
+function preloadCustomPlayerChunk() {
+  if (customPlayerPreloadStarted) return;
+  customPlayerPreloadStarted = true;
+  void import("../components/CustomVideoPlayer");
+}
+
+function RelatedSectionSkeleton() {
+  return (
+    <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8 animate-pulse">
+      <div className="h-7 w-44 bg-white/10 rounded mb-6" />
+      <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div key={idx} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0 aspect-[2/3] rounded-xl bg-[#222222]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RelatedItemsCarousel({
+  items,
+  onSelectRelated,
+}: {
+  items: MediaItem[];
+  onSelectRelated: (relatedItem: MediaItem) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
+      <h2 className="text-white font-bold text-xl mb-6">You May Also Like</h2>
+      <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
+        {items.map((relatedItem) => (
+          <div key={relatedItem.id} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
+            <MovieCard
+              item={relatedItem}
+              onClick={() => onSelectRelated(relatedItem)}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StreamedRelatedSection({
+  relatedPromise,
+  onSelectRelated,
+}: {
+  relatedPromise: Promise<MediaItem[]>;
+  onSelectRelated: (relatedItem: MediaItem) => void;
+}) {
+  const items = use(relatedPromise);
+  return <RelatedItemsCarousel items={items} onSelectRelated={onSelectRelated} />;
+}
+
 export default function WatchView({
   item: propItem,
   initialRelated = [],
+  initialRelatedPromise,
   initialSettings,
   onBack,
   onSelectMedia,
@@ -143,11 +215,6 @@ export default function WatchView({
           const slugData = await getMediaBySlug(id);
           if (slugData && active) {
             setItem({ ...slugData, _isSummary: false });
-          } else {
-            const fallbackById = await getMediaById(id);
-            if (fallbackById && active) {
-              setItem({ ...fallbackById, _isSummary: false });
-            }
           }
         } catch (error) {
           console.error("Error fetching media:", error);
@@ -164,9 +231,8 @@ export default function WatchView({
     };
   }, [propItem, id]);
 
-  const { user } = useAuth();
-  const { isInWatchlist, toggleWatchlist } = useWatchlist(user);
-  const isAdded = item ? isInWatchlist(item.id) : false;
+  const appContext = useOptionalAppContext();
+  const isAdded = item && appContext ? appContext.isInWatchlist(item.id) : false;
   const [isAdding, setIsAdding] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -187,6 +253,7 @@ export default function WatchView({
   const [browsingSeasonNumber, setBrowsingSeasonNumber] = useState(defaultSeason?.seasonNumber || null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [relatedItems, setRelatedItems] = useState<MediaItem[]>(initialRelated);
+  const shouldUseStreamedRelated = Boolean(initialRelatedPromise && propItem?.id === item?.id);
 
   useEffect(() => {
     if (item?.type === "TV" && item.seasons && item.seasons.length > 0 && !selectedSeason) {
@@ -199,6 +266,7 @@ export default function WatchView({
 
   useEffect(() => {
     if (!item?.id) return;
+    if (initialRelatedPromise && propItem?.id === item.id) return;
     if (initialRelated.length > 0 && propItem?.id === item.id) {
       setRelatedItems(initialRelated);
       return;
@@ -217,7 +285,7 @@ export default function WatchView({
     return () => {
       active = false;
     };
-  }, [item?.id, item?.type, item?.genre, initialRelated, propItem?.id]);
+  }, [item?.id, item?.type, item?.genre, initialRelated, initialRelatedPromise, propItem?.id]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [localSubtitle, setLocalSubtitle] = useState<{ url: string, label: string } | null>(null);
@@ -560,7 +628,10 @@ export default function WatchView({
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const candidateUrls = [currentVideoUrl, playersData[0]?.url].filter(Boolean) as string[];
+    const candidateUrls = [
+      currentVideoUrl,
+      ...playersData.slice(0, 3).map((p) => p.url),
+    ].filter(Boolean) as string[];
     const seenOrigins = new Set<string>();
     const addedLinks: HTMLLinkElement[] = [];
 
@@ -591,6 +662,21 @@ export default function WatchView({
       }
     };
   }, [currentVideoUrl, playersData]);
+
+  useEffect(() => {
+    if (!isDirectStreamUrl(currentVideoUrl)) return;
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (win.requestIdleCallback) {
+      const idleId = win.requestIdleCallback(() => preloadCustomPlayerChunk(), { timeout: 1200 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(() => preloadCustomPlayerChunk(), 400);
+    return () => window.clearTimeout(timer);
+  }, [currentVideoUrl]);
 
   useEffect(() => {
     setIsIframeLoaded(false);
@@ -712,11 +798,24 @@ export default function WatchView({
     }
   };
 
+  const handleSelectRelated = useCallback((relatedItem: MediaItem) => {
+    if (onSelectMedia) {
+      onSelectMedia(relatedItem);
+    } else {
+      router.push(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [onSelectMedia, router]);
+
   const handleAddToWatchlist = async () => {
     if (!item) return;
+    if (!appContext) {
+      toast.error("Please sign in to save titles to your personal Watchlist.");
+      return;
+    }
     setIsAdding(true);
     try {
-      const added = await toggleWatchlist(item);
+      const added = await appContext.toggleWatchlistItem(item);
       if (added) {
         toast.success(`Saved "${item.title}" to My List!`, { icon: '🔖' });
       } else {
@@ -903,15 +1002,7 @@ export default function WatchView({
             />
             {isPlaying && currentVideoUrl ? (
               <>
-                {(
-                  currentVideoUrl.toLowerCase().includes('.mp4') || 
-                  currentVideoUrl.toLowerCase().includes('.m3u8') || 
-                  currentVideoUrl.toLowerCase().includes('.mkv') || 
-                  currentVideoUrl.toLowerCase().includes('.webm') || 
-                  currentVideoUrl.includes('firebasestorage.googleapis.com') ||
-                  currentVideoUrl.includes('herokuapp.com/stream') ||
-                  currentVideoUrl.includes('/stream/')
-                ) ? (
+                {isDirectStreamUrl(currentVideoUrl) ? (
                   <CustomVideoPlayer
                     videoUrl={currentVideoUrl}
                     videoUrls={videoUrls}
@@ -997,6 +1088,12 @@ export default function WatchView({
                   <>
                     <button
                       onClick={handlePlay}
+                      onMouseEnter={() => {
+                        if (isDirectStreamUrl(currentVideoUrl)) preloadCustomPlayerChunk();
+                      }}
+                      onTouchStart={() => {
+                        if (isDirectStreamUrl(currentVideoUrl)) preloadCustomPlayerChunk();
+                      }}
                       aria-label="Play Video"
                       className="w-16 h-16 sm:w-20 sm:h-20 bg-white hover:bg-gray-200 rounded-full flex items-center justify-center transition-transform hover:scale-110 active:scale-95 shadow-[0_0_30px_rgba(255,255,255,0.3)] cursor-pointer"
                     >
@@ -1061,6 +1158,12 @@ export default function WatchView({
                 return (
                   <button
                     key={player.id}
+                    onMouseEnter={() => {
+                      if (isDirectStreamUrl(player.url)) preloadCustomPlayerChunk();
+                    }}
+                    onTouchStart={() => {
+                      if (isDirectStreamUrl(player.url)) preloadCustomPlayerChunk();
+                    }}
                     onClick={() => {
                       if (player.label.includes('(Ads)')) {
                         handleAdClick();
@@ -1416,28 +1519,18 @@ export default function WatchView({
         <AdBannerSlot slot="inFeed" settings={settings} className="mt-6 mb-2" />
 
         {/* Related Items Section */}
-        {relatedItems.length > 0 && (
-          <div className="w-full mt-12 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 md:p-8">
-            <h2 className="text-white font-bold text-xl mb-6">You May Also Like</h2>
-            <div className="flex overflow-x-auto gap-4 pb-4 hide-scrollbar">
-              {relatedItems.map((relatedItem) => (
-                <div key={relatedItem.id} className="w-[120px] sm:w-[160px] md:w-[200px] lg:w-[220px] shrink-0">
-                  <MovieCard
-                    item={relatedItem}
-                    onClick={() => {
-                      if (onSelectMedia) {
-                        onSelectMedia(relatedItem);
-                      } else {
-                        router.push(`/${relatedItem.type === 'MOVIE' ? 'movie' : 'tv'}/${relatedItem.slug || relatedItem.id}`);
-                      }
-                      // Smooth scroll to top when changing videos
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+        {shouldUseStreamedRelated && initialRelatedPromise ? (
+          <Suspense fallback={<RelatedSectionSkeleton />}>
+            <StreamedRelatedSection
+              relatedPromise={initialRelatedPromise}
+              onSelectRelated={handleSelectRelated}
+            />
+          </Suspense>
+        ) : (
+          <RelatedItemsCarousel
+            items={relatedItems}
+            onSelectRelated={handleSelectRelated}
+          />
         )}
       </div>
 

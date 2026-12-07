@@ -1,4 +1,4 @@
-import { WatchPageClient } from "@/components/RouteWrappers";
+import { WatchPageClient } from "@/components/WatchPageClient";
 import {
   fetchMediaItemForSEO,
   fetchRelatedMediaForServer,
@@ -11,9 +11,9 @@ export async function WatchRouteContent({ id }: { id: string }) {
     fetchMediaItemForSEO(id),
     fetchSiteSettingsForServer(),
   ]);
-  const relatedItems = item
-    ? await fetchRelatedMediaForServer(item.type, item.genre || "", item.id)
-    : [];
+  const relatedPromise = item
+    ? fetchRelatedMediaForServer(item.type, item.genre || "", item.id)
+    : Promise.resolve([]);
   const { primarySchema, breadcrumbSchema } = buildWatchJsonLd(item);
 
   return (
@@ -32,7 +32,7 @@ export async function WatchRouteContent({ id }: { id: string }) {
       )}
       <WatchPageClient
         initialItem={item}
-        initialRelated={relatedItems}
+        initialRelatedPromise={relatedPromise}
         initialSettings={siteSettings}
       />
     </>

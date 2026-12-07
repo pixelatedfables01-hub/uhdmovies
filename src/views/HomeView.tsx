@@ -11,6 +11,7 @@ import MovieCard from '../components/MovieCard';
 import SEO from '../components/SEO';
 import { optimizeImageUrl, isOptimizableImageSrc } from '../utils/image';
 import { getTrendingRegionLabel } from '../i18n';
+import { isMediaRecentlyDeleted } from '../firebase';
 
 const AdBannerSlot = dynamic(() => import('../components/AdBannerSlot'), { ssr: false });
 
@@ -68,7 +69,20 @@ export default function HomeView({
     router.push(`/discover?q=${encodeURIComponent(q)}`);
   };
 
-  const catalog = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
+  const catalog = useMemo(() => {
+    const map = new Map<string, MediaItem>();
+    for (const item of initialMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    for (const item of customMedia || []) {
+      if (item?.id && !isMediaRecentlyDeleted(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  }, [customMedia, initialMedia]);
 
   useEffect(() => {
     if (!isSearchOpen) return;
@@ -145,12 +159,12 @@ export default function HomeView({
   }, [searchQuery, catalog, remoteSuggestions, isSearchOpen]);
 
   const trendingMedia = useMemo(() => {
-    const source = customMedia && customMedia.length > 0 ? customMedia : initialMedia;
-    if (!source || source.length === 0) return [];
-    return [...source]
+    if (!catalog || catalog.length === 0) return [];
+    return [...catalog]
+      .filter((m) => m.status !== 'Draft')
       .sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0'))
       .slice(0, 15);
-  }, [customMedia, initialMedia]);
+  }, [catalog]);
 
   useEffect(() => {
     setSelectedIndex(-1);
