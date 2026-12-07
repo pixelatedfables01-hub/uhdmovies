@@ -1024,7 +1024,7 @@ export default function WatchView({
         {/* Player Selection */}
         <div className="w-full flex-col md:flex-row flex items-start md:items-center justify-between gap-4 py-4 px-2 bg-black/40 border border-[#2a2a2a] rounded-lg mt-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-gray-400 font-bold text-sm tracking-wider uppercase">Select Player:</span>
+            <span className="text-gray-400 text-sm font-medium">Having trouble? Try another server.</span>
             <div className="flex flex-wrap gap-2">
               {playersData.map((player, index) => {
                 const isActive =

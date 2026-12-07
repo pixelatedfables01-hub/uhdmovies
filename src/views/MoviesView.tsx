@@ -133,12 +133,12 @@ export default function MoviesView({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 mb-8 md:mb-12">
         {leftItems.length > 0 && (
-          <div className="block flex flex-col">
+          <div className="flex flex-col">
             <HeroCarousel items={leftItems} onSelectMedia={onSelectMedia} interval={7000} />
           </div>
         )}
         {rightItems.length > 0 && (
-          <div className="block flex flex-col">
+          <div className="hidden md:flex flex-col">
             <HeroCarousel items={rightItems} onSelectMedia={onSelectMedia} interval={8500} />
           </div>
         )}
