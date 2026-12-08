@@ -7,9 +7,9 @@ export function HomeSkeleton() {
       <div className="h-10 w-full max-w-2xl bg-white/10 rounded-xl mb-4" />
       <div className="h-5 w-full max-w-xl bg-white/5 rounded-lg mb-8" />
       <div className="h-14 w-full max-w-3xl bg-[#1a1a1a] border border-[#2a2a2a] rounded-full mb-10" />
-      <div className="w-full max-w-7xl mx-auto">
+      <div className="w-full max-w-[1600px] mx-auto">
         <div className="h-7 w-44 bg-white/10 rounded-lg mb-4" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
           ))}
@@ -27,7 +27,7 @@ export function CatalogSkeleton({ withHero = true }: { withHero?: boolean }) {
       )}
       <div className="h-24 w-full rounded-2xl bg-[#161618] border border-white/5 mb-8" />
       <div className="h-7 w-48 bg-white/10 rounded-lg mb-6" />
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
         {Array.from({ length: 16 }).map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
@@ -84,7 +84,7 @@ export function ActorSkeleton() {
           <div className="h-4 w-72 max-w-full bg-white/5 rounded" />
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
         {Array.from({ length: 16 }).map((_, i) => (
           <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
         ))}
@@ -95,10 +95,10 @@ export function ActorSkeleton() {
 
 export function WatchlistSkeleton() {
   return (
-    <div className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 animate-pulse">
+    <div className="flex-grow w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-8 md:py-12 animate-pulse">
       <div className="h-36 w-full rounded-2xl bg-[#181818] border border-white/10 mb-8" />
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
-        {Array.from({ length: 8 }).map((_, i) => (
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
+        {Array.from({ length: 16 }).map((_, i) => (
           <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
         ))}
       </div>

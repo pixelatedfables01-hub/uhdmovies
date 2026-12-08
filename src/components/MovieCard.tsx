@@ -113,7 +113,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
             src={optimizedSrc}
             alt={`${item.title} Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Series'} Poster`}
             fill
-            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 18vw, 13vw"
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 17vw, 13vw"
             referrerPolicy="no-referrer"
             priority={priority}
             loading={priority ? "eager" : "lazy"}
@@ -141,10 +141,10 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
           </div>
         )}
 
-        <div className="absolute bottom-1.5 left-1.5 right-1.5 flex justify-between items-end z-20 gap-1">
-          <div className="flex gap-1 min-w-0">
+        <div className="absolute bottom-1.5 left-1.5 right-1.5 flex justify-between items-end z-20 gap-0.5 sm:gap-1">
+          <div className="flex gap-0.5 sm:gap-1 min-w-0">
             <span
-              className={`text-[9px] font-bold px-1 py-0.5 rounded-sm border leading-none ${
+              className={`text-[8px] sm:text-[9px] font-bold px-1 py-0.5 rounded-sm border leading-none ${
                 item.quality === "HD"
                   ? "bg-[#1a1a1a] text-white border-white/20"
                   : "bg-[#1a1a1a] text-red-400 border-[#2a2a2a]/50"
@@ -153,7 +153,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               {item.quality}
             </span>
             <span
-              className={`text-[9px] font-bold px-1 py-0.5 rounded-sm leading-none ${
+              className={`text-[8px] sm:text-[9px] font-bold px-1 py-0.5 rounded-sm leading-none ${
                 item.type === "MOVIE"
                   ? "bg-yellow-500 text-black"
                   : "bg-red-700 text-white"
@@ -163,7 +163,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
             </span>
           </div>
 
-          <div className="flex justify-end gap-1 z-20 shrink-0">
+          <div className="flex justify-end gap-0.5 sm:gap-1 z-20 shrink-0">
             <button
               type="button"
               tabIndex={isDuplicate ? -1 : undefined}
@@ -171,13 +171,13 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               disabled={isFavoriting}
               aria-label={isFavorite ? `Remove ${item.title} from Favorites` : `Add ${item.title} to Favorites`}
               title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              className={`min-w-[24px] min-h-[24px] p-1 rounded flex items-center justify-center transition-colors ${
+              className={`w-[22px] h-[22px] sm:w-6 sm:h-6 p-1 rounded flex items-center justify-center transition-colors ${
                 isFavorite
                   ? "bg-red-700 text-white hover:bg-red-600 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
-              <Heart className={`w-3.5 h-3.5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
+              <Heart className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isFavorite ? "fill-current" : ""}`} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -186,7 +186,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               disabled={isAdding}
               aria-label={isAdded ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
               title={isAdded ? "Remove from My List" : "Add to My List"}
-              className={`min-w-[24px] min-h-[24px] p-1 rounded flex items-center justify-center transition-colors ${
+              className={`w-[22px] h-[22px] sm:w-6 sm:h-6 p-1 rounded flex items-center justify-center transition-colors ${
                 isAdded
                   ? "bg-red-700 text-white hover:bg-red-600 shadow-md shadow-red-950/50 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"

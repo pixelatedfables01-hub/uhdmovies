@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Layers, Film, Search, Sparkles, ChevronRight, Play } from 'lucide-react';
 import { MediaItem, MediaCollection } from '../types';
 import { useCollections } from '../services/collections';
+import Pagination from '../components/Pagination';
 import SEO from '../components/SEO';
 import { isOptimizableImageSrc, optimizeImageUrl } from '../utils/image';
 
@@ -18,7 +19,8 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
   const { collections, loading } = useCollections();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [visibleCount, setVisibleCount] = useState<number>(12);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const itemsPerPage = 12;
 
   // Extract categories
   const categories = useMemo(() => {
@@ -48,13 +50,25 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
   }, [collections, selectedCategory, searchQuery]);
 
   useEffect(() => {
-    setVisibleCount(12);
+    setCurrentPage(1);
   }, [selectedCategory, searchQuery]);
 
+  const totalPages = Math.ceil(filteredCollections.length / itemsPerPage);
+
   const displayedCollections = useMemo(
-    () => filteredCollections.slice(0, visibleCount),
-    [filteredCollections, visibleCount]
+    () => filteredCollections.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
+    [filteredCollections, currentPage]
   );
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    const anchor = document.getElementById('collections-grid-top');
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   // Helper to get preview posters for a collection
   const getCollectionPreviewMedia = (col: MediaCollection): MediaItem[] => {
@@ -162,7 +176,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
       )}
 
       {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 custom-scrollbar">
+      <div id="collections-grid-top" className="scroll-mt-24 flex items-center gap-2 overflow-x-auto pb-4 mb-8 custom-scrollbar">
         {categories.map((cat) => (
           <button
             key={cat}
@@ -278,17 +292,14 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
               );
             })}
           </div>
-          {visibleCount < filteredCollections.length && (
-            <div className="mt-10 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 12)}
-                className="px-6 py-3 rounded-xl bg-[#18181b] hover:bg-[#222222] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Load More Collections ({filteredCollections.length - visibleCount} remaining)
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredCollections.length}
+            itemsPerPage={itemsPerPage}
+            itemLabel="collections"
+            onPageChange={paginate}
+          />
         </>
       ) : (
         <div className="text-center py-16 bg-[#161618] border border-[#2a2a2a] rounded-2xl p-8">

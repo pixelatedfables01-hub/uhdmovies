@@ -4,6 +4,7 @@ import { ChevronDown, RotateCcw, Filter, X, Loader2 } from "lucide-react";
 import { Suspense, useCallback, useState, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import MovieCard from "../components/MovieCard";
+import Pagination from "../components/Pagination";
 import SectionHeader from "../components/SectionHeader";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
@@ -70,7 +71,7 @@ export default function DiscoverView({
   const [country, setCountry] = useState("All");
   const [network, setNetwork] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 24;
+  const itemsPerPage = 32;
 
   const handleUrlSync = useCallback((q: string, g: string, y: string) => {
     setQueryParam(q);
@@ -243,7 +244,12 @@ export default function DiscoverView({
     if (pageNumber >= totalPages && hasMore && loadMore && !loadingMore) {
       loadMore();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const anchor = document.getElementById("discover-catalog-top");
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const selectClassName =
@@ -468,7 +474,7 @@ export default function DiscoverView({
       </div>
 
       {/* 4. DISCOVER CATALOG SECTION */}
-      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+      <div id="discover-catalog-top" className="scroll-mt-24 mb-6 flex items-center justify-between flex-wrap gap-4">
         <SectionHeader 
           title={
             queryParam 
@@ -486,7 +492,7 @@ export default function DiscoverView({
       </div>
 
       {/* 5. MEDIA GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
         {currentMovies.length > 0 ? (
           currentMovies.map((movie) => (
             <MovieCard
@@ -516,60 +522,13 @@ export default function DiscoverView({
       {/* 6. NUMBERED PAGINATION */}
       <AdBannerSlot slot="inFeed" className="mt-10 mb-2" />
 
-      {totalPages > 1 && (
-        <div className="mt-14 flex justify-center items-center gap-2">
-          <button
-            type="button"
-            onClick={() => paginate(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"
-          >
-            {t("discover.previous", "Previous")}
-          </button>
-          
-          <div className="flex gap-1.5 overflow-x-auto max-w-[280px] sm:max-w-none scrollbar-hide py-1">
-            {Array.from({ length: totalPages }).map((_, index) => {
-              const pageNum = index + 1;
-              if (
-                totalPages > 7 &&
-                pageNum !== 1 &&
-                pageNum !== totalPages &&
-                Math.abs(currentPage - pageNum) > 1
-              ) {
-                if (Math.abs(currentPage - pageNum) === 2) {
-                  return <span key={pageNum} className="w-9 h-9 flex items-center justify-center text-gray-400 text-xs">...</span>;
-                }
-                return null;
-              }
-              return (
-                <button
-                  key={pageNum}
-                  type="button"
-                  aria-label={`Page ${pageNum}`}
-                  aria-current={currentPage === pageNum ? "page" : undefined}
-                  onClick={() => paginate(pageNum)}
-                  className={`flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg border text-xs sm:text-sm font-bold transition-colors ${
-                    currentPage === pageNum
-                      ? 'bg-red-700 border-red-500 text-white shadow-lg shadow-red-600/30'
-                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-300 hover:bg-[#252525] hover:text-white'
-                  } flex items-center justify-center`}
-                >
-                  {pageNum}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => paginate(currentPage + 1)}
-            disabled={currentPage === totalPages}
-            className="px-4 py-2.5 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#252525] disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-semibold text-xs sm:text-sm"
-          >
-            {t("discover.next", "Next")}
-          </button>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredMovies.length}
+        itemsPerPage={itemsPerPage}
+        onPageChange={paginate}
+      />
 
       {hasMore && loadMore && (
         <div className="mt-8 flex justify-center">

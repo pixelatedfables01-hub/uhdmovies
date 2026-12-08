@@ -1,7 +1,7 @@
 'use client';
 
 import { ViewState, MediaItem } from '../types';
-import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight, X } from 'lucide-react';
+import { Search, Star, TrendingUp, Film, Tv, Sparkles, ArrowUpLeft, ArrowRight, X, Home } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -163,7 +163,7 @@ export default function HomeView({
     return [...catalog]
       .filter((m) => m.status !== 'Draft')
       .sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0'))
-      .slice(0, 15);
+      .slice(0, 16);
   }, [catalog]);
 
   useEffect(() => {
@@ -489,7 +489,7 @@ export default function HomeView({
       <AdBannerSlot slot="header" className="mt-2 mb-4" />
 
       {trendingMedia.length > 0 && (
-        <div className="w-full max-w-7xl mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[260px] sm:min-h-[270px] md:min-h-[285px]">
+        <div className="w-full max-w-[1600px] mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[260px] sm:min-h-[270px] md:min-h-[285px]">
           <div className="flex items-center mb-4 px-2">
             <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
               <TrendingUp className="text-red-500 w-6 h-6" aria-hidden="true" />
@@ -504,7 +504,7 @@ export default function HomeView({
                 return (
                   <div
                     key={`${media.id}-${index}`}
-                    className="w-[calc((100vw-2.75rem)/2)] sm:w-[140px] md:w-[144px] lg:w-[146px] shrink-0"
+                    className="w-[calc((100vw-2.75rem)/2)] sm:w-[155px] md:w-[160px] lg:w-[112px] xl:w-[144px] 2xl:w-[178px] shrink-0"
                     aria-hidden={isDuplicate || undefined}
                     inert={isDuplicate || undefined}
                   >
@@ -525,10 +525,10 @@ export default function HomeView({
       <button 
         type="button"
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/15 hover:bg-red-700/25 text-red-400 border border-red-800/50 hover:border-red-500/60 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors duration-200 mt-4"
+        className="w-full max-w-3xl bg-red-700/15 hover:bg-red-700/25 text-red-400 border border-red-800/50 hover:border-red-500/60 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors duration-200 mt-4 cursor-pointer"
       >
         <span className="border border-red-400/50 rounded p-1">
-           <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <Home className="w-4 h-4" aria-hidden="true" />
         </span>
         {t("home.browse_all", "Browse All Content")}
       </button>

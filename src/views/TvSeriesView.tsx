@@ -5,6 +5,7 @@ import { useState, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
 import SectionHeader from "../components/SectionHeader";
 import MovieCard from "../components/MovieCard";
+import Pagination from "../components/Pagination";
 import { MediaItem } from "../types";
 import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
@@ -44,7 +45,7 @@ export default function TvSeriesView({
   const [country, setCountry] = useState("All");
   const [network, setNetwork] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 24;
+  const itemsPerPage = 32;
 
   const genres = [
     "All",
@@ -127,7 +128,12 @@ export default function TvSeriesView({
     if (pageNumber >= totalPages && hasMore && loadMore && !loadingMore) {
       loadMore();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const anchor = document.getElementById("tv-catalog-top");
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const selectClassName =
@@ -180,7 +186,12 @@ export default function TvSeriesView({
 
       <AdBannerSlot slot="header" className="mb-8" />
 
-      <SectionHeader title={t("tv.latest", "Latest TV Series")} />
+      <div id="tv-catalog-top" className="scroll-mt-24 mb-6 flex items-center justify-between flex-wrap gap-4">
+        <SectionHeader title={t("tv.latest", "Latest TV Series")} />
+        <div className="text-xs text-gray-300 font-medium">
+          {t("discover.showing", "Showing")} <span className="text-white font-bold">{currentTv.length}</span> {t("discover.of", "of")} <span className="text-white font-bold">{filteredTv.length}</span> {t("discover.titles", "titles")}
+        </div>
+      </div>
 
       <div className="flex flex-wrap gap-6 mb-10 pb-6 border-b border-[#2a2a2a]">
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
@@ -319,7 +330,7 @@ export default function TvSeriesView({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7">
         {currentTv.length > 0 ? (
           currentTv.map((tv) => (
             <MovieCard
@@ -337,55 +348,13 @@ export default function TvSeriesView({
 
       <AdBannerSlot slot="inFeed" className="mt-10 mb-2" />
 
-      {totalPages > 1 && (
-        <div className="mt-12 flex justify-center items-center gap-2">
-          <button
-            type="button"
-            onClick={() => paginate(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
-          >
-            {t("discover.previous", "Previous")}
-          </button>
-          
-          <div className="flex gap-1 overflow-x-auto max-w-[200px] sm:max-w-none scrollbar-hide">
-            {Array.from({ length: totalPages }).map((_, index) => {
-              if (
-                totalPages > 7 &&
-                index !== 0 &&
-                index !== totalPages - 1 &&
-                Math.abs(currentPage - 1 - index) > 1
-              ) {
-                if (Math.abs(currentPage - 1 - index) === 2) {
-                  return <span key={index} className="w-10 h-10 flex items-center justify-center text-gray-400">...</span>;
-                }
-                return null;
-              }
-              return (
-                <button
-                  key={index}
-                  onClick={() => paginate(index + 1)}
-                  className={`flex-shrink-0 w-10 h-10 rounded-lg border text-sm font-medium ${
-                    currentPage === index + 1
-                      ? 'bg-[#222222] border-[#2a2a2a] text-white'
-                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-gray-400 hover:bg-[#222222] hover:text-white'
-                  } transition-colors flex items-center justify-center`}
-                >
-                  {index + 1}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            onClick={() => paginate(currentPage + 1)}
-            disabled={currentPage === totalPages}
-            className="px-4 py-2 rounded-lg bg-[#1a1a1a] border border-[#2a2a2a] text-white hover:bg-[#222222] disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium text-sm"
-          >
-            {t("discover.next", "Next")}
-          </button>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredTv.length}
+        itemsPerPage={itemsPerPage}
+        onPageChange={paginate}
+      />
 
       {hasMore && loadMore && (
         <div className="mt-8 flex justify-center">

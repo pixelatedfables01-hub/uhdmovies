@@ -13,6 +13,7 @@ import {
   normalizeActorName,
 } from '../firebase';
 import MovieCard from '../components/MovieCard';
+import Pagination from '../components/Pagination';
 import SEO from '../components/SEO';
 import { isOptimizableImageSrc } from '../utils/image';
 
@@ -38,7 +39,8 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
   const [actorImage, setActorImage] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'MOVIE' | 'TV'>('ALL');
   const [sortBy, setSortBy] = useState<'default' | 'newest' | 'rating' | 'title'>('default');
-  const [visibleCount, setVisibleCount] = useState(24);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 32;
 
   // Query all matching movies & TV shows on the website for this actor
   useEffect(() => {
@@ -154,13 +156,25 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
   }, [actorItems, typeFilter, sortBy]);
 
   useEffect(() => {
-    setVisibleCount(24);
+    setCurrentPage(1);
   }, [typeFilter, sortBy, decodedName]);
 
+  const totalPages = Math.ceil(visibleItems.length / itemsPerPage);
+
   const displayedItems = useMemo(
-    () => visibleItems.slice(0, visibleCount),
-    [visibleItems, visibleCount]
+    () => visibleItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
+    [visibleItems, currentPage]
   );
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    const anchor = document.getElementById('actor-catalog-top');
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&size=256&background=222222&color=ffffff&format=png`;
   const portraitSrc = !primaryError && actorImage ? actorImage : !fallbackError ? fallbackAvatar : '';
@@ -236,7 +250,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
       </div>
 
       {/* Filter & Sort Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div id="actor-catalog-top" className="scroll-mt-24 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="flex bg-[#1a1a1a] p-1 rounded-lg border border-[#2a2a2a]">
           <button
             onClick={() => setTypeFilter('ALL')}
@@ -283,7 +297,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
         </div>
       ) : visibleItems.length > 0 ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
             {displayedItems.map((item) => (
               <MovieCard
                 key={item.id}
@@ -292,17 +306,13 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
               />
             ))}
           </div>
-          {visibleCount < visibleItems.length && (
-            <div className="mt-10 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 24)}
-                className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Load More Titles ({visibleItems.length - visibleCount} remaining)
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={visibleItems.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={paginate}
+          />
         </>
       ) : (
         <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl p-12 text-center">

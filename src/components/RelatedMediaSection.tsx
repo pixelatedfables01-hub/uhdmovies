@@ -19,7 +19,7 @@ export function RelatedMediaSkeleton() {
         {Array.from({ length: 8 }).map((_, idx) => (
           <div
             key={idx}
-            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] xl:w-[calc((100%-5.25rem)/8)] shrink-0 aspect-[2/3] rounded-lg bg-[#222222]"
+            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] lg:w-[calc((100%-5.25rem)/8)] shrink-0 aspect-[2/3] rounded-lg bg-[#222222]"
           />
         ))}
       </div>
@@ -190,7 +190,7 @@ export default function RelatedMediaSection({
         {visibleItems.map((relatedItem) => (
           <div
             key={relatedItem.id}
-            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] xl:w-[calc((100%-5.25rem)/8)] shrink-0 snap-start"
+            className="w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-2.25rem)/4)] md:w-[calc((100%-3.75rem)/6)] lg:w-[calc((100%-5.25rem)/8)] shrink-0 snap-start"
           >
             <MovieCard
               item={relatedItem}

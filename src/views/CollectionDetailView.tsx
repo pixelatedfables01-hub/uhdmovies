@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -8,6 +8,7 @@ import { ArrowLeft, Layers, Film, Share2, Sparkles, Star, Play } from 'lucide-re
 import { MediaItem } from '../types';
 import { useCollections } from '../services/collections';
 import MovieCard from '../components/MovieCard';
+import Pagination from '../components/Pagination';
 import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { isOptimizableImageSrc, optimizeImageUrl } from '../utils/image';
@@ -22,6 +23,8 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
   const slug = params?.slug;
   const router = useRouter();
   const { collections, loading } = useCollections();
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 32;
 
   const collection = useMemo(() => {
     return collections.find((c) => c.slug === slug || c.id === slug);
@@ -49,6 +52,26 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
 
     return matched.length > 0 ? matched : customMedia.slice(0, 8);
   }, [collection, customMedia]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [slug]);
+
+  const totalPages = Math.ceil(collectionItems.length / itemsPerPage);
+  const paginatedItems = useMemo(
+    () => collectionItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
+    [collectionItems, currentPage]
+  );
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    const anchor = document.getElementById('collection-catalog-top');
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -111,7 +134,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         </div>
 
         {/* Content Inside Hero */}
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+        <div className="relative z-10 w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-10 sm:py-16">
           <Link
             href="/collections"
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition-colors mb-6 group bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 w-fit"
@@ -168,7 +191,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
       </div>
 
       {/* Media Grid Section */}
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div id="collection-catalog-top" className="scroll-mt-24 w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-10">
         <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#2a2a2a]">
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
@@ -182,16 +205,25 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         </div>
 
         {collectionItems.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
-            {collectionItems.map((item, idx) => (
-              <div key={item.id} className="relative group">
-                <div className="absolute top-2 left-2 z-20 w-6 h-6 rounded-full bg-black/80 backdrop-blur-md text-white text-[11px] font-black flex items-center justify-center border border-white/20 shadow-md">
-                  #{idx + 1}
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
+              {paginatedItems.map((item, idx) => (
+                <div key={item.id} className="relative group">
+                  <div className="absolute top-2 left-2 z-20 w-6 h-6 rounded-full bg-black/80 backdrop-blur-md text-white text-[11px] font-black flex items-center justify-center border border-white/20 shadow-md">
+                    #{(currentPage - 1) * itemsPerPage + idx + 1}
+                  </div>
+                  <MovieCard item={item} onClick={() => onSelectMedia(item)} />
                 </div>
-                <MovieCard item={item} onClick={() => onSelectMedia(item)} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={collectionItems.length}
+              itemsPerPage={itemsPerPage}
+              onPageChange={paginate}
+            />
+          </>
         ) : (
           <div className="text-center py-16 bg-[#161618] border border-[#2a2a2a] rounded-2xl p-8">
             <Film className="w-12 h-12 text-gray-600 mx-auto mb-3" />

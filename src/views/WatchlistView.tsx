@@ -21,6 +21,7 @@ import { useWatchlist } from "../services/watchlist";
 import { useAuth } from "../firebase";
 import { useRouter } from "next/navigation";
 import MovieCard from "../components/MovieCard";
+import Pagination from "../components/Pagination";
 import SEO from "../components/SEO";
 import { toast } from "react-hot-toast";
 
@@ -38,7 +39,8 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"recent" | "rating" | "year" | "title">("recent");
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(24);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 32;
 
   // Filter items
   const filteredItems = useMemo(() => {
@@ -85,13 +87,31 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
   }, [watchlist, activeTab, searchQuery, sortBy]);
 
   React.useEffect(() => {
-    setVisibleCount(24);
+    setCurrentPage(1);
   }, [activeTab, searchQuery, sortBy]);
 
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+
+  React.useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
   const displayedItems = useMemo(
-    () => filteredItems.slice(0, visibleCount),
-    [filteredItems, visibleCount]
+    () => filteredItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
+    [filteredItems, currentPage]
   );
+
+  const paginate = (pageNumber: number) => {
+    setCurrentPage(pageNumber);
+    const anchor = document.getElementById("watchlist-catalog-top");
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const movieCount = useMemo(
     () => watchlist.filter((i) => i.type?.toUpperCase() === "MOVIE").length,
@@ -124,7 +144,7 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
   };
 
   return (
-    <div className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 animate-in fade-in duration-300">
+    <div className="flex-grow w-full max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-8 md:py-12 animate-in fade-in duration-300">
       <SEO 
         title="My List - Personal Saved Movies & TV Shows | MovieZen"
         description="Access and organize your personal MovieZen watchlist. Resume your favorite movies, track ongoing TV shows, and stream anytime."
@@ -202,7 +222,7 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
 
       {/* Controls Bar: Filters, Search & Sort */}
       {watchlist.length > 0 && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 bg-[#181818]/60 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-white/5">
+        <div id="watchlist-catalog-top" className="scroll-mt-24 flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 bg-[#181818]/60 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-white/5">
           {/* Category Tabs */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
@@ -342,7 +362,7 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
       ) : (
         /* Grid of Watchlist Items */
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
             {displayedItems.map((item) => (
               <div key={item.id} className="relative group">
                 <MovieCard 
@@ -351,8 +371,10 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
                 />
                 {/* Quick Remove Overlay button */}
                 <button
+                  type="button"
                   onClick={(e) => handleRemove(e, item.id, item.title)}
                   title="Remove from My List"
+                  aria-label={`Remove ${item.title} from My List`}
                   className="absolute top-2 left-2 z-30 p-1.5 rounded-md bg-black/80 hover:bg-red-700 text-gray-300 hover:text-white border border-white/20 transition-all opacity-0 group-hover:opacity-100 shadow-lg backdrop-blur-sm cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -360,17 +382,13 @@ export default function WatchlistView({ onSelectMedia, onLoginClick }: Watchlist
               </div>
             ))}
           </div>
-          {visibleCount < filteredItems.length && (
-            <div className="mt-10 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 24)}
-                className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-white/10 text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Load More ({filteredItems.length - visibleCount} remaining)
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredItems.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={paginate}
+          />
         </>
       )}
     </div>
