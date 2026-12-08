@@ -7,6 +7,8 @@ import { isOptimizableImageSrc } from '../utils/image';
 
 interface CastMemberProps {
   name: string;
+  tmdbId?: string;
+  mediaType?: 'MOVIE' | 'TV';
 }
 
 const castImageCache = new Map<string, string | null>();
@@ -22,8 +24,13 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-async function fetchActorPhoto(cleanName: string): Promise<string | null> {
-  const key = cleanName.toLowerCase();
+async function fetchActorPhoto(
+  cleanName: string,
+  tmdbId?: string,
+  mediaType?: 'MOVIE' | 'TV'
+): Promise<string | null> {
+  const cleanTmdb = String(tmdbId || '').trim();
+  const key = `${cleanTmdb ? `${mediaType || 'MOVIE'}:${cleanTmdb}:` : ''}${cleanName.toLowerCase()}`;
   if (castImageCache.has(key)) {
     return castImageCache.get(key) ?? null;
   }
@@ -33,7 +40,12 @@ async function fetchActorPhoto(cleanName: string): Promise<string | null> {
 
   const promise = (async () => {
     try {
-      const res = await fetch(`/api/actor-photo?name=${encodeURIComponent(cleanName)}`);
+      const params = new URLSearchParams({ name: cleanName });
+      if (cleanTmdb) {
+        params.set('tmdbId', cleanTmdb);
+        if (mediaType) params.set('type', mediaType);
+      }
+      const res = await fetch(`/api/actor-photo?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         const url = typeof data?.imageUrl === 'string' && data.imageUrl ? data.imageUrl : null;
@@ -53,9 +65,10 @@ async function fetchActorPhoto(cleanName: string): Promise<string | null> {
   return promise;
 }
 
-export default function CastMember({ name }: CastMemberProps) {
+export default function CastMember({ name, tmdbId, mediaType }: CastMemberProps) {
   const cleanName = String(name || '').trim();
-  const cacheKey = cleanName.toLowerCase();
+  const cleanTmdb = String(tmdbId || '').trim();
+  const cacheKey = `${cleanTmdb ? `${mediaType || 'MOVIE'}:${cleanTmdb}:` : ''}${cleanName.toLowerCase()}`;
   const hasCachedResult = castImageCache.has(cacheKey);
 
   const [imageUrl, setImageUrl] = useState<string | null>(() =>
@@ -105,7 +118,7 @@ export default function CastMember({ name }: CastMemberProps) {
     if (!isVisible || resolved || !cleanName) return;
     let mounted = true;
 
-    fetchActorPhoto(cleanName).then((url) => {
+    fetchActorPhoto(cleanName, cleanTmdb, mediaType).then((url) => {
       if (mounted) {
         setImageUrl(url);
         setResolved(true);
@@ -115,7 +128,7 @@ export default function CastMember({ name }: CastMemberProps) {
     return () => {
       mounted = false;
     };
-  }, [cleanName, isVisible, resolved]);
+  }, [cleanName, cleanTmdb, mediaType, isVisible, resolved]);
 
   const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=1f1f1f&color=ffffff&size=128&format=png`;
   const actorHref = `/actor/${encodeURIComponent(cleanName)}`;

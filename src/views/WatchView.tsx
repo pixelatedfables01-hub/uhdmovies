@@ -1331,7 +1331,7 @@ export default function WatchView({
             <h2 className="text-white font-bold text-xl mb-6">Cast</h2>
             <div className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide">
               {item.cast.map((actor, i) => (
-                <CastMember key={i} name={actor} />
+                <CastMember key={i} name={actor} tmdbId={item.tmdbId} mediaType={item.type} />
               ))}
             </div>
           </div>

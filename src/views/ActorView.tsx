@@ -115,7 +115,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
 
     const fetchPortrait = async () => {
       try {
-        const res = await fetch(`/api/actor-photo?name=${encodeURIComponent(displayName)}`);
+        const res = await fetch(`/api/actor-photo?name=${encodeURIComponent(displayName)}&size=large`);
         if (!res.ok) return;
         const data = await res.json();
         if (mounted && typeof data?.imageUrl === 'string' && data.imageUrl) {
