@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
-import fs from "fs";
-import path from "path";
+import firebaseConfig from "../../firebase-applet-config.json";
 
 export function getAllowedAdminEmails(): string[] {
   const defaults = [
@@ -20,14 +19,12 @@ export function getAllowedAdminEmails(): string[] {
 }
 
 function getFirebaseApiKey(): string | null {
-  try {
-    const configPath = path.resolve(process.cwd(), "firebase-applet-config.json");
-    if (!fs.existsSync(configPath)) return null;
-    const raw = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    return raw?.apiKey || null;
-  } catch {
-    return null;
-  }
+  return (
+    firebaseConfig?.apiKey ||
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    process.env.FIREBASE_API_KEY ||
+    null
+  );
 }
 
 export async function verifyAdminRequest(request: NextRequest): Promise<boolean> {

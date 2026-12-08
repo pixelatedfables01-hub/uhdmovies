@@ -54,12 +54,21 @@ async function isSupabaseDnsReachable(): Promise<boolean> {
   if (!hasCustomServerSupabaseEnv()) return false;
   const host = getServerSupabaseHost();
   if (!host || host === DEAD_PLACEHOLDER_SUPABASE_HOST) return false;
+  if (typeof dns?.promises?.lookup !== "function") {
+    return true;
+  }
   try {
     const ok = await Promise.race([
       dns.promises
         .lookup(host)
         .then(() => true)
-        .catch(() => false),
+        .catch((err: any) => {
+          const msg = String(err?.message || err?.code || "").toLowerCase();
+          if (msg.includes("not implemented") || msg.includes("enosys")) {
+            return true;
+          }
+          return false;
+        }),
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000)),
     ]);
     if (!ok) {
@@ -67,8 +76,7 @@ async function isSupabaseDnsReachable(): Promise<boolean> {
     }
     return ok;
   } catch {
-    markServerSupabaseUnhealthy(true);
-    return false;
+    return true;
   }
 }
 

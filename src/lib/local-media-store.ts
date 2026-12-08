@@ -10,6 +10,7 @@ import {
 
 const DATA_DIR = path.resolve(process.cwd(), ".data");
 const MEDIA_FILE = path.join(DATA_DIR, "media-catalog.json");
+let memoryMediaFallback: MediaItem[] = [];
 
 export class DuplicateMediaError extends Error {
   existingItem: MediaItem;
@@ -97,12 +98,12 @@ function normalizeStoredItem(raw: any): MediaItem | null {
 
 export function readLocalMediaItems(): MediaItem[] {
   try {
-    if (!fs.existsSync(MEDIA_FILE)) {
-      return [];
+    if (typeof fs?.existsSync !== "function" || !fs.existsSync(MEDIA_FILE)) {
+      return memoryMediaFallback;
     }
     const raw = fs.readFileSync(MEDIA_FILE, "utf8");
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return memoryMediaFallback;
     const items: MediaItem[] = [];
     const seen = new Set<string>();
     for (const entry of parsed) {
@@ -112,17 +113,23 @@ export function readLocalMediaItems(): MediaItem[] {
         items.push(normalized);
       }
     }
+    memoryMediaFallback = items;
     return items;
   } catch {
-    return [];
+    return memoryMediaFallback;
   }
 }
 
 export function writeLocalMediaItems(items: MediaItem[]): void {
-  ensureDataDir();
-  const tmpFile = `${MEDIA_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(items, null, 2), "utf8");
-  fs.renameSync(tmpFile, MEDIA_FILE);
+  memoryMediaFallback = items;
+  try {
+    ensureDataDir();
+    const tmpFile = `${MEDIA_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(items, null, 2), "utf8");
+    fs.renameSync(tmpFile, MEDIA_FILE);
+  } catch {
+    // Ephemeral/read-only runtimes (e.g., Cloudflare Workers) fall back to memoryMediaFallback
+  }
 }
 
 export function findLocalMediaItem(idOrSlug: string): MediaItem | null {

@@ -44,6 +44,8 @@ const DEFAULT_SETTINGS: PersistedSiteSettings = {
   updatedAt: 0,
 };
 
+let memorySettingsFallback: PersistedSiteSettings = { ...DEFAULT_SETTINGS };
+
 function sanitizeUrl(raw: unknown): string {
   const trimmed = String(raw || "").trim().slice(0, 1000);
   if (!trimmed) return "";
@@ -58,15 +60,15 @@ function sanitizeBanner(raw: unknown): string {
 
 function readSettingsFile(): PersistedSiteSettings {
   try {
-    if (!fs.existsSync(SETTINGS_FILE)) {
-      return { ...DEFAULT_SETTINGS };
+    if (typeof fs?.existsSync !== "function" || !fs.existsSync(SETTINGS_FILE)) {
+      return { ...memorySettingsFallback };
     }
     const raw = fs.readFileSync(SETTINGS_FILE, "utf8");
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") {
-      return { ...DEFAULT_SETTINGS };
+      return { ...memorySettingsFallback };
     }
-    return {
+    const resolved: PersistedSiteSettings = {
       adDirectLink: sanitizeUrl(parsed.adDirectLink),
       telegramLink: sanitizeUrl(parsed.telegramLink),
       discordLink: sanitizeUrl(parsed.discordLink),
@@ -84,18 +86,25 @@ function readSettingsFile(): PersistedSiteSettings {
       showAdPlaceholders: typeof parsed.showAdPlaceholders === "boolean" ? parsed.showAdPlaceholders : true,
       updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
     };
+    memorySettingsFallback = resolved;
+    return resolved;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...memorySettingsFallback };
   }
 }
 
 function writeSettingsFile(settings: PersistedSiteSettings) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  memorySettingsFallback = settings;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpFile = `${SETTINGS_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(settings, null, 2), "utf8");
+    fs.renameSync(tmpFile, SETTINGS_FILE);
+  } catch {
+    // Ephemeral/read-only runtimes (e.g., Cloudflare Workers) fall back to memorySettingsFallback
   }
-  const tmpFile = `${SETTINGS_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(settings, null, 2), "utf8");
-  fs.renameSync(tmpFile, SETTINGS_FILE);
 }
 
 export async function GET() {
