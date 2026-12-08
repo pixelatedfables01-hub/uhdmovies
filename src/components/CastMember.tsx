@@ -9,15 +9,78 @@ interface CastMemberProps {
   name: string;
 }
 
-const castImageCache = new Map<string, string>();
+const castImageCache = new Map<string, string | null>();
+const inFlightRequests = new Map<string, Promise<string | null>>();
+
+function getInitials(name: string): string {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+async function fetchActorPhoto(cleanName: string): Promise<string | null> {
+  const key = cleanName.toLowerCase();
+  if (castImageCache.has(key)) {
+    return castImageCache.get(key) ?? null;
+  }
+
+  const existing = inFlightRequests.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(`/api/actor-photo?name=${encodeURIComponent(cleanName)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const url = typeof data?.imageUrl === 'string' && data.imageUrl ? data.imageUrl : null;
+        castImageCache.set(key, url);
+        return url;
+      }
+    } catch {
+      // Ignore network errors silently
+    }
+    castImageCache.set(key, null);
+    return null;
+  })().finally(() => {
+    inFlightRequests.delete(key);
+  });
+
+  inFlightRequests.set(key, promise);
+  return promise;
+}
 
 export default function CastMember({ name }: CastMemberProps) {
-  const [imageUrl, setImageUrl] = useState<string | null>(() => castImageCache.get(name) || null);
+  const cleanName = String(name || '').trim();
+  const cacheKey = cleanName.toLowerCase();
+  const hasCachedResult = castImageCache.has(cacheKey);
+
+  const [imageUrl, setImageUrl] = useState<string | null>(() =>
+    hasCachedResult ? (castImageCache.get(cacheKey) ?? null) : null
+  );
+  const [resolved, setResolved] = useState<boolean>(hasCachedResult);
   const [isVisible, setIsVisible] = useState(false);
+  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
   const containerRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
-    if (imageUrl) return;
+    setPrimaryFailed(false);
+    setFallbackFailed(false);
+    if (castImageCache.has(cacheKey)) {
+      setImageUrl(castImageCache.get(cacheKey) ?? null);
+      setResolved(true);
+    } else {
+      setImageUrl(null);
+      setResolved(false);
+    }
+  }, [cacheKey]);
+
+  useEffect(() => {
+    if (resolved) return;
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setIsVisible(true);
@@ -36,84 +99,66 @@ export default function CastMember({ name }: CastMemberProps) {
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [imageUrl]);
+  }, [resolved]);
 
   useEffect(() => {
-    if (!isVisible || imageUrl) return;
+    if (!isVisible || resolved || !cleanName) return;
     let mounted = true;
-    const fetchImage = async () => {
-      try {
-        const url = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&titles=${encodeURIComponent(name)}&format=json&pithumbsize=200&origin=*`;
-        const response = await fetch(url);
-        const data = await response.json();
 
-        if (data && data.query && data.query.pages) {
-          const pages = data.query.pages;
-          const firstPageId = Object.keys(pages)[0];
-          if (firstPageId !== '-1' && pages[firstPageId].thumbnail) {
-            const thumb = pages[firstPageId].thumbnail.source;
-            castImageCache.set(name, thumb);
-            if (mounted) {
-              setImageUrl(thumb);
-            }
-            return;
-          }
-        }
-
-        const urlActor = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&titles=${encodeURIComponent(name + ' (actor)')}&format=json&pithumbsize=200&origin=*`;
-        const responseActor = await fetch(urlActor);
-        const dataActor = await responseActor.json();
-
-        if (dataActor && dataActor.query && dataActor.query.pages) {
-          const pages = dataActor.query.pages;
-          const firstPageId = Object.keys(pages)[0];
-          if (firstPageId !== '-1' && pages[firstPageId].thumbnail) {
-            const thumb = pages[firstPageId].thumbnail.source;
-            castImageCache.set(name, thumb);
-            if (mounted) {
-              setImageUrl(thumb);
-            }
-          }
-        }
-      } catch {
-        // Ignore fallback errors silently
+    fetchActorPhoto(cleanName).then((url) => {
+      if (mounted) {
+        setImageUrl(url);
+        setResolved(true);
       }
-    };
-
-    fetchImage();
+    });
 
     return () => {
       mounted = false;
     };
-  }, [name, isVisible, imageUrl]);
+  }, [cleanName, isVisible, resolved]);
 
-  const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&size=128&format=png`;
-  const actorHref = `/actor/${encodeURIComponent(name.trim())}`;
-  const avatarSrc = imageUrl || fallbackUrl;
+  const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=1f1f1f&color=ffffff&size=128&format=png`;
+  const actorHref = `/actor/${encodeURIComponent(cleanName)}`;
+  const activeSrc = !primaryFailed && imageUrl ? imageUrl : !fallbackFailed ? fallbackUrl : '';
 
   return (
     <Link
       ref={containerRef}
       href={actorHref}
       className="flex flex-col items-center gap-3 shrink-0 group cursor-pointer focus:outline-none"
-      title={`View all movies & TV shows with ${name}`}
+      title={`View all movies & TV shows with ${cleanName}`}
     >
-      <div className="relative w-20 h-20 rounded-full bg-gray-800 overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-red-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(220,38,38,0.35)]">
-        {isOptimizableImageSrc(avatarSrc) && (
+      <div className="relative w-20 h-20 rounded-full bg-[#222222] overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-red-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(220,38,38,0.35)] flex items-center justify-center">
+        {!resolved ? (
+          <span className="text-sm font-bold text-gray-400 select-none animate-pulse">
+            {getInitials(cleanName)}
+          </span>
+        ) : activeSrc && isOptimizableImageSrc(activeSrc) ? (
           <Image
-            src={avatarSrc}
-            alt={name}
+            src={activeSrc}
+            alt={cleanName}
             width={80}
             height={80}
             sizes="80px"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
+            onError={() => {
+              if (!primaryFailed && imageUrl) {
+                setPrimaryFailed(true);
+              } else {
+                setFallbackFailed(true);
+              }
+            }}
           />
+        ) : (
+          <span className="text-sm font-bold text-gray-300 select-none">
+            {getInitials(cleanName)}
+          </span>
         )}
       </div>
       <span className="text-xs font-bold text-white group-hover:text-red-500 transition-colors text-center max-w-[80px] line-clamp-2">
-        {name}
+        {cleanName}
       </span>
     </Link>
   );

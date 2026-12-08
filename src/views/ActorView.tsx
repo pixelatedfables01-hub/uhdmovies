@@ -102,35 +102,24 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
     return decodedName || 'Actor';
   }, [actorItems, decodedName]);
 
-  // Fetch actor portrait from Wikipedia (same source as CastMember)
+  const [primaryError, setPrimaryError] = useState(false);
+  const [fallbackError, setFallbackError] = useState(false);
+
+  // Fetch actor portrait via server API (same source as CastMember)
   useEffect(() => {
     let mounted = true;
     if (!displayName) return;
     setActorImage(null);
+    setPrimaryError(false);
+    setFallbackError(false);
 
     const fetchPortrait = async () => {
       try {
-        const url = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&titles=${encodeURIComponent(displayName)}&format=json&pithumbsize=300&origin=*`;
-        const res = await fetch(url);
+        const res = await fetch(`/api/actor-photo?name=${encodeURIComponent(displayName)}`);
+        if (!res.ok) return;
         const data = await res.json();
-        const pages = data?.query?.pages;
-        if (pages) {
-          const firstId = Object.keys(pages)[0];
-          if (firstId !== '-1' && pages[firstId]?.thumbnail?.source) {
-            if (mounted) setActorImage(pages[firstId].thumbnail.source);
-            return;
-          }
-        }
-
-        const urlActor = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&titles=${encodeURIComponent(displayName + ' (actor)')}&format=json&pithumbsize=300&origin=*`;
-        const resActor = await fetch(urlActor);
-        const dataActor = await resActor.json();
-        const pagesActor = dataActor?.query?.pages;
-        if (pagesActor) {
-          const firstId = Object.keys(pagesActor)[0];
-          if (firstId !== '-1' && pagesActor[firstId]?.thumbnail?.source) {
-            if (mounted) setActorImage(pagesActor[firstId].thumbnail.source);
-          }
+        if (mounted && typeof data?.imageUrl === 'string' && data.imageUrl) {
+          setActorImage(data.imageUrl);
         }
       } catch (_) {}
     };
@@ -174,7 +163,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
   );
 
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&size=256&background=222222&color=ffffff&format=png`;
-  const portraitSrc = actorImage || fallbackAvatar;
+  const portraitSrc = !primaryError && actorImage ? actorImage : !fallbackError ? fallbackAvatar : '';
 
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow animate-in fade-in duration-300">
@@ -194,8 +183,8 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
 
       {/* Actor Header Card */}
       <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl p-6 md:p-8 mb-8 flex flex-col sm:flex-row items-center sm:items-start gap-6">
-        <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-[#111111] border-2 border-[#2a2a2a] shrink-0 shadow-xl">
-          {isOptimizableImageSrc(portraitSrc) && (
+        <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-full overflow-hidden bg-[#111111] border-2 border-[#2a2a2a] shrink-0 shadow-xl flex items-center justify-center">
+          {portraitSrc && isOptimizableImageSrc(portraitSrc) ? (
             <Image
               src={portraitSrc}
               alt={displayName}
@@ -204,7 +193,16 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
               sizes="(max-width: 768px) 112px, 128px"
               referrerPolicy="no-referrer"
               className="object-cover"
+              onError={() => {
+                if (!primaryError && actorImage) {
+                  setPrimaryError(true);
+                } else {
+                  setFallbackError(true);
+                }
+              }}
             />
+          ) : (
+            <User className="w-12 h-12 text-gray-500" />
           )}
         </div>
 
