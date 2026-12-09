@@ -22,7 +22,12 @@ import {
   Trash2,
   Monitor,
   Smartphone,
+  Share2,
 } from 'lucide-react';
+import FloatingShareNotice, {
+  DEFAULT_SHARE_NOTICE_TITLE,
+  DEFAULT_SHARE_NOTICE_MESSAGE,
+} from '../FloatingShareNotice';
 import {
   useSiteSettings,
   saveSiteSettings,
@@ -152,6 +157,12 @@ export default function AdminSettings() {
   const [adBannerFooterMobile, setAdBannerFooterMobile] = useState('');
   const [savingBanners, setSavingBanners] = useState(false);
 
+  const [shareNoticeEnabled, setShareNoticeEnabled] = useState(true);
+  const [shareNoticeTitle, setShareNoticeTitle] = useState('');
+  const [shareNoticeMessage, setShareNoticeMessage] = useState('');
+  const [shareNoticeUrl, setShareNoticeUrl] = useState('');
+  const [savingShareNotice, setSavingShareNotice] = useState(false);
+
   const [alertConfig, setAlertConfig] = useState<SocialAlertConfig>(DEFAULT_ALERT_CONFIG);
   const [testingBroadcast, setTestingBroadcast] = useState(false);
 
@@ -200,6 +211,10 @@ export default function AdminSettings() {
       setAdBannerInFeedMobile(settings.adBannerInFeedMobile || '');
       setAdBannerFooter(settings.adBannerFooter || '');
       setAdBannerFooterMobile(settings.adBannerFooterMobile || '');
+      setShareNoticeEnabled(settings.shareNoticeEnabled !== false);
+      setShareNoticeTitle(settings.shareNoticeTitle || '');
+      setShareNoticeMessage(settings.shareNoticeMessage || '');
+      setShareNoticeUrl(settings.shareNoticeUrl || '');
     }
   }, [settings, settingsLoading]);
 
@@ -1050,6 +1065,118 @@ export default function AdminSettings() {
                 <Save className="w-4 h-4" />
                 Save Ad Link
               </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6 max-w-3xl mt-12 border-t border-[#2a2a2a] pt-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col space-y-2">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Share2 className="w-5 h-5 text-red-500" />
+                Floating URL Share Notice (Bottom-Left Card)
+              </h3>
+              <p className="text-sm text-gray-400 leading-relaxed">
+                Display a floating share prompt card so visitors can share your site URL on Reddit, WhatsApp, Telegram,
+                X, Facebook, or copy the link in one click.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2.5 cursor-pointer shrink-0 bg-[#1a1a1a] border border-[#2a2a2a] px-3.5 py-2 rounded-xl">
+              <input
+                type="checkbox"
+                checked={shareNoticeEnabled}
+                onChange={(e) => setShareNoticeEnabled(e.target.checked)}
+                className="w-4 h-4 accent-red-600 rounded"
+              />
+              <span className="text-xs font-bold text-white whitespace-nowrap">
+                {shareNoticeEnabled ? 'Enabled' : 'Disabled'}
+              </span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                  Notice Title
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={shareNoticeTitle}
+                  onChange={(e) => setShareNoticeTitle(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
+                  placeholder={DEFAULT_SHARE_NOTICE_TITLE}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                  Notice Message
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={300}
+                  value={shareNoticeMessage}
+                  onChange={(e) => setShareNoticeMessage(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors resize-y"
+                  placeholder={DEFAULT_SHARE_NOTICE_MESSAGE}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">
+                  Share URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={shareNoticeUrl}
+                  onChange={(e) => setShareNoticeUrl(e.target.value)}
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
+                  placeholder="https://moviezen.me (defaults to current site URL)"
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={savingShareNotice}
+                onClick={async () => {
+                  setSavingShareNotice(true);
+                  try {
+                    await saveSiteSettings({
+                      shareNoticeEnabled,
+                      shareNoticeTitle,
+                      shareNoticeMessage,
+                      shareNoticeUrl,
+                    });
+                    await refreshSettings();
+                    toast.success('Floating URL share notice settings saved!');
+                  } catch (e: any) {
+                    console.error('Save share notice error:', e);
+                    toast.error(`Failed to save share notice: ${e?.message || 'Unknown error'}`);
+                  } finally {
+                    setSavingShareNotice(false);
+                  }
+                }}
+                className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-red-900/20 whitespace-nowrap"
+              >
+                <Save className="w-4 h-4" />
+                {savingShareNotice ? 'Saving...' : 'Save Share Notice'}
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+                Live Preview
+              </div>
+              <div className="p-4 rounded-2xl bg-[#090a0d] border border-[#222222]">
+                <FloatingShareNotice
+                  previewMode
+                  previewTitle={shareNoticeTitle}
+                  previewMessage={shareNoticeMessage}
+                  previewUrl={shareNoticeUrl}
+                />
+              </div>
             </div>
           </div>
         </div>

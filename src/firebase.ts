@@ -1126,6 +1126,10 @@ export interface SiteSettings {
   adBannerFooter?: string;
   adBannerFooterMobile?: string;
   showAdPlaceholders?: boolean;
+  shareNoticeEnabled?: boolean;
+  shareNoticeTitle?: string;
+  shareNoticeMessage?: string;
+  shareNoticeUrl?: string;
   [key: string]: any;
 }
 
@@ -1185,6 +1189,15 @@ function normalizeSiteSettingsRecord(raw: any): SiteSettings {
         : typeof raw.showAdPlaceholders === 'boolean'
           ? raw.showAdPlaceholders
           : true,
+    shareNoticeEnabled:
+      typeof raw.share_notice_enabled === 'boolean'
+        ? raw.share_notice_enabled
+        : typeof raw.shareNoticeEnabled === 'boolean'
+          ? raw.shareNoticeEnabled
+          : true,
+    shareNoticeTitle: raw.share_notice_title || raw.shareNoticeTitle || '',
+    shareNoticeMessage: raw.share_notice_message || raw.shareNoticeMessage || '',
+    shareNoticeUrl: raw.share_notice_url || raw.shareNoticeUrl || '',
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0,
   };
 }
@@ -1206,6 +1219,9 @@ function mergeNonEmptySettings(base: SiteSettings, overlay: SiteSettings): SiteS
     'adBannerInFeedMobile',
     'adBannerFooter',
     'adBannerFooterMobile',
+    'shareNoticeTitle',
+    'shareNoticeMessage',
+    'shareNoticeUrl',
   ];
   for (const key of stringKeys) {
     if (overlay[key]) {
@@ -1218,6 +1234,11 @@ function mergeNonEmptySettings(base: SiteSettings, overlay: SiteSettings): SiteS
     result.showAdPlaceholders = overlay.showAdPlaceholders;
   } else if (typeof result.showAdPlaceholders !== 'boolean') {
     result.showAdPlaceholders = true;
+  }
+  if (typeof overlay.shareNoticeEnabled === 'boolean') {
+    result.shareNoticeEnabled = overlay.shareNoticeEnabled;
+  } else if (typeof result.shareNoticeEnabled !== 'boolean') {
+    result.shareNoticeEnabled = true;
   }
   return result;
 }
@@ -1282,6 +1303,9 @@ async function loadSiteSettingsOnce(force = false): Promise<SiteSettings> {
 
     if (typeof resolved.showAdPlaceholders !== 'boolean') {
       resolved.showAdPlaceholders = true;
+    }
+    if (typeof resolved.shareNoticeEnabled !== 'boolean') {
+      resolved.shareNoticeEnabled = true;
     }
 
     cachedSiteSettings = resolved;
@@ -1372,6 +1396,10 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     adBannerFooter: sanitizeBannerCode(merged.adBannerFooter),
     adBannerFooterMobile: sanitizeBannerCode(merged.adBannerFooterMobile),
     showAdPlaceholders: merged.showAdPlaceholders !== false,
+    shareNoticeEnabled: merged.shareNoticeEnabled !== false,
+    shareNoticeTitle: String(merged.shareNoticeTitle || '').trim().slice(0, 120),
+    shareNoticeMessage: String(merged.shareNoticeMessage || '').trim().slice(0, 300),
+    shareNoticeUrl: normalizeExternalUrl(merged.shareNoticeUrl),
   };
 
   const updatedAt = Date.now();

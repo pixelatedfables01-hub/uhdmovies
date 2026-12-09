@@ -650,6 +650,15 @@ export const fetchSiteSettingsForServer = unstable_cache(
           : typeof sbSettings.showAdPlaceholders === "boolean"
             ? sbSettings.showAdPlaceholders
             : true,
+      shareNoticeEnabled:
+        typeof fileSettings.shareNoticeEnabled === "boolean" && fileSettings.updatedAt > 0
+          ? fileSettings.shareNoticeEnabled
+          : typeof sbSettings.shareNoticeEnabled === "boolean"
+            ? sbSettings.shareNoticeEnabled
+            : true,
+      shareNoticeTitle: fileSettings.shareNoticeTitle || sbSettings.shareNoticeTitle || "",
+      shareNoticeMessage: fileSettings.shareNoticeMessage || sbSettings.shareNoticeMessage || "",
+      shareNoticeUrl: fileSettings.shareNoticeUrl || sbSettings.shareNoticeUrl || "",
       updatedAt: typeof fileSettings.updatedAt === "number" ? fileSettings.updatedAt : 0,
     };
 

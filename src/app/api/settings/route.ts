@@ -22,6 +22,10 @@ interface PersistedSiteSettings {
   adBannerFooter: string;
   adBannerFooterMobile: string;
   showAdPlaceholders: boolean;
+  shareNoticeEnabled: boolean;
+  shareNoticeTitle: string;
+  shareNoticeMessage: string;
+  shareNoticeUrl: string;
   updatedAt: number;
 }
 
@@ -41,6 +45,10 @@ const DEFAULT_SETTINGS: PersistedSiteSettings = {
   adBannerFooter: "",
   adBannerFooterMobile: "",
   showAdPlaceholders: true,
+  shareNoticeEnabled: true,
+  shareNoticeTitle: "",
+  shareNoticeMessage: "",
+  shareNoticeUrl: "",
   updatedAt: 0,
 };
 
@@ -56,6 +64,10 @@ function sanitizeUrl(raw: unknown): string {
 
 function sanitizeBanner(raw: unknown): string {
   return String(raw || "").trim().slice(0, 10000);
+}
+
+function sanitizeText(raw: unknown, maxLen: number): string {
+  return String(raw || "").trim().slice(0, maxLen);
 }
 
 function readSettingsFile(): PersistedSiteSettings {
@@ -84,6 +96,10 @@ function readSettingsFile(): PersistedSiteSettings {
       adBannerFooter: sanitizeBanner(parsed.adBannerFooter),
       adBannerFooterMobile: sanitizeBanner(parsed.adBannerFooterMobile),
       showAdPlaceholders: typeof parsed.showAdPlaceholders === "boolean" ? parsed.showAdPlaceholders : true,
+      shareNoticeEnabled: typeof parsed.shareNoticeEnabled === "boolean" ? parsed.shareNoticeEnabled : true,
+      shareNoticeTitle: sanitizeText(parsed.shareNoticeTitle, 120),
+      shareNoticeMessage: sanitizeText(parsed.shareNoticeMessage, 300),
+      shareNoticeUrl: sanitizeUrl(parsed.shareNoticeUrl),
       updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
     };
     memorySettingsFallback = resolved;
@@ -182,6 +198,22 @@ export async function POST(request: NextRequest) {
         "showAdPlaceholders" in body
           ? body.showAdPlaceholders !== false
           : current.showAdPlaceholders,
+      shareNoticeEnabled:
+        "shareNoticeEnabled" in body
+          ? body.shareNoticeEnabled !== false
+          : current.shareNoticeEnabled,
+      shareNoticeTitle:
+        "shareNoticeTitle" in body
+          ? sanitizeText(body.shareNoticeTitle, 120)
+          : current.shareNoticeTitle,
+      shareNoticeMessage:
+        "shareNoticeMessage" in body
+          ? sanitizeText(body.shareNoticeMessage, 300)
+          : current.shareNoticeMessage,
+      shareNoticeUrl:
+        "shareNoticeUrl" in body
+          ? sanitizeUrl(body.shareNoticeUrl)
+          : current.shareNoticeUrl,
       updatedAt: Date.now(),
     };
 
