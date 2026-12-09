@@ -11,6 +11,11 @@ import PageSearchBar from "../components/PageSearchBar";
 import { ChevronDown, Loader2 } from "lucide-react";
 import SEO from "../components/SEO";
 import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
+import {
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  matchesLanguageFilter,
+} from "../lib/tmdb-languages";
 
 const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), { ssr: false });
 
@@ -30,7 +35,24 @@ const genres = [
 ];
 const qualities = ["All", "HD", "CAM"];
 const sortOptions = ["Release Date", "Title", "Rating", "Year"];
-const languages = ["All", "English", "Hindi", "Korean", "Chinese", "Japanese", "Thai", "Telugu", "Tamil", "Kannada", "Malayalam"];
+const QUICK_MOVIE_LANGUAGES = [
+  "All",
+  "English",
+  "Hindi",
+  "Korean",
+  "Chinese",
+  "Cantonese",
+  "Japanese",
+  "Thai",
+  "Telugu",
+  "Tamil",
+  "Kannada",
+  "Malayalam",
+  "Sinhala",
+  "Spanish",
+  "French",
+  "German",
+];
 
 const selectClassName = "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-sm text-gray-200 font-medium hover:bg-[#1a1a1a] focus:outline-none appearance-none cursor-pointer";
 
@@ -86,7 +108,7 @@ export default function MoviesView({
       result = result.filter(m => m.quality === quality);
     }
     if (language !== "All") {
-      result = result.filter(m => m.language === language);
+      result = result.filter(m => matchesLanguageFilter(m.language, language));
     }
 
     if (sortBy === "Title") {
@@ -180,6 +202,35 @@ export default function MoviesView({
           </div>
         </div>
 
+        <div className="flex flex-col gap-2 min-w-[160px] flex-1 max-w-[220px]">
+          <label htmlFor="language-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.language", "LANGUAGE")}
+          </label>
+          <div className="relative">
+            <select
+              id="language-select"
+              aria-label={t("discover.language", "LANGUAGE")}
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className={selectClassName}
+            >
+              <option value="All">{t("discover.all_languages", "All Languages")}</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_LANGUAGE_NAMES.map((lang) => (
+                  <option key={`pop-${lang}`} value={lang}>{lang}</option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGE_NAMES.map((lang) => (
+                  <option key={`tmdb-${lang}`} value={lang}>{lang}</option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
+            </select>
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          </div>
+        </div>
+
         <div className="flex flex-col gap-2 min-w-[140px] flex-1 max-w-[200px]">
           <label htmlFor="sort-select" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
             {t("discover.sort", "SORT BY")}
@@ -212,7 +263,10 @@ export default function MoviesView({
       </div>
 
       <div className="flex gap-3 overflow-x-auto scrollbar-hide mb-8 pb-2 mt-4 snap-x">
-        {languages.map((lang) => (
+        {(language !== "All" && !QUICK_MOVIE_LANGUAGES.includes(language)
+          ? ["All", language, ...QUICK_MOVIE_LANGUAGES.slice(1)]
+          : QUICK_MOVIE_LANGUAGES
+        ).map((lang) => (
           <button
             type="button"
             key={lang}

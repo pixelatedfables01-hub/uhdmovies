@@ -11,6 +11,11 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams, useRouter } from "next/navigation";
 import SEO from "../components/SEO";
 import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
+import {
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  matchesLanguageFilter,
+} from "../lib/tmdb-languages";
 
 const DiscoverHero = dynamic(() => import("../components/DiscoverHero"), {
   loading: () => <div className="w-full h-[360px] sm:h-[460px] rounded-2xl bg-[#1a1a1a] border border-white/5 animate-pulse mb-12" />,
@@ -69,6 +74,7 @@ export default function DiscoverView({
   const [year, setYear] = useState("All");
   const [rating, setRating] = useState(0);
   const [country, setCountry] = useState("All");
+  const [language, setLanguage] = useState("All");
   const [network, setNetwork] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 32;
@@ -133,6 +139,7 @@ export default function DiscoverView({
     year !== "All" || 
     rating > 0 || 
     country !== "All" || 
+    language !== "All" ||
     network !== "All" || 
     Boolean(queryParam);
 
@@ -143,6 +150,7 @@ export default function DiscoverView({
     setYear("All");
     setRating(0);
     setCountry("All");
+    setLanguage("All");
     setNetwork("All");
     if (queryParam || urlGenreParam !== "All" || urlYearParam !== "All") {
       router.push('/discover');
@@ -212,6 +220,9 @@ export default function DiscoverView({
         // Country filter
         if (country !== "All" && item.country !== country) return false;
 
+        // Language filter
+        if (!matchesLanguageFilter(item.language, language)) return false;
+
         // Network filter
         if (network !== "All" && item.network !== network) return false;
 
@@ -229,12 +240,12 @@ export default function DiscoverView({
         return true;
       })
       .sort(compareMediaByReleaseDateDesc);
-  }, [mediaType, quality, genre, year, rating, country, network, catalog, queryParam]);
+  }, [mediaType, quality, genre, year, rating, country, language, network, catalog, queryParam]);
 
   // Reset page when any filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [mediaType, quality, genre, year, rating, country, network, queryParam]);
+  }, [mediaType, quality, genre, year, rating, country, language, network, queryParam]);
 
   const totalPages = Math.ceil(filteredMovies.length / itemsPerPage);
   const currentMovies = filteredMovies.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -335,7 +346,7 @@ export default function DiscoverView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
           {/* Type Filter */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="discover-type" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
@@ -447,6 +458,36 @@ export default function DiscoverView({
                   background: `linear-gradient(to right, #eab308 ${rating * 10}%, #2a2a2a ${rating * 10}%)`,
                 }}
               />
+            </div>
+          </div>
+
+          {/* Language Filter */}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="discover-language" className="text-[10px] font-bold text-gray-300 tracking-wider uppercase">
+              {t("discover.language", "LANGUAGE")}
+            </label>
+            <div className="relative">
+              <select
+                id="discover-language"
+                aria-label="Filter by language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                className={selectClassName}
+              >
+                <option value="All">{t("discover.all_languages", "All Languages")}</option>
+                <optgroup label="Popular Languages">
+                  {POPULAR_LANGUAGE_NAMES.map((lang) => (
+                    <option key={`pop-${lang}`} value={lang}>{lang}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="All TMDB Languages (A–Z)">
+                  {OTHER_TMDB_LANGUAGE_NAMES.map((lang) => (
+                    <option key={`tmdb-${lang}`} value={lang}>{lang}</option>
+                  ))}
+                </optgroup>
+                <option value="Other">Other</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             </div>
           </div>
 

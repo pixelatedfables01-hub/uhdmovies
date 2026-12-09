@@ -24,11 +24,19 @@ import {
   Check,
   ExternalLink,
   RefreshCw,
+  Languages,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MediaItem } from '../../types';
 import { saveMediaItem, updateMediaItem } from '../../firebase';
 import { findMatchingDuplicate, normalizeCanonicalTitle } from '../../lib/media-dedupe';
+import {
+  POPULAR_TMDB_LANGUAGES,
+  OTHER_TMDB_LANGUAGES,
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  resolveTmdbLanguageName,
+} from '../../lib/tmdb-languages';
 import { buildVidyMovieUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
 import { buildVidFastMovieUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
 import { buildEmbedMasterMovieUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
@@ -167,21 +175,6 @@ const COUNTRY_MAP: Record<string, string> = {
   MX: 'Mexico',
 };
 
-const LANGUAGE_MAP: Record<string, string> = {
-  en: 'English',
-  hi: 'Hindi',
-  ko: 'Korean',
-  zh: 'Chinese',
-  cn: 'Chinese',
-  ja: 'Japanese',
-  th: 'Thai',
-  te: 'Telugu',
-  ta: 'Tamil',
-  kn: 'Kannada',
-  ml: 'Malayalam',
-  si: 'Sinhala',
-};
-
 const QUICK_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2015, 2010, 2000];
 
 function buildEmbedPlayersMap(
@@ -224,6 +217,8 @@ export default function BulkImporter({
   const [minVotes, setMinVotes] = useState<number>(250);
   const [quality, setQuality] = useState<'HD' | 'CAM'>('HD');
   const [status, setStatus] = useState<'Published' | 'Draft'>('Published');
+  const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
+  const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
   const [fetchFullDetails, setFetchFullDetails] = useState<boolean>(true);
   const [vidSrcUseImdb, setVidSrcUseImdb] = useState<boolean>(false);
   const [enabledProviders, setEnabledProviders] = useState<Record<EmbedProviderKey, boolean>>({
@@ -332,6 +327,12 @@ export default function BulkImporter({
     }
   };
 
+  const handleMovieLanguageChange = (tmdbId: string, nextLanguage: string) => {
+    setPreviewList((prev) =>
+      prev.map((m) => (m.tmdbId === tmdbId ? { ...m, language: nextLanguage } : m))
+    );
+  };
+
   const handleRegenerateMovieEmbeds = (tmdbId: string) => {
     setPreviewList((prev) =>
       prev.map((m) =>
@@ -393,7 +394,10 @@ export default function BulkImporter({
         if (controller.signal.aborted) break;
 
         const voteFilter = sortMode === 'top_rated' && minVotes > 0 ? `&vote_count.gte=${minVotes}` : '';
-        const url = `https://api.themoviedb.org/3/discover/movie?primary_release_year=${year}&sort_by=${sortParam}${voteFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
+        const langFilter = sourceLanguageCode
+          ? `&with_original_language=${encodeURIComponent(sourceLanguageCode)}`
+          : '';
+        const url = `https://api.themoviedb.org/3/discover/movie?primary_release_year=${year}&sort_by=${sortParam}${voteFilter}${langFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
         const res = await fetch(url, { headers, signal: controller.signal });
         const json = await res.json();
 
@@ -473,7 +477,7 @@ export default function BulkImporter({
             const country = rawCountry ? COUNTRY_MAP[String(rawCountry).toUpperCase()] || 'Other' : '';
 
             const rawLang = String(details?.original_language || basic.original_language || '').toLowerCase();
-            const language = rawLang ? LANGUAGE_MAP[rawLang] || 'Other' : '';
+            const language = resolveTmdbLanguageName(rawLang);
 
             let duration = '';
             if (details?.runtime && Number(details.runtime) > 0) {
@@ -668,6 +672,9 @@ export default function BulkImporter({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/(^-|-$)/g, '');
 
+        const resolvedLanguage =
+          uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language;
+
         if (movie.existingId && movie.existingItem) {
           const existing = movie.existingItem;
           const mergedPayload = {
@@ -685,7 +692,10 @@ export default function BulkImporter({
             genres: existing.genres && existing.genres.length > 0 ? existing.genres : movie.genres,
             country: existing.country || movie.country,
             network: existing.network || '',
-            language: existing.language || movie.language,
+            language:
+              uploadLanguage !== 'AUTO'
+                ? uploadLanguage
+                : existing.language || movie.language,
             duration: existing.duration || movie.duration,
             description: existing.description || movie.description,
             cast: existing.cast && existing.cast.length > 0 ? existing.cast : movie.cast,
@@ -714,7 +724,7 @@ export default function BulkImporter({
             genres: movie.genres,
             country: movie.country,
             network: '',
-            language: movie.language,
+            language: resolvedLanguage,
             duration: movie.duration,
             description: movie.description,
             cast: movie.cast,
@@ -948,6 +958,7 @@ export default function BulkImporter({
               disabled={sortMode !== 'top_rated'}
               className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 disabled:opacity-50"
             >
+              <option value={0}>Any (0+ votes)</option>
               <option value={50}>50+ votes</option>
               <option value={150}>150+ votes</option>
               <option value={250}>250+ votes (Recommended)</option>
@@ -1021,6 +1032,66 @@ export default function BulkImporter({
                 </button>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Language Selection (TMDB Fetch Filter + Upload Assignment) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#2a2a2a]">
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Languages className="w-3.5 h-3.5 text-sky-400" />
+              TMDB Fetch Language Filter
+            </label>
+            <select
+              value={sourceLanguageCode}
+              onChange={(e) => setSourceLanguageCode(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+            >
+              <option value="">All Languages (Any Original Language)</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_TMDB_LANGUAGES.map((lang) => (
+                  <option key={`src-pop-${lang.code}`} value={lang.code}>
+                    {lang.name} ({lang.code})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGES.map((lang) => (
+                  <option key={`src-all-${lang.code}`} value={lang.code}>
+                    {lang.name} ({lang.code})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Languages className="w-3.5 h-3.5 text-emerald-400" />
+              Upload Language (Saved to Website)
+            </label>
+            <select
+              value={uploadLanguage}
+              onChange={(e) => setUploadLanguage(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+            >
+              <option value="AUTO">Auto (Detect from TMDB)</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_LANGUAGE_NAMES.map((name) => (
+                  <option key={`up-pop-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                  <option key={`up-all-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
       </div>
@@ -1173,7 +1244,9 @@ export default function BulkImporter({
                       </div>
                       <div className="text-xs text-gray-400 mt-0.5 truncate">
                         {movie.genres.join(', ') || 'Movie'}
-                        {movie.language ? ` • ${movie.language}` : ''}
+                        {(uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language)
+                          ? ` • ${uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}`
+                          : ''}
                         {movie.trailerUrl ? ' • Trailer ready' : ''}
                         {` • TMDB #${movie.tmdbId}`}
                         {movie.imdbId ? ` (${movie.imdbId})` : ''}
@@ -1245,18 +1318,48 @@ export default function BulkImporter({
                       onClick={(e) => e.stopPropagation()}
                       className="px-4 pb-4 pt-2 bg-[#111114] border-t border-white/5 space-y-3"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                          Auto-Fetched Embed URLs for {movie.title}
+                          Auto-Fetched Embed URLs &amp; Language for {movie.title}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRegenerateMovieEmbeds(movie.tmdbId)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:text-red-300"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          Regenerate All
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                            <span>Language:</span>
+                            <select
+                              value={uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}
+                              disabled={uploadLanguage !== 'AUTO' || isImporting}
+                              onChange={(e) =>
+                                handleMovieLanguageChange(movie.tmdbId, e.target.value)
+                              }
+                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-red-500 disabled:opacity-60"
+                            >
+                              <option value="">Not Set</option>
+                              <optgroup label="Popular Languages">
+                                {POPULAR_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`row-pop-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="All TMDB Languages (A–Z)">
+                                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`row-all-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleRegenerateMovieEmbeds(movie.tmdbId)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:text-red-300"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            Regenerate All
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

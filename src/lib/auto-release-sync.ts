@@ -18,6 +18,7 @@ import { buildVidaeasyMovieUrl, normalizeVidaeasyInput } from './vidaeasy';
 import { buildVidNestMovieUrl, normalizeVidNestInput } from './vidnest';
 import { broadcastMovieAlert } from './social-alerts';
 import { normalizeCanonicalTitle } from './media-dedupe';
+import { resolveTmdbLanguageName } from './tmdb-languages';
 
 export type AutoEmbedKey = 'vidy' | 'vidfast' | 'embedmaster' | 'vidsrc' | 'vidaeasy' | 'vidnest';
 
@@ -225,21 +226,6 @@ const COUNTRY_MAP: Record<string, string> = {
   TW: 'China',
   BR: 'Brazil',
   MX: 'Mexico',
-};
-
-const LANGUAGE_MAP: Record<string, string> = {
-  en: 'English',
-  hi: 'Hindi',
-  ko: 'Korean',
-  zh: 'Chinese',
-  cn: 'Chinese',
-  ja: 'Japanese',
-  th: 'Thai',
-  te: 'Telugu',
-  ta: 'Tamil',
-  kn: 'Kannada',
-  ml: 'Malayalam',
-  si: 'Sinhala',
 };
 
 function formatDateIso(date: Date): string {
@@ -466,7 +452,7 @@ export async function fetchNewReleasesFromTmdb(options: {
         const country = rawCountry ? COUNTRY_MAP[String(rawCountry).toUpperCase()] || 'Other' : '';
 
         const rawLang = String(details?.original_language || basic.original_language || '').toLowerCase();
-        const language = rawLang ? LANGUAGE_MAP[rawLang] || 'Other' : '';
+        const language = resolveTmdbLanguageName(rawLang);
 
         let duration = '';
         if (details?.runtime && Number(details.runtime) > 0) {

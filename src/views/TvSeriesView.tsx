@@ -11,6 +11,11 @@ import { useTranslation } from "react-i18next";
 import PageSearchBar from "../components/PageSearchBar";
 import SEO from "../components/SEO";
 import { compareMediaByReleaseDateDesc, isMediaRecentlyDeleted } from "../firebase";
+import {
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  matchesLanguageFilter,
+} from "../lib/tmdb-languages";
 
 const HeroCarousel = dynamic(() => import("../components/HeroCarousel"), {
   loading: () => <div className="w-full h-[280px] sm:h-[360px] rounded-xl bg-[#1a1a1a] border border-white/5 animate-pulse" />,
@@ -43,6 +48,7 @@ export default function TvSeriesView({
   const [year, setYear] = useState("All");
   const [rating, setRating] = useState(0);
   const [country, setCountry] = useState("All");
+  const [language, setLanguage] = useState("All");
   const [network, setNetwork] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 32;
@@ -108,17 +114,18 @@ export default function TvSeriesView({
         }
         if (year !== "All" && tv.year !== year) return false;
         if (country !== "All" && tv.country !== country) return false;
+        if (!matchesLanguageFilter(tv.language, language)) return false;
         if (network !== "All" && tv.network !== network) return false;
         if (parseFloat(tv.rating as string) < rating) return false;
         return true;
       })
       .sort(compareMediaByReleaseDateDesc);
-  }, [combined, searchTerm, quality, genre, year, rating, country, network]);
+  }, [combined, searchTerm, quality, genre, year, rating, country, language, network]);
 
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, quality, genre, year, rating, country, network]);
+  }, [searchTerm, quality, genre, year, rating, country, language, network]);
 
   const totalPages = Math.ceil(filteredTv.length / itemsPerPage);
   const currentTv = filteredTv.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -302,6 +309,39 @@ export default function TvSeriesView({
                   {c}
                 </option>
               ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 min-w-[160px] flex-1 max-w-[220px]">
+          <label htmlFor="tv-language" className="text-[11px] font-bold text-gray-300 tracking-wider uppercase">
+            {t("discover.language", "LANGUAGE")}
+          </label>
+          <div className="relative">
+            <select
+              id="tv-language"
+              aria-label="Filter by language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className={selectClassName}
+            >
+              <option value="All">{t("discover.all_languages", "All Languages")}</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_LANGUAGE_NAMES.map((lang) => (
+                  <option key={`pop-${lang}`} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGE_NAMES.map((lang) => (
+                  <option key={`tmdb-${lang}`} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
             </select>
             <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>

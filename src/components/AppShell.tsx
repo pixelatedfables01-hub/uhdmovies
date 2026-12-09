@@ -176,7 +176,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={scrollToTop}
-          className="fixed bottom-24 lg:bottom-6 right-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-transform duration-300 hover:scale-110 flex items-center justify-center"
+          className="fixed bottom-24 lg:bottom-6 left-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-transform duration-300 hover:scale-110 flex items-center justify-center"
           aria-label="Scroll to top"
         >
           <ChevronUp className="w-6 h-6" aria-hidden="true" />

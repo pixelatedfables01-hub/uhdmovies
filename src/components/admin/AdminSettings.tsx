@@ -1074,7 +1074,7 @@ export default function AdminSettings() {
             <div className="flex flex-col space-y-2">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Share2 className="w-5 h-5 text-red-500" />
-                Floating URL Share Notice (Bottom-Left Card)
+                Floating URL Share Notice (Bottom-Right Card)
               </h3>
               <p className="text-sm text-gray-400 leading-relaxed">
                 Display a floating share prompt card so visitors can share your site URL on Reddit, WhatsApp, Telegram,

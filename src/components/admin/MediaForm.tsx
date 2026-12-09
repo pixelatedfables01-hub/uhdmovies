@@ -12,6 +12,11 @@ import {
 } from "../../firebase";
 import { findMatchingDuplicate } from "../../lib/media-dedupe";
 import {
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  resolveTmdbLanguageName,
+} from "../../lib/tmdb-languages";
+import {
   ArrowLeft,
   Save,
   Trash2,
@@ -988,22 +993,7 @@ export default function MediaForm({
         ? countryMap[String(rawCountryCode).toUpperCase()] || "Other"
         : "";
 
-      const languageMap: Record<string, string> = {
-        en: "English",
-        hi: "Hindi",
-        ko: "Korean",
-        zh: "Chinese",
-        cn: "Chinese",
-        ja: "Japanese",
-        th: "Thai",
-        te: "Telugu",
-        ta: "Tamil",
-        kn: "Kannada",
-        ml: "Malayalam",
-        si: "Sinhala",
-      };
-      const rawLangCode = String(detailsData.original_language || "").toLowerCase();
-      const mappedLanguage = rawLangCode ? languageMap[rawLangCode] || "Other" : "";
+      const mappedLanguage = resolveTmdbLanguageName(detailsData.original_language);
 
       const normalizeNetwork = (name: string): string | null => {
         const n = name.toLowerCase();
@@ -2178,24 +2168,21 @@ export default function MediaForm({
                   className={`${inputClass} appearance-none pr-10`}
                 >
                   <option value="">Select Language...</option>
-                  {[
-                    "English",
-                    "Hindi",
-                    "Korean",
-                    "Chinese",
-                    "Japanese",
-                    "Thai",
-                    "Telugu",
-                    "Tamil",
-                    "Kannada",
-                    "Malayalam",
-                    "Sinhala",
-                    "Other",
-                  ].map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
+                  <optgroup label="Popular Languages">
+                    {POPULAR_LANGUAGE_NAMES.map((l) => (
+                      <option key={`pop-${l}`} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="All TMDB Languages (A–Z)">
+                    {OTHER_TMDB_LANGUAGE_NAMES.map((l) => (
+                      <option key={`other-${l}`} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <option value="Other">Other</option>
                 </select>
                 <ChevronDown className="w-5 h-5 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>

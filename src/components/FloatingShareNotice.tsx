@@ -282,7 +282,7 @@ export default function FloatingShareNotice({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 14, scale: 0.97 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="fixed bottom-20 lg:bottom-6 left-4 right-4 sm:right-auto sm:left-6 sm:w-[405px] z-40"
+        className="fixed bottom-20 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:w-[405px] z-40"
       >
         <ShareNoticeCard
           title={title}

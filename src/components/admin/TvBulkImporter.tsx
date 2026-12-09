@@ -25,11 +25,19 @@ import {
   ExternalLink,
   RefreshCw,
   Layers,
+  Languages,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MediaItem, Season, Episode } from '../../types';
 import { saveMediaItem, updateMediaItem } from '../../firebase';
 import { findMatchingDuplicate, normalizeCanonicalTitle } from '../../lib/media-dedupe';
+import {
+  POPULAR_TMDB_LANGUAGES,
+  OTHER_TMDB_LANGUAGES,
+  POPULAR_LANGUAGE_NAMES,
+  OTHER_TMDB_LANGUAGE_NAMES,
+  resolveTmdbLanguageName,
+} from '../../lib/tmdb-languages';
 import { buildVidyTvUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
 import { buildVidFastTvUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
 import { buildEmbedMasterTvUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
@@ -172,21 +180,6 @@ const COUNTRY_MAP: Record<string, string> = {
   MX: 'Mexico',
 };
 
-const LANGUAGE_MAP: Record<string, string> = {
-  en: 'English',
-  hi: 'Hindi',
-  ko: 'Korean',
-  zh: 'Chinese',
-  cn: 'Chinese',
-  ja: 'Japanese',
-  th: 'Thai',
-  te: 'Telugu',
-  ta: 'Tamil',
-  kn: 'Kannada',
-  ml: 'Malayalam',
-  si: 'Sinhala',
-};
-
 const QUICK_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2015, 2010, 2005];
 
 function normalizeTvGenreName(name: string): string {
@@ -267,6 +260,8 @@ export default function TvBulkImporter({
   const [minVotes, setMinVotes] = useState<number>(150);
   const [quality, setQuality] = useState<'HD' | 'CAM'>('HD');
   const [status, setStatus] = useState<'Published' | 'Draft'>('Published');
+  const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
+  const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
   const [fetchEpisodeDetails, setFetchEpisodeDetails] = useState<boolean>(true);
   const [vidSrcUseImdb, setVidSrcUseImdb] = useState<boolean>(false);
   const [enabledProviders, setEnabledProviders] = useState<Record<EmbedProviderKey, boolean>>({
@@ -385,6 +380,12 @@ export default function TvBulkImporter({
     }
   };
 
+  const handleShowLanguageChange = (tmdbId: string, nextLanguage: string) => {
+    setPreviewList((prev) =>
+      prev.map((m) => (m.tmdbId === tmdbId ? { ...m, language: nextLanguage } : m))
+    );
+  };
+
   const handleFetchTvShows = async () => {
     const key = tmdbApiKey.trim();
     if (!key) {
@@ -428,7 +429,10 @@ export default function TvBulkImporter({
           (sortMode === 'top_rated' || sortMode === 'latest') && minVotes > 0
             ? `&vote_count.gte=${minVotes}`
             : '';
-        const url = `https://api.themoviedb.org/3/discover/tv?sort_by=${sortParam}${yearParam}${voteFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
+        const langFilter = sourceLanguageCode
+          ? `&with_original_language=${encodeURIComponent(sourceLanguageCode)}`
+          : '';
+        const url = `https://api.themoviedb.org/3/discover/tv?sort_by=${sortParam}${yearParam}${voteFilter}${langFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
         const res = await fetch(url, { headers, signal: controller.signal });
         const json = await res.json();
 
@@ -536,7 +540,7 @@ export default function TvBulkImporter({
             }
 
             const rawLang = String(details?.original_language || basic.original_language || '').toLowerCase();
-            const language = rawLang ? LANGUAGE_MAP[rawLang] || 'Other' : '';
+            const language = resolveTmdbLanguageName(rawLang);
 
             let duration = '';
             const runMins =
@@ -836,6 +840,9 @@ export default function TvBulkImporter({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/(^-|-$)/g, '');
 
+        const resolvedLanguage =
+          uploadLanguage !== 'AUTO' ? uploadLanguage : show.language;
+
         if (show.existingId && show.existingItem) {
           const existing = show.existingItem;
           const mergedPayload = {
@@ -853,7 +860,10 @@ export default function TvBulkImporter({
             genres: existing.genres && existing.genres.length > 0 ? existing.genres : show.genres,
             country: existing.country || show.country,
             network: existing.network || show.network,
-            language: existing.language || show.language,
+            language:
+              uploadLanguage !== 'AUTO'
+                ? uploadLanguage
+                : existing.language || show.language,
             duration: existing.duration || show.duration,
             description: existing.description || show.description,
             cast: existing.cast && existing.cast.length > 0 ? existing.cast : show.cast,
@@ -879,7 +889,7 @@ export default function TvBulkImporter({
             genres: show.genres,
             country: show.country,
             network: show.network,
-            language: show.language,
+            language: resolvedLanguage,
             duration: show.duration,
             description: show.description,
             cast: show.cast,
@@ -1139,6 +1149,7 @@ export default function TvBulkImporter({
               disabled={sortMode === 'popular'}
               className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 disabled:opacity-50"
             >
+              <option value={0}>Any (0+ votes)</option>
               <option value={25}>25+ votes</option>
               <option value={75}>75+ votes</option>
               <option value={150}>150+ votes (Recommended)</option>
@@ -1212,6 +1223,66 @@ export default function TvBulkImporter({
                 </button>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Language Selection (TMDB Fetch Filter + Upload Assignment) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#2a2a2a]">
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Languages className="w-3.5 h-3.5 text-sky-400" />
+              TMDB Fetch Language Filter
+            </label>
+            <select
+              value={sourceLanguageCode}
+              onChange={(e) => setSourceLanguageCode(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+            >
+              <option value="">All Languages (Any Original Language)</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_TMDB_LANGUAGES.map((lang) => (
+                  <option key={`tv-src-pop-${lang.code}`} value={lang.code}>
+                    {lang.name} ({lang.code})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGES.map((lang) => (
+                  <option key={`tv-src-all-${lang.code}`} value={lang.code}>
+                    {lang.name} ({lang.code})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Languages className="w-3.5 h-3.5 text-emerald-400" />
+              Upload Language (Saved to Website)
+            </label>
+            <select
+              value={uploadLanguage}
+              onChange={(e) => setUploadLanguage(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+            >
+              <option value="AUTO">Auto (Detect from TMDB)</option>
+              <optgroup label="Popular Languages">
+                {POPULAR_LANGUAGE_NAMES.map((name) => (
+                  <option key={`tv-up-pop-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All TMDB Languages (A–Z)">
+                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                  <option key={`tv-up-all-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
       </div>
@@ -1370,7 +1441,9 @@ export default function TvBulkImporter({
                           {show.seasonsSummary.length} Seasons • {show.totalEpisodes} Eps
                         </span>
                         <span>• {show.genres.join(', ') || 'TV Show'}</span>
-                        {show.language && <span>• {show.language}</span>}
+                        {(uploadLanguage !== 'AUTO' ? uploadLanguage : show.language) && (
+                          <span>• {uploadLanguage !== 'AUTO' ? uploadLanguage : show.language}</span>
+                        )}
                         <span>• TMDB #{show.tmdbId}</span>
                       </div>
                     </div>
@@ -1440,18 +1513,49 @@ export default function TvBulkImporter({
                       onClick={(e) => e.stopPropagation()}
                       className="px-4 pb-4 pt-3 bg-[#111114] border-t border-white/5 space-y-3"
                     >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mr-1">
-                          Seasons to Import:
-                        </span>
-                        {show.seasonsSummary.map((s) => (
-                          <span
-                            key={s.seasonNumber}
-                            className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-gray-200 font-medium"
-                          >
-                            S{s.seasonNumber} ({s.episodeCount} eps)
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+                            Seasons to Import:
                           </span>
-                        ))}
+                          {show.seasonsSummary.map((s) => (
+                            <span
+                              key={s.seasonNumber}
+                              className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-gray-200 font-medium"
+                            >
+                              S{s.seasonNumber} ({s.episodeCount} eps)
+                            </span>
+                          ))}
+                        </div>
+
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                          <span>Language:</span>
+                          <select
+                            value={uploadLanguage !== 'AUTO' ? uploadLanguage : show.language}
+                            disabled={uploadLanguage !== 'AUTO' || isImporting}
+                            onChange={(e) =>
+                              handleShowLanguageChange(show.tmdbId, e.target.value)
+                            }
+                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-red-500 disabled:opacity-60"
+                          >
+                            <option value="">Not Set</option>
+                            <optgroup label="Popular Languages">
+                              {POPULAR_LANGUAGE_NAMES.map((name) => (
+                                <option key={`tv-row-pop-${name}`} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="All TMDB Languages (A–Z)">
+                              {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                                <option key={`tv-row-all-${name}`} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <option value="Other">Other</option>
+                          </select>
+                        </label>
                       </div>
 
                       <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
