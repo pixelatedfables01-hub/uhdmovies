@@ -20,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   Languages,
+  Globe,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MediaItem } from '../../types';
@@ -32,6 +33,13 @@ import {
   OTHER_TMDB_LANGUAGE_NAMES,
   resolveTmdbLanguageName,
 } from '../../lib/tmdb-languages';
+import {
+  POPULAR_TMDB_COUNTRIES,
+  OTHER_TMDB_COUNTRIES,
+  POPULAR_COUNTRY_NAMES,
+  OTHER_COUNTRY_NAMES,
+  resolveTmdbCountryName,
+} from '../../lib/tmdb-countries';
 import { getVidRiftMovieUrl } from '../../lib/vidrift';
 import { getVidBoltMovieUrl } from '../../lib/vidbolt';
 
@@ -96,25 +104,6 @@ const TMDB_GENRE_MAP: Record<number, string> = {
   37: 'Western',
 };
 
-const COUNTRY_MAP: Record<string, string> = {
-  US: 'USA',
-  GB: 'UK',
-  CA: 'Canada',
-  AU: 'Australia',
-  JP: 'Japan',
-  KR: 'South Korea',
-  IN: 'India',
-  FR: 'France',
-  DE: 'Germany',
-  ES: 'Spain',
-  IT: 'Italy',
-  CN: 'China',
-  HK: 'China',
-  TW: 'China',
-  BR: 'Brazil',
-  MX: 'Mexico',
-};
-
 const QUICK_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2015, 2010, 2000];
 
 export default function BulkImporter({
@@ -123,6 +112,7 @@ export default function BulkImporter({
   onGoToMovies,
 }: BulkImporterProps) {
   const [tmdbApiKey, setTmdbApiKey] = useState('');
+  const [useYearFilter, setUseYearFilter] = useState<boolean>(true);
   const [year, setYear] = useState<number>(2020);
   const [count, setCount] = useState<number>(100);
   const [sortMode, setSortMode] = useState<SortMode>('top_rated');
@@ -131,6 +121,8 @@ export default function BulkImporter({
   const [status, setStatus] = useState<'Published' | 'Draft'>('Published');
   const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
   const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
+  const [sourceCountryCode, setSourceCountryCode] = useState<string>('');
+  const [uploadCountry, setUploadCountry] = useState<string>('AUTO');
   const [fetchFullDetails, setFetchFullDetails] = useState<boolean>(true);
   const [enabledProviders, setEnabledProviders] = useState<Record<EmbedProviderKey, boolean>>({
     vidrift: true,
@@ -196,6 +188,12 @@ export default function BulkImporter({
     );
   };
 
+  const handleMovieCountryChange = (tmdbId: string, nextCountry: string) => {
+    setPreviewList((prev) =>
+      prev.map((m) => (m.tmdbId === tmdbId ? { ...m, country: nextCountry } : m))
+    );
+  };
+
   const handleFetchMovies = async () => {
     const key = tmdbApiKey.trim();
     if (!key) {
@@ -203,7 +201,7 @@ export default function BulkImporter({
       return;
     }
 
-    if (year < 1900 || year > new Date().getFullYear() + 2) {
+    if (useYearFilter && (year < 1900 || year > new Date().getFullYear() + 2)) {
       toast.error('Please enter a valid release year.');
       return;
     }
@@ -234,11 +232,15 @@ export default function BulkImporter({
       for (let page = 1; page <= pagesNeeded; page++) {
         if (controller.signal.aborted) break;
 
+        const yearParam = useYearFilter ? `&primary_release_year=${year}` : '';
         const voteFilter = sortMode === 'top_rated' && minVotes > 0 ? `&vote_count.gte=${minVotes}` : '';
         const langFilter = sourceLanguageCode
           ? `&with_original_language=${encodeURIComponent(sourceLanguageCode)}`
           : '';
-        const url = `https://api.themoviedb.org/3/discover/movie?primary_release_year=${year}&sort_by=${sortParam}${voteFilter}${langFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
+        const countryFilter = sourceCountryCode
+          ? `&with_origin_country=${encodeURIComponent(sourceCountryCode)}`
+          : '';
+        const url = `https://api.themoviedb.org/3/discover/movie?sort_by=${sortParam}${yearParam}${voteFilter}${langFilter}${countryFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
         const res = await fetch(url, { headers, signal: controller.signal });
         const json = await res.json();
 
@@ -262,7 +264,7 @@ export default function BulkImporter({
       }
 
       if (discoveredRaw.length === 0) {
-        toast.error(`No movies found for ${year}. Try lowering Min Votes.`);
+        toast.error(`No movies found${useYearFilter ? ` for ${year}` : ''}. Try lowering Min Votes or changing Country/Language.`);
         setIsFetching(false);
         return;
       }
@@ -296,8 +298,10 @@ export default function BulkImporter({
             }
 
             const title = String(details?.title || basic.title || 'Untitled').trim().slice(0, 200);
-            const releaseDate = String(details?.release_date || basic.release_date || `${year}-01-01`);
-            const resolvedYear = releaseDate ? releaseDate.slice(0, 4) : String(year);
+            const releaseDate = String(
+              details?.release_date || basic.release_date || (useYearFilter ? `${year}-01-01` : '')
+            );
+            const resolvedYear = releaseDate ? releaseDate.slice(0, 4) : useYearFilter ? String(year) : '';
             const voteAvg = Number(details?.vote_average ?? basic.vote_average ?? 0);
             const rating = voteAvg > 0 ? voteAvg.toFixed(1) : '';
             const imdbId = String(details?.external_ids?.imdb_id || details?.imdb_id || '').trim();
@@ -314,8 +318,12 @@ export default function BulkImporter({
                     .filter(Boolean)
                 : [];
 
-            const rawCountry = details?.production_countries?.[0]?.iso_3166_1 || '';
-            const country = rawCountry ? COUNTRY_MAP[String(rawCountry).toUpperCase()] || 'Other' : '';
+            const rawCountry =
+              details?.production_countries?.[0]?.iso_3166_1 ||
+              basic.origin_country?.[0] ||
+              sourceCountryCode ||
+              '';
+            const country = resolveTmdbCountryName(rawCountry);
 
             const rawLang = String(details?.original_language || basic.original_language || '').toLowerCase();
             const language = resolveTmdbLanguageName(rawLang);
@@ -469,6 +477,8 @@ export default function BulkImporter({
 
         const resolvedLanguage =
           uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language;
+        const resolvedCountry =
+          uploadCountry !== 'AUTO' ? uploadCountry : movie.country;
 
         const generatedPlayers = {
           vidrift: enabledProviders.vidrift ? getVidRiftMovieUrl(resolvedTmdbId) : '',
@@ -490,7 +500,10 @@ export default function BulkImporter({
             quality: existing.quality || quality,
             genre: existing.genre || movie.genres[0] || '',
             genres: existing.genres && existing.genres.length > 0 ? existing.genres : movie.genres,
-            country: existing.country || movie.country,
+            country:
+              uploadCountry !== 'AUTO'
+                ? uploadCountry
+                : existing.country || movie.country,
             network: existing.network || '',
             language:
               uploadLanguage !== 'AUTO'
@@ -523,7 +536,7 @@ export default function BulkImporter({
             quality,
             genre: movie.genres[0] || '',
             genres: movie.genres,
-            country: movie.country,
+            country: resolvedCountry,
             network: '',
             language: resolvedLanguage,
             duration: movie.duration,
@@ -582,7 +595,7 @@ export default function BulkImporter({
       toast.success(
         failed > 0
           ? `Saved ${done} movies (${failed} failed).`
-          : `Successfully saved ${done} movies (${year})!`
+          : `Successfully saved ${done} movies (${useYearFilter ? year : 'All-Time'})!`
       );
     } else if (failed > 0) {
       toast.error(`Failed to import ${failed} movies.`);
@@ -595,10 +608,10 @@ export default function BulkImporter({
         <div>
           <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
             <Sparkles className="w-6 h-6 text-green-500" />
-            Bulk Movie Importer (By Year)
+            Bulk Movie Importer (By Year / Country)
           </h2>
           <p className="text-gray-400 text-sm mt-1">
-            Fetch the top 100 IMDb/TMDB movies for any release year with posters, trailers &amp; cast.
+            Fetch top IMDb/TMDB movies by release year or country with posters, trailers &amp; cast.
           </p>
         </div>
 
@@ -631,17 +644,29 @@ export default function BulkImporter({
           </div>
 
           <div>
-            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-              <Calendar className="w-3.5 h-3.5 text-green-400" />
-              Release Year
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-green-400" />
+                Release Year
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useYearFilter}
+                  onChange={(e) => setUseYearFilter(e.target.checked)}
+                  className="accent-green-600 w-3.5 h-3.5 rounded"
+                />
+                Filter Year
+              </label>
+            </div>
             <input
               type="number"
               min={1900}
               max={new Date().getFullYear() + 2}
               value={year}
+              disabled={!useYearFilter}
               onChange={(e) => setYear(Number(e.target.value) || 2020)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500 disabled:opacity-50"
             />
           </div>
 
@@ -667,13 +692,27 @@ export default function BulkImporter({
         {/* Quick Year Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-gray-400 mr-1">Quick Years:</span>
+          <button
+            type="button"
+            onClick={() => setUseYearFilter(false)}
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors border ${
+              !useYearFilter
+                ? 'bg-green-600 text-white border-green-500'
+                : 'bg-[#111111] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
+            }`}
+          >
+            All-Time Top
+          </button>
           {QUICK_YEARS.map((y) => (
             <button
               key={y}
               type="button"
-              onClick={() => setYear(y)}
+              onClick={() => {
+                setUseYearFilter(true);
+                setYear(y);
+              }}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors border ${
-                year === y
+                useYearFilter && year === y
                   ? 'bg-green-600 text-white border-green-500'
                   : 'bg-[#111111] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
               }`}
@@ -768,7 +807,7 @@ export default function BulkImporter({
                 ) : (
                   <>
                     <Search className="w-4 h-4" />
-                    Fetch Top {count} ({year})
+                    Fetch Top {count} ({useYearFilter ? year : 'All-Time'})
                   </>
                 )}
               </button>
@@ -837,6 +876,66 @@ export default function BulkImporter({
               <optgroup label="All TMDB Languages (A–Z)">
                 {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
                   <option key={`up-all-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Country Selection (TMDB Fetch Filter + Upload Assignment) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#2a2a2a]">
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Globe className="w-3.5 h-3.5 text-sky-400" />
+              TMDB Fetch Country Filter
+            </label>
+            <select
+              value={sourceCountryCode}
+              onChange={(e) => setSourceCountryCode(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
+            >
+              <option value="">All Countries (Any Origin Country)</option>
+              <optgroup label="Popular Countries">
+                {POPULAR_TMDB_COUNTRIES.map((country) => (
+                  <option key={`src-country-pop-${country.code}`} value={country.code}>
+                    {country.name} ({country.code})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other Countries (A–Z)">
+                {OTHER_TMDB_COUNTRIES.map((country) => (
+                  <option key={`src-country-other-${country.code}`} value={country.code}>
+                    {country.name} ({country.code})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              Upload Country (Saved to Website)
+            </label>
+            <select
+              value={uploadCountry}
+              onChange={(e) => setUploadCountry(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
+            >
+              <option value="AUTO">Auto (Detect from TMDB)</option>
+              <optgroup label="Popular Countries">
+                {POPULAR_COUNTRY_NAMES.map((name) => (
+                  <option key={`up-country-pop-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other Countries (A–Z)">
+                {OTHER_COUNTRY_NAMES.map((name) => (
+                  <option key={`up-country-other-${name}`} value={name}>
                     {name}
                   </option>
                 ))}
@@ -1009,6 +1108,9 @@ export default function BulkImporter({
                       </div>
                       <div className="text-xs text-gray-400 mt-0.5 truncate">
                         {movie.genres.join(', ') || 'Movie'}
+                        {(uploadCountry !== 'AUTO' ? uploadCountry : movie.country)
+                          ? ` • ${uploadCountry !== 'AUTO' ? uploadCountry : movie.country}`
+                          : ''}
                         {(uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language)
                           ? ` • ${uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}`
                           : ''}
@@ -1026,10 +1128,10 @@ export default function BulkImporter({
                         type="button"
                         onClick={() => toggleRowExpanded(movie.tmdbId)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 transition-colors"
-                        title="Edit language override"
+                        title="Edit language & country override"
                       >
                         <Languages className="w-3 h-3 text-green-400" />
-                        <span>Language</span>
+                        <span>Options</span>
                         {isExpanded ? (
                           <ChevronUp className="w-3.5 h-3.5 text-gray-400" />
                         ) : (
@@ -1079,36 +1181,66 @@ export default function BulkImporter({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                          Language Override &amp; Embed Preview for {movie.title}
+                          Language, Country &amp; Embed Preview for {movie.title}
                         </span>
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
-                          <span>Language:</span>
-                          <select
-                            value={uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}
-                            disabled={uploadLanguage !== 'AUTO' || isImporting}
-                            onChange={(e) =>
-                              handleMovieLanguageChange(movie.tmdbId, e.target.value)
-                            }
-                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
-                          >
-                            <option value="">Not Set</option>
-                            <optgroup label="Popular Languages">
-                              {POPULAR_LANGUAGE_NAMES.map((name) => (
-                                <option key={`row-pop-${name}`} value={name}>
-                                  {name}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="All TMDB Languages (A–Z)">
-                              {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
-                                <option key={`row-all-${name}`} value={name}>
-                                  {name}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <option value="Other">Other</option>
-                          </select>
-                        </label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                            <span>Country:</span>
+                            <select
+                              value={uploadCountry !== 'AUTO' ? uploadCountry : movie.country}
+                              disabled={uploadCountry !== 'AUTO' || isImporting}
+                              onChange={(e) =>
+                                handleMovieCountryChange(movie.tmdbId, e.target.value)
+                              }
+                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
+                            >
+                              <option value="">Not Set</option>
+                              <optgroup label="Popular Countries">
+                                {POPULAR_COUNTRY_NAMES.map((name) => (
+                                  <option key={`row-country-pop-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="Other Countries (A–Z)">
+                                {OTHER_COUNTRY_NAMES.map((name) => (
+                                  <option key={`row-country-other-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                            <span>Language:</span>
+                            <select
+                              value={uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}
+                              disabled={uploadLanguage !== 'AUTO' || isImporting}
+                              onChange={(e) =>
+                                handleMovieLanguageChange(movie.tmdbId, e.target.value)
+                              }
+                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
+                            >
+                              <option value="">Not Set</option>
+                              <optgroup label="Popular Languages">
+                                {POPULAR_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`row-pop-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="All TMDB Languages (A–Z)">
+                                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`row-all-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-300">
                         {enabledProviders.vidrift && (

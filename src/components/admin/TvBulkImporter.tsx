@@ -22,6 +22,7 @@ import {
   RefreshCw,
   Layers,
   Languages,
+  Globe,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MediaItem, Season, Episode } from '../../types';
@@ -34,6 +35,13 @@ import {
   OTHER_TMDB_LANGUAGE_NAMES,
   resolveTmdbLanguageName,
 } from '../../lib/tmdb-languages';
+import {
+  POPULAR_TMDB_COUNTRIES,
+  OTHER_TMDB_COUNTRIES,
+  POPULAR_COUNTRY_NAMES,
+  OTHER_COUNTRY_NAMES,
+  resolveTmdbCountryName,
+} from '../../lib/tmdb-countries';
 import { getVidRiftTvUrl } from '../../lib/vidrift';
 import { getVidBoltTvUrl } from '../../lib/vidbolt';
 
@@ -105,25 +113,6 @@ const TMDB_TV_GENRE_MAP: Record<number, string> = {
   37: 'Western',
 };
 
-const COUNTRY_MAP: Record<string, string> = {
-  US: 'USA',
-  GB: 'UK',
-  CA: 'Canada',
-  AU: 'Australia',
-  JP: 'Japan',
-  KR: 'South Korea',
-  IN: 'India',
-  FR: 'France',
-  DE: 'Germany',
-  ES: 'Spain',
-  IT: 'Italy',
-  CN: 'China',
-  HK: 'China',
-  TW: 'China',
-  BR: 'Brazil',
-  MX: 'Mexico',
-};
-
 const QUICK_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2015, 2010, 2005];
 
 function normalizeTvGenreName(name: string): string {
@@ -172,6 +161,8 @@ export default function TvBulkImporter({
   const [status, setStatus] = useState<'Published' | 'Draft'>('Published');
   const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
   const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
+  const [sourceCountryCode, setSourceCountryCode] = useState<string>('');
+  const [uploadCountry, setUploadCountry] = useState<string>('AUTO');
   const [fetchEpisodeDetails, setFetchEpisodeDetails] = useState<boolean>(true);
   const [enabledProviders, setEnabledProviders] = useState<Record<TvEmbedProviderKey, boolean>>({
     vidrift: true,
@@ -237,6 +228,12 @@ export default function TvBulkImporter({
     );
   };
 
+  const handleShowCountryChange = (tmdbId: string, nextCountry: string) => {
+    setPreviewList((prev) =>
+      prev.map((m) => (m.tmdbId === tmdbId ? { ...m, country: nextCountry } : m))
+    );
+  };
+
   const handleFetchTvShows = async () => {
     const key = tmdbApiKey.trim();
     if (!key) {
@@ -283,7 +280,10 @@ export default function TvBulkImporter({
         const langFilter = sourceLanguageCode
           ? `&with_original_language=${encodeURIComponent(sourceLanguageCode)}`
           : '';
-        const url = `https://api.themoviedb.org/3/discover/tv?sort_by=${sortParam}${yearParam}${voteFilter}${langFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
+        const countryFilter = sourceCountryCode
+          ? `&with_origin_country=${encodeURIComponent(sourceCountryCode)}`
+          : '';
+        const url = `https://api.themoviedb.org/3/discover/tv?sort_by=${sortParam}${yearParam}${voteFilter}${langFilter}${countryFilter}&include_adult=false&language=en-US&page=${page}${keyParam}`;
         const res = await fetch(url, { headers, signal: controller.signal });
         const json = await res.json();
 
@@ -307,7 +307,7 @@ export default function TvBulkImporter({
       }
 
       if (discoveredRaw.length === 0) {
-        toast.error(`No TV shows found${useYearFilter ? ` for ${year}` : ''}. Try lowering Min Votes.`);
+        toast.error(`No TV shows found${useYearFilter ? ` for ${year}` : ''}. Try lowering Min Votes or changing Country/Language.`);
         setIsFetching(false);
         return;
       }
@@ -364,8 +364,9 @@ export default function TvBulkImporter({
               details?.production_countries?.[0]?.iso_3166_1 ||
               details?.origin_country?.[0] ||
               basic.origin_country?.[0] ||
+              sourceCountryCode ||
               '';
-            const country = rawCountry ? COUNTRY_MAP[String(rawCountry).toUpperCase()] || 'Other' : '';
+            const country = resolveTmdbCountryName(rawCountry);
 
             const networkCandidates: string[] = [
               ...(Array.isArray(details?.networks)
@@ -676,6 +677,8 @@ export default function TvBulkImporter({
 
         const resolvedLanguage =
           uploadLanguage !== 'AUTO' ? uploadLanguage : show.language;
+        const resolvedCountry =
+          uploadCountry !== 'AUTO' ? uploadCountry : show.country;
 
         if (show.existingId && show.existingItem) {
           const existing = show.existingItem;
@@ -692,7 +695,10 @@ export default function TvBulkImporter({
             quality: existing.quality || quality,
             genre: existing.genre || show.genres[0] || '',
             genres: existing.genres && existing.genres.length > 0 ? existing.genres : show.genres,
-            country: existing.country || show.country,
+            country:
+              uploadCountry !== 'AUTO'
+                ? uploadCountry
+                : existing.country || show.country,
             network: existing.network || show.network,
             language:
               uploadLanguage !== 'AUTO'
@@ -721,7 +727,7 @@ export default function TvBulkImporter({
             quality,
             genre: show.genres[0] || '',
             genres: show.genres,
-            country: show.country,
+            country: resolvedCountry,
             network: show.network,
             language: resolvedLanguage,
             duration: show.duration,
@@ -797,7 +803,7 @@ export default function TvBulkImporter({
             TV Show Bulk Importer (Seasons &amp; Episodes)
           </h2>
           <p className="text-gray-400 text-sm mt-1">
-            Fetch Top TV Shows by year or all-time with auto-fetched Seasons, Episodes, Network, Trailers &amp; Cast.
+            Fetch Top TV Shows by year, country or all-time with auto-fetched Seasons, Episodes, Network, Trailers &amp; Cast.
           </p>
         </div>
 
@@ -1071,6 +1077,66 @@ export default function TvBulkImporter({
           </div>
         </div>
 
+        {/* Country Selection (TMDB Fetch Filter + Upload Assignment) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#2a2a2a]">
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Globe className="w-3.5 h-3.5 text-sky-400" />
+              TMDB Fetch Country Filter
+            </label>
+            <select
+              value={sourceCountryCode}
+              onChange={(e) => setSourceCountryCode(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
+            >
+              <option value="">All Countries (Any Origin Country)</option>
+              <optgroup label="Popular Countries">
+                {POPULAR_TMDB_COUNTRIES.map((country) => (
+                  <option key={`tv-src-country-pop-${country.code}`} value={country.code}>
+                    {country.name} ({country.code})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other Countries (A–Z)">
+                {OTHER_TMDB_COUNTRIES.map((country) => (
+                  <option key={`tv-src-country-other-${country.code}`} value={country.code}>
+                    {country.name} ({country.code})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              Upload Country (Saved to Website)
+            </label>
+            <select
+              value={uploadCountry}
+              onChange={(e) => setUploadCountry(e.target.value)}
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
+            >
+              <option value="AUTO">Auto (Detect from TMDB)</option>
+              <optgroup label="Popular Countries">
+                {POPULAR_COUNTRY_NAMES.map((name) => (
+                  <option key={`tv-up-country-pop-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other Countries (A–Z)">
+                {OTHER_COUNTRY_NAMES.map((name) => (
+                  <option key={`tv-up-country-other-${name}`} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
         {/* Auto-Fill Embed Servers */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#2a2a2a]">
           <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
@@ -1251,6 +1317,9 @@ export default function TvBulkImporter({
                           {show.seasonsSummary.length} Seasons • {show.totalEpisodes} Eps
                         </span>
                         <span>• {show.genres.join(', ') || 'TV Show'}</span>
+                        {(uploadCountry !== 'AUTO' ? uploadCountry : show.country) && (
+                          <span>• {uploadCountry !== 'AUTO' ? uploadCountry : show.country}</span>
+                        )}
                         {(uploadLanguage !== 'AUTO' ? uploadLanguage : show.language) && (
                           <span>• {uploadLanguage !== 'AUTO' ? uploadLanguage : show.language}</span>
                         )}
@@ -1338,34 +1407,64 @@ export default function TvBulkImporter({
                           ))}
                         </div>
 
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
-                          <span>Language:</span>
-                          <select
-                            value={uploadLanguage !== 'AUTO' ? uploadLanguage : show.language}
-                            disabled={uploadLanguage !== 'AUTO' || isImporting}
-                            onChange={(e) =>
-                              handleShowLanguageChange(show.tmdbId, e.target.value)
-                            }
-                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
-                          >
-                            <option value="">Not Set</option>
-                            <optgroup label="Popular Languages">
-                              {POPULAR_LANGUAGE_NAMES.map((name) => (
-                                <option key={`tv-row-pop-${name}`} value={name}>
-                                  {name}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="All TMDB Languages (A–Z)">
-                              {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
-                                <option key={`tv-row-all-${name}`} value={name}>
-                                  {name}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <option value="Other">Other</option>
-                          </select>
-                        </label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                            <span>Country:</span>
+                            <select
+                              value={uploadCountry !== 'AUTO' ? uploadCountry : show.country}
+                              disabled={uploadCountry !== 'AUTO' || isImporting}
+                              onChange={(e) =>
+                                handleShowCountryChange(show.tmdbId, e.target.value)
+                              }
+                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
+                            >
+                              <option value="">Not Set</option>
+                              <optgroup label="Popular Countries">
+                                {POPULAR_COUNTRY_NAMES.map((name) => (
+                                  <option key={`tv-row-country-pop-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="Other Countries (A–Z)">
+                                {OTHER_COUNTRY_NAMES.map((name) => (
+                                  <option key={`tv-row-country-other-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                            <span>Language:</span>
+                            <select
+                              value={uploadLanguage !== 'AUTO' ? uploadLanguage : show.language}
+                              disabled={uploadLanguage !== 'AUTO' || isImporting}
+                              onChange={(e) =>
+                                handleShowLanguageChange(show.tmdbId, e.target.value)
+                              }
+                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
+                            >
+                              <option value="">Not Set</option>
+                              <optgroup label="Popular Languages">
+                                {POPULAR_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`tv-row-pop-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="All TMDB Languages (A–Z)">
+                                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                                  <option key={`tv-row-all-${name}`} value={name}>
+                                    {name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-300">
                         {enabledProviders.vidrift && (
