@@ -8,10 +8,10 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: {
-    absolute: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
+    absolute: "UHD Movies – Dual Audio Movies & TV Shows",
   },
   description:
-    "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
+    "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
   keywords: [
     "UHD Movies",
     "dual audio movies",

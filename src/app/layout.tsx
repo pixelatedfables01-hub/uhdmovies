@@ -9,11 +9,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://uhdmovie.site"),
   title: {
-    default: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
+    default: "UHD Movies – Dual Audio Movies & TV Shows",
     template: "%s | UHDMovies",
   },
   description:
-    "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
+    "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
   verification: {
     google: "lA274MyMvk4fECrwcKC5MNLHaR6wyU8q-gmazToz3R4",
     other: {
@@ -39,9 +39,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://uhdmovie.site/",
-    title: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
+    title: "UHD Movies – Dual Audio Movies & TV Shows",
     description:
-      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
+      "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
     siteName: "UHDMovies",
     images: [
       {
@@ -53,9 +53,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
+    title: "UHD Movies – Dual Audio Movies & TV Shows",
     description:
-      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
+      "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
     images: [
       "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png",
     ],
@@ -104,7 +104,7 @@ export default function RootLayout({
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "All",
     description:
-      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
+      "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
   };
 
   const extensionFetchGuardScript = `

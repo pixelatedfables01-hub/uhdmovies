@@ -16,7 +16,7 @@ interface SEOProps {
 
 export default function SEO({ title, description, type = 'website', item, url, keywords, image }: SEOProps) {
   const siteName = "UHDMovies";
-  const defaultDescription = "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.";
+  const defaultDescription = "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -47,7 +47,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Base details based on item
   const formattedTitle = item 
     ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - ${siteName}`) 
-    : (title ? `${title} | ${siteName}` : `UHD Movies – Watch Movies & TV Shows in Dual Audio`);
+    : (title ? `${title} | ${siteName}` : `UHD Movies – Dual Audio Movies & TV Shows`);
 
   const formattedDescription = item
     ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)

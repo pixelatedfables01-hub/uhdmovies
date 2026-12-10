@@ -208,7 +208,7 @@ export default function HomeView({
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
-        description="Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality."
+        description="Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options."
         keywords={["UHD Movies", "dual audio movies", "multi audio movies", "Hindi Tamil Telugu Kannada Malayalam English movies", "4K movies", "TV shows", "uhdmovies"]}
       />
       <div className="flex items-center gap-0.5 mb-6 drop-shadow-[0_0_15px_rgba(22,163,74,0.3)] select-none">
@@ -220,7 +220,7 @@ export default function HomeView({
         {t("home.hero_title", "UHD Movies – Watch Movies & TV Shows Online in Dual Audio")}
       </h1>
       <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
-        {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}
+        {t("home.hero_subtitle", "Discover UHD Movies and TV Shows online. Explore Dual Audio and Multi Audio entertainment with Hindi, Tamil, Telugu, Kannada, Malayalam and English language options.")}
       </h2>
 
       <div className="flex flex-col w-full max-w-3xl mb-6 relative group" ref={searchRef}>
