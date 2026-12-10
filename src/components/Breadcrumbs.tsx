@@ -16,7 +16,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
     "@type": "ListItem",
     "position": index + 1,
     "name": item.label,
-    "item": item.path ? `https://moviezen.me${item.path}` : undefined
+    "item": item.path ? `https://uhdmovie.site${item.path}` : undefined
   }));
 
   const schemaOrg = {
@@ -34,7 +34,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
       <nav className="flex items-center text-sm text-gray-400 mb-6 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide" aria-label="Breadcrumb">
         <ol className="flex items-center space-x-2">
           <li>
-            <Link href="/" className="hover:text-red-600 transition-colors flex items-center">
+            <Link href="/" className="hover:text-green-500 transition-colors flex items-center">
               <Home className="w-4 h-4" />
               <span className="sr-only">Home</span>
             </Link>
@@ -44,7 +44,7 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
             <li key={index} className="flex items-center">
               <ChevronRight className="w-4 h-4 mx-1 flex-shrink-0" />
               {item.path && index !== items.length - 1 ? (
-                <Link href={item.path} className="hover:text-red-600 transition-colors">
+                <Link href={item.path} className="hover:text-green-500 transition-colors">
                   {item.label}
                 </Link>
               ) : (

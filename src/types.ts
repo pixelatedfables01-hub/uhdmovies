@@ -9,16 +9,12 @@ export interface Episode {
   subtitleUrl?: string;
   subtitle_vtt?: string;
   players?: {
+    vidrift?: string;
+    vidbolt?: string;
     player1?: string;
     player2?: string;
     player3?: string;
     player4?: string;
-    vidy?: string;
-    vidfast?: string;
-    embedmaster?: string;
-    vidsrc?: string;
-    vidaeasy?: string;
-    vidnest?: string;
   };
   downloads?: {
     telegram?: string;
@@ -71,16 +67,12 @@ export interface MediaItem {
   trailerUrl?: string;
   language?: string;
   players?: {
+    vidrift?: string;
+    vidbolt?: string;
     player1?: string;
     player2?: string;
     player3?: string;
     player4?: string;
-    vidy?: string;
-    vidfast?: string;
-    embedmaster?: string;
-    vidsrc?: string;
-    vidaeasy?: string;
-    vidnest?: string;
   };
   downloads?: {
     telegram?: string;

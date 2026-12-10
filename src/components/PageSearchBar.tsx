@@ -92,7 +92,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
         <span>
           {parts.map((part, i) =>
             regex.test(part) ? (
-              <span key={i} className="text-red-400 font-bold bg-red-950/40 rounded px-0.5">
+              <span key={i} className="text-green-400 font-bold bg-green-950/40 rounded px-0.5">
                 {part}
               </span>
             ) : (
@@ -110,7 +110,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
     <div className={className || "w-full relative mb-6 md:hidden"} ref={searchRef}>
       <form
         onSubmit={handleSubmit}
-        className={`flex items-center bg-[#18181b] border rounded-full pl-4 pr-1.5 py-1 focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all ${
+        className={`flex items-center bg-[#18181b] border rounded-full pl-4 pr-1.5 py-1 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all ${
           isSearchOpen && searchQuery.trim().length >= 2 ? "border-zinc-500" : "border-[#2e2e32]"
         }`}
       >
@@ -146,7 +146,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
         <button
           type="submit"
           aria-label={t("home.search_button", "Search")}
-          className="bg-red-600 hover:bg-red-500 active:scale-95 text-white rounded-full min-h-[38px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold transition-all shrink-0 cursor-pointer"
+          className="bg-green-600 hover:bg-green-500 active:scale-95 text-white rounded-full min-h-[38px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-bold transition-all shrink-0 cursor-pointer"
         >
           <Search className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{t("home.search_button", "Search")}</span>
@@ -161,7 +161,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
             </h3>
             {isSearching ? (
               <div className="text-center py-8 text-gray-300 text-sm flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin"></div>
                 Searching...
               </div>
             ) : apiResults.length > 0 ? (
@@ -199,7 +199,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
                         <HighlightMatch text={item.title} highlight={debouncedQuery} />
                       </h4>
                       <div className="flex items-center gap-1 mt-1 justify-between">
-                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-400" : "bg-red-700/20 text-red-400"}`}>
+                        <span className={`text-[8px] font-bold px-1 py-0.5 rounded-sm ${item.type === "MOVIE" ? "bg-yellow-600/20 text-yellow-400" : "bg-green-700/20 text-green-400"}`}>
                           {item.type}
                         </span>
                         <span className="text-[10px] text-gray-300">

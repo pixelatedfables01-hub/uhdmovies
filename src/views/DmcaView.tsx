@@ -9,7 +9,7 @@ export default function DmcaView() {
     <>
       <SEO 
         title="DMCA Policy"
-        description="DMCA Policy for MovieZen" 
+        description="DMCA Policy for UHDMovies" 
         type="website" 
       />
       <div className="max-w-4xl mx-auto px-6 py-16 w-full text-gray-300">
@@ -18,7 +18,7 @@ export default function DmcaView() {
         <div className="space-y-6 text-sm leading-relaxed">
           <p>
             This Digital Millennium Copyright Act policy ("Policy") applies to the 
-            MovieZen website ("Website" or "Service") and any of its related products and services.
+            UHDMovies website ("Website" or "Service") and any of its related products and services.
           </p>
           
           <h2 className="text-xl font-bold text-white mt-8 mb-4">Reporting Copyright Infringement</h2>
@@ -45,7 +45,7 @@ export default function DmcaView() {
             Please allow 1-3 business days for an email response.
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: <ObfuscatedEmail user="dmca" domain="moviezen.me" />
+            Email: <ObfuscatedEmail user="dmca" domain="uhdmovie.site" />
           </p>
 
           <p className="mt-8 text-xs text-gray-500">

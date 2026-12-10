@@ -167,7 +167,7 @@ export default function TvSeriesView({
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
         title="Best Free TV & Free Movie Streaming Websites" 
-        description="Looking for free online movie streaming sites and TV shows? MovieZen is among the leading free sites to watch movies and TV series in HD."
+        description="Looking for free online movie streaming sites and TV shows? UHDMovies is among the leading free sites to watch movies and TV series in HD."
         keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch tv shows online", "free tv series", "fmovies tv", "123movies tv"]}
       />
       <div className="mb-6">
@@ -404,7 +404,7 @@ export default function TvSeriesView({
             disabled={loadingMore}
             className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 disabled:opacity-60 cursor-pointer"
           >
-            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-red-500" />}
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-green-500" />}
             {loadingMore ? t("discover.loading_more", "Loading more titles...") : t("tv.load_more", "Load More TV Shows")}
           </button>
         </div>

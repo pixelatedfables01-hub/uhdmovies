@@ -9,7 +9,7 @@ export default function DisclaimerView() {
     <>
       <SEO 
         title="Disclaimer" 
-        description="Disclaimer for MovieZen" 
+        description="Disclaimer for UHDMovies" 
         type="website" 
       />
       <div className="max-w-4xl mx-auto px-6 py-16 w-full text-gray-300">
@@ -17,7 +17,7 @@ export default function DisclaimerView() {
         
         <div className="space-y-6 text-sm leading-relaxed">
           <p>
-            The information provided by MovieZen ("we," "us," or "our") on our website is for general informational 
+            The information provided by UHDMovies ("we," "us," or "our") on our website is for general informational 
             purposes only. All information on the Site is provided in good faith, however, we make no representation 
             or warranty of any kind, express or implied, regarding the accuracy, adequacy, validity, reliability, 
             availability, or completeness of any information on the Site.
@@ -36,14 +36,14 @@ export default function DisclaimerView() {
             </strong>
           </p>
           <p>
-            MovieZen does not host any files on its servers. All videos and files are hosted on third-party services 
+            UHDMovies does not host any files on its servers. All videos and files are hosted on third-party services 
             outside of our control. We are not responsible for the content hosted on those servers.
           </p>
 
           <h2 className="text-xl font-bold text-white mt-8 mb-4">Errors and Omissions Disclaimer</h2>
           <p>
             While we have made every attempt to ensure that the information contained in this site has been obtained 
-            from reliable sources, MovieZen is not responsible for any errors or omissions or for the results obtained 
+            from reliable sources, UHDMovies is not responsible for any errors or omissions or for the results obtained 
             from the use of this information.
           </p>
 
@@ -59,7 +59,7 @@ export default function DisclaimerView() {
             us at:
           </p>
           <p className="font-mono bg-[#1a1a1a] p-3 rounded mt-2 border border-[#2a2a2a] inline-block">
-            Email: <ObfuscatedEmail user="contact" domain="moviezen.me" />
+            Email: <ObfuscatedEmail user="contact" domain="uhdmovie.site" />
           </p>
         </div>
       </div>

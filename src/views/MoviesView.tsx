@@ -147,8 +147,8 @@ export default function MoviesView({
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow">
       <SEO 
         title="Top Free Movie Streaming Websites - Watch HD Movies" 
-        description="Discover the best free online movie streaming sites to watch HD movies. MovieZen is one of the top free sites to watch movies without any registration."
-        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch free movies", "123movies", "fmovies", "moviezen movies"]}
+        description="Discover the best free online movie streaming sites to watch HD movies. UHDMovies is one of the top free sites to watch movies without any registration."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch free movies", "123movies", "fmovies", "uhdmovies movies"]}
       />
       
       <div className="mb-6">
@@ -273,7 +273,7 @@ export default function MoviesView({
             onClick={() => setLanguage(lang)}
             className={`px-5 py-2 rounded-full font-bold text-sm whitespace-nowrap transition-colors snap-start flex-shrink-0 ${
               language === lang
-                ? "bg-[#e50914] text-white shadow-[0_0_15px_rgba(229,9,20,0.4)]"
+                ? "bg-[#16a34a] text-white shadow-[0_0_15px_rgba(22, 163, 74,0.4)]"
                 : "bg-[#1a1a1a] text-gray-300 hover:bg-[#222222] hover:text-white"
             }`}
           >
@@ -324,7 +324,7 @@ export default function MoviesView({
             disabled={loadingMore}
             className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 disabled:opacity-60 cursor-pointer"
           >
-            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-red-500" />}
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-green-500" />}
             {loadingMore ? t("discover.loading_more", "Loading more titles...") : t("movies.load_more", "Load More Movies")}
           </button>
         </div>

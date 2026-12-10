@@ -102,8 +102,8 @@ export function AdminPageClient() {
   if (!user) {
     return (
       <div className="flex-grow flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-        <div className="w-20 h-20 bg-red-600/10 rounded-full flex items-center justify-center mb-6 border border-red-600/20">
-          <ShieldAlert className="w-10 h-10 text-red-500" />
+        <div className="w-20 h-20 bg-green-600/10 rounded-full flex items-center justify-center mb-6 border border-green-600/20">
+          <ShieldAlert className="w-10 h-10 text-green-500" />
         </div>
         <h1 className="text-3xl font-bold mb-4 text-white">Admin Access Required</h1>
         <p className="text-gray-400 mb-8 max-w-md">
@@ -111,7 +111,7 @@ export function AdminPageClient() {
         </p>
         <button
           onClick={() => setLoginModalOpen(true)}
-          className="px-8 py-3 bg-red-600 rounded text-white hover:bg-red-700 font-semibold transition-colors flex items-center gap-2"
+          className="px-8 py-3 bg-green-600 rounded text-white hover:bg-green-700 font-semibold transition-colors flex items-center gap-2"
         >
           Sign In to Admin Panel
         </button>
@@ -122,8 +122,8 @@ export function AdminPageClient() {
   if (!isAdmin) {
     return (
       <div className="flex-grow flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-        <div className="w-20 h-20 bg-red-600/10 rounded-full flex items-center justify-center mb-6 border border-red-600/20">
-          <ShieldAlert className="w-10 h-10 text-red-500" />
+        <div className="w-20 h-20 bg-green-600/10 rounded-full flex items-center justify-center mb-6 border border-green-600/20">
+          <ShieldAlert className="w-10 h-10 text-green-500" />
         </div>
         <h1 className="text-3xl font-bold mb-4 text-white">Access Denied</h1>
         <p className="text-gray-400 mb-8 max-w-md">

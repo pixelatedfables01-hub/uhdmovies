@@ -9,7 +9,7 @@ import {
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const canonicalDomain = "https://moviezen.me";
+  const canonicalDomain = "https://uhdmovie.site";
   const entries: MetadataRoute.Sitemap = [
     { url: `${canonicalDomain}/`, changeFrequency: "daily", priority: 1.0 },
     { url: `${canonicalDomain}/discover`, changeFrequency: "daily", priority: 0.9 },

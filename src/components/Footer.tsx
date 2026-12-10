@@ -37,21 +37,21 @@ export default function Footer() {
     <footer className="bg-[#111111] border-t border-[#2a2a2a] mt-auto py-12 px-6 pb-24 lg:pb-12 text-gray-400">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12">
         <div className="lg:col-span-2">
-          <div className="flex items-center gap-1 mb-6 opacity-80 pointer-events-none">
-            <span className="text-white font-black text-2xl tracking-tighter">Movie</span>
-            <span className="text-red-600 font-black text-2xl tracking-tighter">Zen</span>
+          <div className="flex items-center gap-0.5 mb-6 opacity-90 pointer-events-none">
+            <span className="text-green-500 font-black text-2xl tracking-tighter">UHD</span>
+            <span className="text-white font-black text-2xl tracking-tighter">Movies</span>
           </div>
           <p className="text-sm leading-relaxed mb-4">
-            {t("home.description_1", "Watch top-notch movies for free with English subtitles on MovieZen. MovieZen is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that MovieZen is the premier website for free movie streaming that you simply can't afford to miss!")}
+            {t("home.description_1", "Watch top-notch movies for free with English subtitles on UHDMovies. UHDMovies is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that UHDMovies is the premier website for free movie streaming that you simply can't afford to miss!")}
           </p>
           <p className="text-sm leading-relaxed text-gray-400 mb-6">
             {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}
           </p>
           
           <div className="flex flex-col gap-2 text-sm text-gray-400">
-             <div className="font-semibold text-gray-200">MovieZen Entertainment Ltd.</div>
-             <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="moviezen.me" /></div>
-             <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="moviezen.me" /></div>
+             <div className="font-semibold text-gray-200">UHDMovies Entertainment Ltd.</div>
+             <div className="flex items-center gap-1">Email: <ObfuscatedEmail user="contact" domain="uhdmovie.site" /></div>
+             <div className="flex items-center gap-1">Support: <ObfuscatedEmail user="support" domain="uhdmovie.site" /></div>
           </div>
         </div>
 
@@ -95,7 +95,7 @@ export default function Footer() {
           <h3 className="text-white font-bold tracking-wider text-sm mb-4">{t("footer.about", "COMPANY")}</h3>
           <ul className="space-y-3">
             <li>
-              <ObfuscatedEmail user="contact" domain="moviezen.me" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
+              <ObfuscatedEmail user="contact" domain="uhdmovie.site" label={t("footer.contact", "Contact Us")} className="text-sm hover:text-white transition-colors" />
             </li>
             <li>
               <a href="#" className="text-sm hover:text-white transition-colors">{t("footer.faq", "FAQ & Help Center")}</a>
@@ -111,7 +111,7 @@ export default function Footer() {
       </div>
       
       <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-[#2a2a2a] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
-         <div>&copy; {currentYear} MovieZen. {t("footer.rights", "All rights reserved.")}</div>
+         <div>&copy; {currentYear} UHDMovies. {t("footer.rights", "All rights reserved.")}</div>
          <div>{t("footer.last_updated", "Site last updated")}: {lastUpdated}</div>
       </div>
     </footer>

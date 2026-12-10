@@ -49,7 +49,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       runScheduledAutoReleaseSyncIfDue(customMediaRef.current, (added) => {
         refreshMediaRef.current();
         toast.success(
-          `Auto-added ${added} newly released movie${added > 1 ? 's' : ''} with embed URLs!`
+          `Auto-added ${added} newly released movie${added > 1 ? 's' : ''}!`
         );
       });
     };
@@ -112,14 +112,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       : 'home';
 
   return (
-    <div className="min-h-screen text-gray-200 flex flex-col font-sans selection:bg-red-700/50 pb-16 lg:pb-0 relative">
+    <div className="min-h-screen text-gray-200 flex flex-col font-sans selection:bg-green-700/50 pb-16 lg:pb-0 relative">
       {/* Lightweight CSS radial ambient background (avoids expensive full-viewport backdrop-blur GPU passes) */}
       <div
         aria-hidden="true"
         className="fixed inset-0 z-[-1] pointer-events-none bg-[#0d0d10]"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 10% 5%, rgba(220, 38, 38, 0.14), transparent 45%), radial-gradient(circle at 90% 35%, rgba(37, 99, 235, 0.08), transparent 45%), radial-gradient(circle at 45% 95%, rgba(147, 51, 234, 0.08), transparent 45%)',
+            'radial-gradient(circle at 10% 5%, rgba(22, 163, 74, 0.14), transparent 45%), radial-gradient(circle at 90% 35%, rgba(37, 99, 235, 0.08), transparent 45%), radial-gradient(circle at 45% 95%, rgba(16, 185, 129, 0.08), transparent 45%)',
         }}
       />
 
@@ -176,7 +176,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={scrollToTop}
-          className="fixed bottom-24 lg:bottom-6 left-6 z-50 p-3 bg-red-700 hover:bg-red-600 text-white rounded-full shadow-[0_4px_15px_rgba(220,38,38,0.4)] transition-transform duration-300 hover:scale-110 flex items-center justify-center"
+          className="fixed bottom-24 lg:bottom-6 left-6 z-50 p-3 bg-green-700 hover:bg-green-600 text-white rounded-full shadow-[0_4px_15px_rgba(22,163,74,0.4)] transition-transform duration-300 hover:scale-110 flex items-center justify-center"
           aria-label="Scroll to top"
         >
           <ChevronUp className="w-6 h-6" aria-hidden="true" />

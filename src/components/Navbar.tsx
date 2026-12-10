@@ -313,7 +313,7 @@ export default function Navbar({
         <span>
           {parts.map((part, i) =>
             regex.test(part) ? (
-              <span key={i} className="text-red-400 font-extrabold bg-red-950/40 px-0.5 rounded">
+              <span key={i} className="text-green-400 font-extrabold bg-green-950/40 px-0.5 rounded">
                 {part}
               </span>
             ) : (
@@ -363,11 +363,11 @@ export default function Navbar({
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
           onClick={() => setCurrentView("home")}
         >
-          <span className="text-red-600 font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
-            Movie
+          <span className="text-green-500 font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
+            UHD
           </span>
           <span className="text-white font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
-            Zen
+            Movies
           </span>
         </div>
 
@@ -385,7 +385,7 @@ export default function Navbar({
               }`}
             >
               <span>{item.label}</span>
-              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-red-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
+              <span className={`absolute bottom-0 left-0 w-full h-[2px] bg-green-600 transition-transform duration-300 origin-left ${currentView === item.view ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'}`} />
             </button>
           ))}
         </div>
@@ -395,13 +395,13 @@ export default function Navbar({
         <button
           type="button"
           aria-label={t("nav.search", "Search")}
-          className="md:hidden text-gray-200 hover:text-white shrink-0 bg-[#1a1a1a] hover:bg-[#252525] border border-[#2e2e32] hover:border-red-500/40 min-h-[40px] px-3 py-1.5 rounded-full transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer active:scale-95"
+          className="md:hidden text-gray-200 hover:text-white shrink-0 bg-[#1a1a1a] hover:bg-[#252525] border border-[#2e2e32] hover:border-green-500/40 min-h-[40px] px-3 py-1.5 rounded-full transition-all flex items-center gap-1.5 text-xs font-semibold cursor-pointer active:scale-95"
           onClick={() => {
             ensureCatalogLoaded();
             setIsMobileSearchOpen(true);
           }}
         >
-          <Search className="w-4 h-4 text-red-500 shrink-0" aria-hidden="true" />
+          <Search className="w-4 h-4 text-green-500 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">{t("home.search_button", "Search")}</span>
         </button>
 
@@ -423,7 +423,7 @@ export default function Navbar({
                 desktopInputRef.current?.focus();
               }
             }}
-            className={`flex items-center bg-[#18181b] rounded-full pl-3 pr-1.5 py-1 border focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all duration-200 ${isSearchOpen && searchQuery ? "border-zinc-500" : "border-[#2e2e32] hover:border-zinc-600"}`}
+            className={`flex items-center bg-[#18181b] rounded-full pl-3 pr-1.5 py-1 border focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${isSearchOpen && searchQuery ? "border-zinc-500" : "border-[#2e2e32] hover:border-zinc-600"}`}
           >
             <Search className="w-4 h-4 text-gray-400 shrink-0 mr-2" aria-hidden="true" />
             <input
@@ -478,7 +478,7 @@ export default function Navbar({
             <button
               type="submit"
               aria-label={t("home.search_button", "Search")}
-              className="bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-bold px-3.5 py-1.5 min-h-[34px] rounded-full transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-sm shadow-red-600/25 cursor-pointer"
+              className="bg-green-600 hover:bg-green-500 active:scale-95 text-white text-xs font-bold px-3.5 py-1.5 min-h-[34px] rounded-full transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-sm shadow-green-600/25 cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t("home.search_button", "Search")}</span>
@@ -493,7 +493,7 @@ export default function Navbar({
                     {/* Autocomplete Title Suggestions Header */}
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
-                        <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                        <Sparkles className="w-3.5 h-3.5 text-green-500" />
                         <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
                       {isRemoteSearching ? (
@@ -519,7 +519,7 @@ export default function Navbar({
                                 id={`search-sug-${index}`}
                                 className={`group flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-all ${
                                   isSelected
-                                    ? "bg-red-600/20 text-white ring-1 ring-red-500/50"
+                                    ? "bg-green-600/20 text-white ring-1 ring-green-500/50"
                                     : "hover:bg-[#222222] text-gray-300 hover:text-white"
                                 }`}
                                 onClick={() => {
@@ -530,7 +530,7 @@ export default function Navbar({
                                 }}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                  <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-red-500 group-hover:bg-red-500/10 transition-colors">
+                                  <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-green-500 group-hover:bg-green-500/10 transition-colors">
                                     {item.type === "MOVIE" ? <Film className="w-3.5 h-3.5" /> : <Tv className="w-3.5 h-3.5" />}
                                   </div>
                                   <div className="truncate min-w-0 flex-1">
@@ -538,7 +538,7 @@ export default function Navbar({
                                       <HighlightMatch text={item.title} highlight={searchQuery} />
                                     </span>
                                     <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
-                                      <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-red-400 bg-red-400/10"}`}>
+                                      <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-green-400 bg-green-400/10"}`}>
                                         {item.type}
                                       </span>
                                       {item.year && <span>{item.year}</span>}
@@ -604,7 +604,7 @@ export default function Navbar({
                                     {item.rating}
                                   </div>
                                 </div>
-                                <span className="text-xs font-medium text-white truncate group-hover:text-red-400">
+                                <span className="text-xs font-medium text-white truncate group-hover:text-green-400">
                                   {item.title}
                                 </span>
                               </div>
@@ -615,7 +615,7 @@ export default function Navbar({
                         {/* See all results action */}
                         <button
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-300 text-xs font-bold rounded-xl flex items-center justify-between transition-all mt-1"
+                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-green-600 hover:text-white text-gray-300 text-xs font-bold rounded-xl flex items-center justify-between transition-all mt-1"
                         >
                           <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                           <ArrowRight className="w-4 h-4" />
@@ -626,7 +626,7 @@ export default function Navbar({
                         <p className="mb-2">{t("nav.no_title_match", "No movie titles match")} &ldquo;{searchQuery}&rdquo;</p>
                         <button
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="text-xs text-red-500 hover:text-red-400 underline font-semibold"
+                          className="text-xs text-green-500 hover:text-green-400 underline font-semibold"
                         >
                           {t("nav.search_discover", "Search everywhere on Discover")} &rarr;
                         </button>
@@ -654,7 +654,7 @@ export default function Navbar({
                     )}
                     <div className="flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
+                        <TrendingUp className="w-4 h-4 text-green-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -728,15 +728,15 @@ export default function Navbar({
               onClick={() => setCurrentView("watchlist")}
               className={`min-w-[28px] min-h-[28px] p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
-                  ? "bg-red-700/90 border-red-500 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]"
+                  ? "bg-green-700/90 border-green-500 text-white shadow-[0_0_15px_rgba(22, 163, 74,0.4)]"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
               title={t("nav.watchlist", "My List")}
             >
-              <Bookmark className="w-4 h-4 text-red-400 fill-red-400/30 shrink-0" aria-hidden="true" />
+              <Bookmark className="w-4 h-4 text-green-400 fill-green-400/30 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t("nav.watchlist", "My List")}</span>
               {watchlistCount > 0 && (
-                <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                <span className="bg-green-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
                 </span>
               )}
@@ -779,15 +779,15 @@ export default function Navbar({
               onClick={() => setCurrentView("watchlist")}
               className={`min-w-[28px] min-h-[28px] p-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
                 currentView === "watchlist"
-                  ? "bg-red-700/90 border-red-500 text-white"
+                  ? "bg-green-700/90 border-green-500 text-white"
                   : "bg-[#181818] hover:bg-[#252525] border-white/10 text-gray-200 hover:text-white"
               }`}
               title={t("nav.watchlist", "My List")}
             >
-              <Bookmark className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
+              <Bookmark className="w-4 h-4 text-green-400 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t("nav.watchlist", "My List")}</span>
               {watchlistCount > 0 && (
-                <span className="bg-red-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                <span className="bg-green-700 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                   {watchlistCount}
                 </span>
               )}
@@ -795,7 +795,7 @@ export default function Navbar({
             <button
               type="button"
               onClick={onLoginClick}
-              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(220,38,38,0.4)] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm inline-flex font-semibold rounded-md transition-transform duration-200 whitespace-nowrap shrink-0 hover:scale-105"
+              className="bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-[#2a2a2a] hover:border-[#2a2a2a] hover:shadow-[0_0_15px_rgba(22, 163, 74,0.4)] text-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm inline-flex font-semibold rounded-md transition-transform duration-200 whitespace-nowrap shrink-0 hover:scale-105"
             >
               {t("nav.sign_in", "Sign In")}
             </button>
@@ -822,11 +822,11 @@ export default function Navbar({
                   setIsMobileMenuOpen(false);
                 }}
               >
-                <span className="text-red-600 font-black text-xl tracking-tighter">
-                  Movie
+                <span className="text-green-500 font-black text-xl tracking-tighter">
+                  UHD
                 </span>
                 <span className="text-white font-black text-xl tracking-tighter">
-                  Zen
+                  Movies
                 </span>
               </div>
               <button
@@ -850,7 +850,7 @@ export default function Navbar({
                   }}
                   className={`flex items-center w-full text-left py-3.5 px-6 font-bold transition-colors text-[15px] ${
                     currentView === item.view
-                      ? "text-white bg-[#2a171a] border-l-[3px] border-red-700"
+                      ? "text-white bg-[#2a171a] border-l-[3px] border-green-700"
                       : "text-gray-300 hover:text-white border-l-[3px] border-transparent"
                   }`}
                 >
@@ -859,12 +859,12 @@ export default function Navbar({
                   {item.view === "movies" && <Film className="w-5 h-5 mr-3 shrink-0" />}
                   {item.view === "tv-series" && <Tv className="w-5 h-5 mr-3 shrink-0" />}
                   {item.view === "collections" && <Layers className="w-5 h-5 mr-3 shrink-0" />}
-                  {item.view === "watchlist" && <Bookmark className="w-5 h-5 mr-3 text-red-500 fill-red-500/20 shrink-0" />}
+                  {item.view === "watchlist" && <Bookmark className="w-5 h-5 mr-3 text-green-500 fill-green-500/20 shrink-0" />}
                   <span className={["home", "discover", "movies", "tv-series", "collections", "watchlist"].includes(item.view) ? "" : "ml-8"}>
                     {item.label}
                   </span>
                   {typeof item.badge === "number" && item.badge > 0 && (
-                    <span className="ml-auto bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
+                    <span className="ml-auto bg-green-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
                       {item.badge}
                     </span>
                   )}
@@ -910,7 +910,7 @@ export default function Navbar({
             }}
             className="flex items-center gap-2 p-3 sm:p-4 border-b border-[#2a2a2a]"
           >
-            <div className="flex-1 flex items-center gap-2 bg-[#1a1a1d] border border-[#2e2e32] focus-within:border-red-500/70 rounded-full pl-3.5 pr-1.5 py-1.5 min-h-[44px]">
+            <div className="flex-1 flex items-center gap-2 bg-[#1a1a1d] border border-[#2e2e32] focus-within:border-green-500/70 rounded-full pl-3.5 pr-1.5 py-1.5 min-h-[44px]">
               <Search className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
               <input
                 type="text"
@@ -943,7 +943,7 @@ export default function Navbar({
               <button
                 type="submit"
                 aria-label={t("home.search_button", "Search")}
-                className="bg-red-600 hover:bg-red-500 active:scale-95 text-white px-3 py-1.5 min-h-[34px] rounded-full text-xs font-bold shrink-0 cursor-pointer transition-all"
+                className="bg-green-600 hover:bg-green-500 active:scale-95 text-white px-3 py-1.5 min-h-[34px] rounded-full text-xs font-bold shrink-0 cursor-pointer transition-all"
               >
                 {t("home.search_button", "Search")}
               </button>
@@ -966,7 +966,7 @@ export default function Navbar({
                 {/* Autocomplete Title Suggestions Header */}
                 <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                   <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
-                    <Sparkles className="w-3.5 h-3.5 text-red-500" />
+                    <Sparkles className="w-3.5 h-3.5 text-green-500" />
                     <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                   </div>
                   {titleSuggestions.length > 0 && (
@@ -992,7 +992,7 @@ export default function Navbar({
                           }}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#252528] shrink-0 text-red-400">
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#252528] shrink-0 text-green-400">
                               {item.type === "MOVIE" ? <Film className="w-4 h-4" /> : <Tv className="w-4 h-4" />}
                             </div>
                             <div className="truncate min-w-0 flex-1">
@@ -1000,7 +1000,7 @@ export default function Navbar({
                                 <HighlightMatch text={item.title} highlight={searchQuery} />
                               </span>
                               <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
-                                <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-red-400 bg-red-400/10"}`}>
+                                <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-green-400 bg-green-400/10"}`}>
                                   {item.type}
                                 </span>
                                 {item.year && <span>{item.year}</span>}
@@ -1076,7 +1076,7 @@ export default function Navbar({
                     {/* View All Button */}
                     <button
                       onClick={() => handleSearchCommit(searchQuery)}
-                      className="w-full py-3 px-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-red-600/30 transition-all mt-2"
+                      className="w-full py-3 px-4 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-green-600/30 transition-all mt-2"
                     >
                       <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1087,7 +1087,7 @@ export default function Navbar({
                     <p className="mb-2">{t("nav.no_title_match", "No movie titles match")} &ldquo;{searchQuery}&rdquo;</p>
                     <button
                       onClick={() => handleSearchCommit(searchQuery)}
-                      className="text-sm text-red-500 underline font-semibold"
+                      className="text-sm text-green-500 underline font-semibold"
                     >
                       {t("nav.search_discover", "Search everywhere")} &rarr;
                     </button>
@@ -1118,7 +1118,7 @@ export default function Navbar({
                 
                 <div className="flex flex-col gap-3">
                   <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-red-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
+                    <TrendingUp className="w-4 h-4 text-green-600" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {trendingSearches.map((query, i) => (
@@ -1149,7 +1149,7 @@ export default function Navbar({
         aria-label={t("nav.home", "Home")}
         onClick={() => setCurrentView('home')} 
         onTouchStart={() => prefetchView('home')}
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'home' ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Home className={`w-6 h-6 ${currentView === 'home' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'home' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.home", "Home")}</span>}
@@ -1160,7 +1160,7 @@ export default function Navbar({
         aria-label={t("nav.discover", "Discover")}
         onClick={() => setCurrentView('discover')} 
         onTouchStart={() => prefetchView('discover')}
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'discover' ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Compass className={`w-6 h-6 ${currentView === 'discover' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'discover' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.discover", "Discover")}</span>}
@@ -1171,7 +1171,7 @@ export default function Navbar({
         aria-label={t("nav.movies", "Movies")}
         onClick={() => setCurrentView('movies')} 
         onTouchStart={() => prefetchView('movies')}
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'movies' ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Film className={`w-6 h-6 ${currentView === 'movies' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'movies' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.movies", "Movies")}</span>}
@@ -1182,7 +1182,7 @@ export default function Navbar({
         aria-label={t("nav.tv_series", "TV Series")}
         onClick={() => setCurrentView('tv-series')} 
         onTouchStart={() => prefetchView('tv-series')}
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${currentView === 'tv-series' ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Tv className={`w-6 h-6 ${currentView === 'tv-series' ? 'mb-1 stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
         {currentView === 'tv-series' && <span className="text-[11px] font-bold tracking-wider truncate max-w-full">{t("nav.tv_series", "TV")}</span>}
@@ -1193,12 +1193,12 @@ export default function Navbar({
         aria-label={t("nav.watchlist", "My List")}
         onClick={() => setCurrentView('watchlist')} 
         onTouchStart={() => prefetchView('watchlist')}
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 relative ${currentView === 'watchlist' ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <div className="relative">
-          <Bookmark className={`w-6 h-6 ${currentView === 'watchlist' ? 'mb-1 stroke-[2.5] fill-red-400/30' : 'stroke-2'}`} aria-hidden="true" />
+          <Bookmark className={`w-6 h-6 ${currentView === 'watchlist' ? 'mb-1 stroke-[2.5] fill-green-400/30' : 'stroke-2'}`} aria-hidden="true" />
           {watchlistCount > 0 && (
-            <span className="absolute -top-1 -right-2 bg-red-700 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-2 bg-green-700 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
               {watchlistCount}
             </span>
           )}
@@ -1210,7 +1210,7 @@ export default function Navbar({
         type="button"
         aria-label="Open navigation menu"
         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
-        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-red-400' : 'text-gray-300 hover:text-white'}`}
+        className={`flex flex-col items-center justify-center p-2 transition-colors w-16 ${isMobileMenuOpen ? 'text-green-400' : 'text-gray-300 hover:text-white'}`}
       >
         <Menu className={`w-6 h-6 ${isMobileMenuOpen ? 'stroke-[2.5]' : 'stroke-2'}`} aria-hidden="true" />
       </button>

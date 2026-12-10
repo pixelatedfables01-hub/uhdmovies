@@ -147,7 +147,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               className={`text-[8px] sm:text-[9px] font-bold px-1 py-0.5 rounded-sm border leading-none ${
                 item.quality === "HD"
                   ? "bg-[#1a1a1a] text-white border-white/20"
-                  : "bg-[#1a1a1a] text-red-400 border-[#2a2a2a]/50"
+                  : "bg-[#1a1a1a] text-green-400 border-[#2a2a2a]/50"
               }`}
             >
               {item.quality}
@@ -156,7 +156,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               className={`text-[8px] sm:text-[9px] font-bold px-1 py-0.5 rounded-sm leading-none ${
                 item.type === "MOVIE"
                   ? "bg-yellow-500 text-black"
-                  : "bg-red-700 text-white"
+                  : "bg-green-700 text-white"
               }`}
             >
               {item.type}
@@ -173,7 +173,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               className={`w-[22px] h-[22px] sm:w-6 sm:h-6 p-1 rounded flex items-center justify-center transition-colors ${
                 isFavorite
-                  ? "bg-red-700 text-white hover:bg-red-600 border border-transparent"
+                  ? "bg-green-700 text-white hover:bg-green-600 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
@@ -188,7 +188,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
               title={isAdded ? "Remove from My List" : "Add to My List"}
               className={`w-[22px] h-[22px] sm:w-6 sm:h-6 p-1 rounded flex items-center justify-center transition-colors ${
                 isAdded
-                  ? "bg-red-700 text-white hover:bg-red-600 shadow-md shadow-red-950/50 border border-transparent"
+                  ? "bg-green-700 text-white hover:bg-green-600 shadow-md shadow-green-950/50 border border-transparent"
                   : "bg-black/80 text-white hover:bg-[#222222] border border-white/20 hover:border-[#2a2a2a]"
               }`}
             >
@@ -203,7 +203,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
       </div>
 
       <div>
-        <h3 className="text-[12px] sm:text-[13px] font-bold text-white truncate group-hover:text-red-400 transition-colors leading-snug">
+        <h3 className="text-[12px] sm:text-[13px] font-bold text-white truncate group-hover:text-green-400 transition-colors leading-snug">
           {item.title}
         </h3>
         <div className="flex justify-between items-center text-[11px] text-gray-400 mt-0.5">

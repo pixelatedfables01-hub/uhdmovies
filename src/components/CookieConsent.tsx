@@ -96,7 +96,7 @@ export default function CookieConsent() {
               <button
                 type="button"
                 onClick={handleAcceptAll}
-                className="px-4 py-2 text-sm font-medium bg-red-700 hover:bg-red-600 text-white rounded-md transition-colors"
+                className="px-4 py-2 text-sm font-medium bg-green-700 hover:bg-green-600 text-white rounded-md transition-colors"
               >
                 {t("cookie.accept", "Accept")}
               </button>
@@ -134,7 +134,7 @@ export default function CookieConsent() {
                   <h3 className="font-semibold text-white mb-1">{t("cookie.necessary", "Strictly Necessary")}</h3>
                   <p className="text-gray-400 text-xs">{t("cookie.necessary_desc", "Required for the website to function properly.")}</p>
                 </div>
-                <div className="text-red-600 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>{t("cookie.active", "Active")}</div>
+                <div className="text-green-600 whitespace-nowrap flex items-center"><Check className="w-4 h-4 mr-1"/>{t("cookie.active", "Active")}</div>
               </div>
 
               <div className="flex items-start justify-between gap-4 p-3 border border-white/10 rounded-lg">
@@ -169,7 +169,7 @@ export default function CookieConsent() {
               </button>
               <button
                 onClick={handleSavePreferences}
-                className="px-4 py-2 text-sm font-medium bg-red-700 hover:bg-red-600 text-white rounded-md transition-colors w-full sm:w-auto"
+                className="px-4 py-2 text-sm font-medium bg-green-700 hover:bg-green-600 text-white rounded-md transition-colors w-full sm:w-auto"
               >
                 {t("cookie.save", "Save Preferences")}
               </button>

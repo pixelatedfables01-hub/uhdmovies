@@ -30,12 +30,12 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
       {
         label: "Featured Items",
         value: featured,
-        icon: <TrendingUp className="w-6 h-6 text-red-600" />,
+        icon: <TrendingUp className="w-6 h-6 text-green-600" />,
       },
       {
         label: "Total Media",
         value: media.length,
-        icon: <PlayCircle className="w-6 h-6 text-red-600" />,
+        icon: <PlayCircle className="w-6 h-6 text-green-600" />,
       },
     ];
   }, [media]);
@@ -121,7 +121,7 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
                   </td>
                   <td className="p-4">
                     <span
-                      className={`px-2 py-1 rounded text-xs font-bold ${item.status === "Published" ? "bg-[#222222]/20 text-red-400" : "bg-yellow-500/20 text-yellow-500"}`}
+                      className={`px-2 py-1 rounded text-xs font-bold ${item.status === "Published" ? "bg-[#222222]/20 text-green-400" : "bg-yellow-500/20 text-yellow-500"}`}
                     >
                       {item.status || "Published"}
                     </span>

@@ -8,9 +8,9 @@ import { useSiteSettings } from '../firebase';
 
 const DISMISS_STORAGE_KEY = 'moviezen_share_notice_dismissed';
 
-export const DEFAULT_SHARE_NOTICE_TITLE = 'MovieZen';
+export const DEFAULT_SHARE_NOTICE_TITLE = 'UHDMovies';
 export const DEFAULT_SHARE_NOTICE_MESSAGE =
-  'MovieZen has a new URL. Share it with your friends using the buttons below.';
+  'UHDMovies has a new URL. Share it with your friends using the buttons below.';
 
 interface FloatingShareNoticeProps {
   previewMode?: boolean;
@@ -171,7 +171,7 @@ export function ShareNoticeCard({
     >
       <span
         aria-hidden="true"
-        className="absolute left-3 top-4 bottom-4 w-[3px] rounded-full bg-[#e6392d]"
+        className="absolute left-3 top-4 bottom-4 w-[3px] rounded-full bg-[#22c55e]"
       />
 
       <div className="pl-3.5">
@@ -222,7 +222,7 @@ export default function FloatingShareNotice({
 }: FloatingShareNoticeProps) {
   const { settings, loading } = useSiteSettings();
   const [dismissed, setDismissed] = useState(true);
-  const [resolvedOrigin, setResolvedOrigin] = useState('https://moviezen.me');
+  const [resolvedOrigin, setResolvedOrigin] = useState('https://uhdmovie.site');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

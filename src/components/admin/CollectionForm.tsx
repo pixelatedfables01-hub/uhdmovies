@@ -126,7 +126,7 @@ export default function CollectionForm({
     <div className="bg-[#18181b] border border-white/10 rounded-2xl p-6 sm:p-8 max-w-5xl mx-auto shadow-2xl animate-in fade-in duration-200">
       <div className="flex items-center justify-between pb-6 mb-6 border-b border-[#2a2a2a]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-600/20 text-red-500 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-green-600/20 text-green-500 flex items-center justify-center font-bold">
             <Layers className="w-5 h-5" />
           </div>
           <div>
@@ -160,7 +160,7 @@ export default function CollectionForm({
               placeholder="e.g. Marvel Cinematic Universe"
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-green-500"
             />
           </div>
 
@@ -173,7 +173,7 @@ export default function CollectionForm({
               placeholder="e.g. mcu-saga"
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:border-green-500"
             />
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function CollectionForm({
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-green-500"
             >
               <option value="Franchise">Franchise / Movie Saga</option>
               <option value="Director Spotlight">Director Spotlight</option>
@@ -203,7 +203,7 @@ export default function CollectionForm({
                 type="checkbox"
                 checked={featured}
                 onChange={(e) => setFeatured(e.target.checked)}
-                className="w-5 h-5 rounded text-red-600 focus:ring-red-500 bg-[#111111] border-[#2a2a2a]"
+                className="w-5 h-5 rounded text-green-600 focus:ring-green-500 bg-[#111111] border-[#2a2a2a]"
               />
               <div>
                 <span className="text-sm font-bold text-white flex items-center gap-1.5">
@@ -229,7 +229,7 @@ export default function CollectionForm({
               placeholder="https://image.tmdb.org/t/p/original/... or Unsplash"
               value={backdropUrl}
               onChange={(e) => setBackdropUrl(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-green-500"
             />
           </div>
 
@@ -242,7 +242,7 @@ export default function CollectionForm({
               placeholder="https://image.tmdb.org/t/p/w500/..."
               value={posterUrl}
               onChange={(e) => setPosterUrl(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-green-500"
             />
           </div>
         </div>
@@ -257,7 +257,7 @@ export default function CollectionForm({
             placeholder="Describe what makes this film saga or playlist unique..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl p-4 text-sm focus:outline-none focus:border-red-500 leading-relaxed"
+            className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl p-4 text-sm focus:outline-none focus:border-green-500 leading-relaxed"
           />
         </div>
 
@@ -266,7 +266,7 @@ export default function CollectionForm({
           <div className="flex items-center justify-between mb-3">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Film className="w-4 h-4 text-red-500" />
+                <Film className="w-4 h-4 text-green-500" />
                 Select Movies & Series ({selectedIds.length} added)
               </h3>
               <p className="text-xs text-gray-400">
@@ -284,7 +284,7 @@ export default function CollectionForm({
                   placeholder="Filter available movies..."
                   value={mediaSearch}
                   onChange={(e) => setMediaSearch(e.target.value)}
-                  className="w-full bg-[#18181b] border border-[#2a2a2a] text-white rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-red-500"
+                  className="w-full bg-[#18181b] border border-[#2a2a2a] text-white rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-green-500"
                 />
                 <Search className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-2" />
               </div>
@@ -312,7 +312,7 @@ export default function CollectionForm({
                         )}
                       </div>
                       <div className="truncate">
-                        <div className="text-xs font-semibold text-white truncate group-hover:text-red-400">
+                        <div className="text-xs font-semibold text-white truncate group-hover:text-green-400">
                           {m.title}
                         </div>
                         <div className="text-[10px] text-gray-400">
@@ -322,7 +322,7 @@ export default function CollectionForm({
                     </div>
                     <button
                       type="button"
-                      className="p-1 rounded bg-red-600/20 text-red-400 group-hover:bg-red-600 group-hover:text-white transition-colors shrink-0 ml-2"
+                      className="p-1 rounded bg-green-600/20 text-green-400 group-hover:bg-green-600 group-hover:text-white transition-colors shrink-0 ml-2"
                       title="Add to collection"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -352,7 +352,7 @@ export default function CollectionForm({
                     className="flex items-center justify-between p-2 rounded-lg bg-[#18181b] border border-white/5 group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-xs font-mono font-bold text-red-500 w-5 text-center">
+                      <span className="text-xs font-mono font-bold text-green-500 w-5 text-center">
                         #{idx + 1}
                       </span>
                       <div className="relative w-8 h-10 rounded overflow-hidden bg-[#222222] shrink-0">
@@ -399,7 +399,7 @@ export default function CollectionForm({
                       <button
                         type="button"
                         onClick={() => handleRemoveMedia(m.id)}
-                        className="p-1 text-red-400 hover:text-red-300 hover:bg-red-950/40 rounded transition-colors"
+                        className="p-1 text-green-400 hover:text-green-300 hover:bg-green-950/40 rounded transition-colors"
                         title="Remove from collection"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -430,7 +430,7 @@ export default function CollectionForm({
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-red-600/30 transition-all cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-green-600/30 transition-all cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {saving ? 'Saving...' : initialData ? 'Update Collection' : 'Create Collection'}

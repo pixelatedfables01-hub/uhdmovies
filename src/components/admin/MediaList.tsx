@@ -226,7 +226,7 @@ export default function MediaList({
           {onBulkImport && (
             <button
               onClick={onBulkImport}
-              className="flex items-center gap-2 bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 text-red-400 px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
+              className="flex items-center gap-2 bg-green-600/15 hover:bg-green-600/25 border border-green-500/30 text-green-400 px-4 py-2 rounded-full font-bold text-sm transition-colors shrink-0"
             >
               <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">Bulk Import</span>
@@ -371,7 +371,7 @@ export default function MediaList({
                   </td>
                   <td className="p-4">
                     <span
-                      className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${item.status === "Draft" ? "bg-gray-500/20 text-gray-400" : "bg-[#222222]/20 text-red-400"}`}
+                      className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${item.status === "Draft" ? "bg-gray-500/20 text-gray-400" : "bg-[#222222]/20 text-green-400"}`}
                     >
                       {item.status || "Published"}
                     </span>
@@ -384,7 +384,7 @@ export default function MediaList({
                       <button
                         onClick={() => handleQuickAlert(item)}
                         disabled={broadcastingId === item.id}
-                        className="p-2 bg-red-600/20 hover:bg-red-600/40 rounded-full transition-colors text-red-400 disabled:opacity-50"
+                        className="p-2 bg-green-600/20 hover:bg-green-600/40 rounded-full transition-colors text-green-400 disabled:opacity-50"
                         title="Send Alert to Telegram, Discord & Facebook"
                       >
                         {broadcastingId === item.id ? (
@@ -402,7 +402,7 @@ export default function MediaList({
                       </button>
                       <button
                         onClick={() => handleDelete(item.id, item.title)}
-                        className="p-2 bg-[#222222]/20 hover:bg-[#222222]/40 rounded-full transition-colors text-red-600"
+                        className="p-2 bg-[#222222]/20 hover:bg-[#222222]/40 rounded-full transition-colors text-green-600"
                         title="Delete"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -443,7 +443,7 @@ export default function MediaList({
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="px-5 py-2.5 rounded-full bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 text-xs font-bold transition-colors flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-green-600/20 hover:bg-green-600/30 border border-green-500/30 text-green-300 text-xs font-bold transition-colors flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {loadingMore ? "Loading more from database..." : "Load Next Chunk from Database"}

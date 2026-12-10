@@ -522,7 +522,7 @@ export default function AdminSettings() {
         <div className="flex flex-col gap-6 max-w-2xl mt-12 border-t border-[#2a2a2a] pt-8">
           <div className="flex flex-col space-y-2">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <BellRing className="w-5 h-5 text-red-500" />
+              <BellRing className="w-5 h-5 text-green-500" />
               Movie Alerts &amp; Social Channels
             </h3>
             <p className="text-sm text-gray-400 leading-relaxed">
@@ -603,7 +603,7 @@ export default function AdminSettings() {
                     setSavingSocial(false);
                   }
                 }}
-                className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-red-900/20 whitespace-nowrap"
+                className="bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-green-900/20 whitespace-nowrap"
               >
                 <Save className="w-4 h-4" />
                 {savingSocial ? 'Saving...' : 'Save Channel Links'}
@@ -615,7 +615,7 @@ export default function AdminSettings() {
           <div className="mt-4 pt-6 border-t border-[#2a2a2a] space-y-5">
             <div>
               <h4 className="text-base font-bold text-white flex items-center gap-2">
-                <Send className="w-4 h-4 text-red-500" />
+                <Send className="w-4 h-4 text-green-500" />
                 Auto-Broadcast Credentials (1-Click Movie Alerts)
               </h4>
               <p className="text-xs text-gray-400 mt-1 leading-relaxed">
@@ -632,8 +632,8 @@ export default function AdminSettings() {
                 type="url"
                 value={alertConfig.siteBaseUrl}
                 onChange={(e) => setAlertConfig((prev) => ({ ...prev, siteBaseUrl: e.target.value }))}
-                className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-2.5 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
-                placeholder="https://moviezen.me (leave blank to use current domain)"
+                className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-2.5 text-sm focus:outline-none focus:border-green-500 focus:bg-[#222222] transition-colors"
+                placeholder="https://uhdmovie.site (leave blank to use current domain)"
               />
             </div>
 
@@ -754,13 +754,13 @@ export default function AdminSettings() {
                     saveStoredAlertConfig(alertConfig);
                     const res = await broadcastMovieAlert(
                       {
-                        title: 'MovieZen Test Alert',
+                        title: 'UHDMovies Test Alert',
                         type: 'MOVIE',
                         year: String(new Date().getFullYear()),
                         quality: '1080p HD',
                         rating: '8.5',
                         genres: ['Action', 'Sci-Fi'],
-                        description: 'Test alert sent from MovieZen Admin Panel to verify your channels.',
+                        description: 'Test alert sent from UHDMovies Admin Panel to verify your channels.',
                         customMessage: 'Test broadcast successful!',
                       },
                       alertConfig
@@ -787,7 +787,7 @@ export default function AdminSettings() {
                     setTestingBroadcast(false);
                   }
                 }}
-                className="bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 disabled:opacity-50 text-red-200 px-5 py-2.5 rounded-xl font-bold text-sm transition-colors flex items-center gap-2"
+                className="bg-green-600/20 hover:bg-green-600/30 border border-green-500/40 disabled:opacity-50 text-green-200 px-5 py-2.5 rounded-xl font-bold text-sm transition-colors flex items-center gap-2"
               >
                 <Send className="w-4 h-4" />
                 {testingBroadcast ? 'Sending Test...' : 'Send Test Alert'}
@@ -916,7 +916,7 @@ export default function AdminSettings() {
                           <button
                             type="button"
                             onClick={() => slot.desktopSetter('')}
-                            className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1"
+                            className="text-[11px] text-green-400 hover:text-green-300 font-semibold flex items-center gap-1"
                           >
                             <Trash2 className="w-3 h-3" />
                             Clear
@@ -954,7 +954,7 @@ export default function AdminSettings() {
                           <button
                             type="button"
                             onClick={() => slot.mobileSetter('')}
-                            className="text-[11px] text-red-400 hover:text-red-300 font-semibold flex items-center gap-1"
+                            className="text-[11px] text-green-400 hover:text-green-300 font-semibold flex items-center gap-1"
                           >
                             <Trash2 className="w-3 h-3" />
                             Clear
@@ -1073,7 +1073,7 @@ export default function AdminSettings() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex flex-col space-y-2">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Share2 className="w-5 h-5 text-red-500" />
+                <Share2 className="w-5 h-5 text-green-500" />
                 Floating URL Share Notice (Bottom-Right Card)
               </h3>
               <p className="text-sm text-gray-400 leading-relaxed">
@@ -1086,7 +1086,7 @@ export default function AdminSettings() {
                 type="checkbox"
                 checked={shareNoticeEnabled}
                 onChange={(e) => setShareNoticeEnabled(e.target.checked)}
-                className="w-4 h-4 accent-red-600 rounded"
+                className="w-4 h-4 accent-green-600 rounded"
               />
               <span className="text-xs font-bold text-white whitespace-nowrap">
                 {shareNoticeEnabled ? 'Enabled' : 'Disabled'}
@@ -1105,7 +1105,7 @@ export default function AdminSettings() {
                   maxLength={120}
                   value={shareNoticeTitle}
                   onChange={(e) => setShareNoticeTitle(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-green-500 focus:bg-[#222222] transition-colors"
                   placeholder={DEFAULT_SHARE_NOTICE_TITLE}
                 />
               </div>
@@ -1119,7 +1119,7 @@ export default function AdminSettings() {
                   maxLength={300}
                   value={shareNoticeMessage}
                   onChange={(e) => setShareNoticeMessage(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors resize-y"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-green-500 focus:bg-[#222222] transition-colors resize-y"
                   placeholder={DEFAULT_SHARE_NOTICE_MESSAGE}
                 />
               </div>
@@ -1132,8 +1132,8 @@ export default function AdminSettings() {
                   type="url"
                   value={shareNoticeUrl}
                   onChange={(e) => setShareNoticeUrl(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-red-500 focus:bg-[#222222] transition-colors"
-                  placeholder="https://moviezen.me (defaults to current site URL)"
+                  className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-green-500 focus:bg-[#222222] transition-colors"
+                  placeholder="https://uhdmovie.site (defaults to current site URL)"
                 />
               </div>
 
@@ -1158,7 +1158,7 @@ export default function AdminSettings() {
                     setSavingShareNotice(false);
                   }
                 }}
-                className="bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-red-900/20 whitespace-nowrap"
+                className="bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold text-sm transition-colors flex items-center gap-2 shadow-lg shadow-green-900/20 whitespace-nowrap"
               >
                 <Save className="w-4 h-4" />
                 {savingShareNotice ? 'Saving...' : 'Save Share Notice'}

@@ -13,11 +13,11 @@ export default function NotFoundView() {
     <div className="flex-grow bg-[#111111] min-h-[80vh] flex flex-col items-center justify-center p-6 text-center pt-24">
 
       <div className="relative mb-8">
-        <div className="text-[120px] md:text-[180px] font-black text-transparent bg-clip-text bg-gradient-to-b from-red-600 to-[#111111] leading-none select-none">
+        <div className="text-[120px] md:text-[180px] font-black text-transparent bg-clip-text bg-gradient-to-b from-green-600 to-[#111111] leading-none select-none">
           404
         </div>
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-16 h-16 md:w-24 md:h-24 bg-[#222222] rounded-full flex items-center justify-center animate-pulse shadow-[0_0_30px_rgba(220,38,38,0.5)]">
+          <div className="w-16 h-16 md:w-24 md:h-24 bg-[#222222] rounded-full flex items-center justify-center animate-pulse shadow-[0_0_30px_rgba(22,163,74,0.5)]">
             <span className="text-white font-black text-2xl md:text-3xl">!?</span>
           </div>
         </div>
@@ -34,7 +34,7 @@ export default function NotFoundView() {
       <div className="flex flex-col sm:flex-row gap-4 w-full justify-center max-w-md mx-auto">
         <Link 
           href="/" 
-          className="flex-1 bg-red-600 hover:bg-red-500 text-white px-6 py-4 rounded-xl font-bold transition flex items-center justify-center gap-2"
+          className="flex-1 bg-green-600 hover:bg-green-500 text-white px-6 py-4 rounded-xl font-bold transition flex items-center justify-center gap-2"
         >
           <Home className="w-5 h-5" />
           Go Home

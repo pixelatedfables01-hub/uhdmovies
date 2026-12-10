@@ -17,12 +17,8 @@ import {
   Square,
   Sparkles,
   XCircle,
-  Play,
   ChevronDown,
   ChevronUp,
-  Copy,
-  Check,
-  ExternalLink,
   RefreshCw,
   Layers,
   Languages,
@@ -38,12 +34,14 @@ import {
   OTHER_TMDB_LANGUAGE_NAMES,
   resolveTmdbLanguageName,
 } from '../../lib/tmdb-languages';
-import { buildVidyTvUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
-import { buildVidFastTvUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
-import { buildEmbedMasterTvUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
-import { buildVidSrcTvUrl, normalizeVidSrcInput } from '../../lib/vidsrc';
-import { buildVidaeasyTvUrl, normalizeVidaeasyInput } from '../../lib/vidaeasy';
-import { buildVidNestTvUrl, normalizeVidNestInput } from '../../lib/vidnest';
+import { getVidRiftTvUrl } from '../../lib/vidrift';
+import { getVidBoltTvUrl } from '../../lib/vidbolt';
+
+type TvEmbedProviderKey = 'vidrift' | 'vidbolt';
+const TV_EMBED_PROVIDERS: { key: TvEmbedProviderKey; label: string }[] = [
+  { key: 'vidrift', label: 'VidRift' },
+  { key: 'vidbolt', label: 'VidBolt' },
+];
 
 interface TvBulkImporterProps {
   existingMedia: MediaItem[];
@@ -51,8 +49,6 @@ interface TvBulkImporterProps {
   onGoToTvShows?: () => void;
 }
 
-type EmbedProviderKey = 'vidy' | 'vidfast' | 'embedmaster' | 'vidsrc' | 'vidaeasy' | 'vidnest';
-type EmbedPlayersMap = Record<EmbedProviderKey, string>;
 type TvSortMode = 'top_rated' | 'popular' | 'latest';
 
 interface SeasonSummary {
@@ -81,66 +77,14 @@ interface PreviewTvShow {
   cast: string[];
   seasonsSummary: SeasonSummary[];
   totalEpisodes: number;
-  samplePlayers: EmbedPlayersMap; // S01E01 preview URLs
   existingId?: string;
   existingItem?: MediaItem;
   isDuplicate: boolean;
-  missingSeasonsOrEmbeds: boolean;
+  missingSeasons: boolean;
   selected: boolean;
   importStatus?: 'pending' | 'importing' | 'done' | 'error';
   errorMsg?: string;
 }
-
-const TV_EMBED_PROVIDERS: {
-  key: EmbedProviderKey;
-  label: string;
-  domain: string;
-  build: (id: string, season: number, episode: number) => string;
-  normalize: (raw?: string | null) => string;
-}[] = [
-  {
-    key: 'vidy',
-    label: 'Vidy',
-    domain: 'vidy.st',
-    build: (id, s, e) => buildVidyTvUrl(id, s, e),
-    normalize: normalizeVidyEmbedInput,
-  },
-  {
-    key: 'vidfast',
-    label: 'VidFast',
-    domain: 'vidfast.pro',
-    build: (id, s, e) => buildVidFastTvUrl(id, s, e),
-    normalize: normalizeVidFastEmbedInput,
-  },
-  {
-    key: 'embedmaster',
-    label: 'EmbedMaster',
-    domain: 'embedmaster.link',
-    build: (id, s, e) => buildEmbedMasterTvUrl(id, s, e),
-    normalize: normalizeEmbedMasterInput,
-  },
-  {
-    key: 'vidsrc',
-    label: 'VidSrc',
-    domain: 'vidsrc.sh',
-    build: (id, s, e) => buildVidSrcTvUrl(id, s, e),
-    normalize: normalizeVidSrcInput,
-  },
-  {
-    key: 'vidaeasy',
-    label: 'Vidaeasy',
-    domain: 'videasy.xyz',
-    build: (id, s, e) => buildVidaeasyTvUrl(id, s, e),
-    normalize: normalizeVidaeasyInput,
-  },
-  {
-    key: 'vidnest',
-    label: 'VidNest',
-    domain: 'vidnest.fun',
-    build: (id, s, e) => buildVidNestTvUrl(id, s, e),
-    normalize: normalizeVidNestInput,
-  },
-];
 
 const TMDB_TV_GENRE_MAP: Record<number, string> = {
   10759: 'Action',
@@ -208,43 +152,9 @@ function normalizeNetworkName(name: string): string | null {
   return null;
 }
 
-function buildTvEpisodeEmbeds(
-  tmdbId: string,
-  imdbId: string,
-  seasonNum: number,
-  episodeNum: number,
-  enabledProviders: Record<EmbedProviderKey, boolean>,
-  preferImdbForVidSrc: boolean
-): EmbedPlayersMap {
-  const vidsrcId = preferImdbForVidSrc && imdbId && /^tt\d+$/i.test(imdbId) ? imdbId : tmdbId;
-  return {
-    vidy: enabledProviders.vidy ? buildVidyTvUrl(tmdbId, seasonNum, episodeNum) : '',
-    vidfast: enabledProviders.vidfast ? buildVidFastTvUrl(tmdbId, seasonNum, episodeNum) : '',
-    embedmaster: enabledProviders.embedmaster
-      ? buildEmbedMasterTvUrl(tmdbId, seasonNum, episodeNum)
-      : '',
-    vidsrc: enabledProviders.vidsrc ? buildVidSrcTvUrl(vidsrcId, seasonNum, episodeNum) : '',
-    vidaeasy: enabledProviders.vidaeasy ? buildVidaeasyTvUrl(tmdbId, seasonNum, episodeNum) : '',
-    vidnest: enabledProviders.vidnest ? buildVidNestTvUrl(tmdbId, seasonNum, episodeNum) : '',
-  };
-}
-
-function hasAnyTvEpisodeEmbeds(item?: MediaItem): boolean {
+function hasAnyTvEpisodes(item?: MediaItem): boolean {
   if (!item?.seasons || item.seasons.length === 0) return false;
-  return item.seasons.some(
-    (s) =>
-      Array.isArray(s.episodes) &&
-      s.episodes.some(
-        (ep) =>
-          Boolean(ep.videoUrl?.trim()) ||
-          Boolean(ep.players?.vidy?.trim()) ||
-          Boolean(ep.players?.vidfast?.trim()) ||
-          Boolean(ep.players?.embedmaster?.trim()) ||
-          Boolean(ep.players?.vidsrc?.trim()) ||
-          Boolean(ep.players?.vidaeasy?.trim()) ||
-          Boolean(ep.players?.vidnest?.trim())
-      )
-  );
+  return item.seasons.some((s) => Array.isArray(s.episodes) && s.episodes.length > 0);
 }
 
 export default function TvBulkImporter({
@@ -263,21 +173,15 @@ export default function TvBulkImporter({
   const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
   const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
   const [fetchEpisodeDetails, setFetchEpisodeDetails] = useState<boolean>(true);
-  const [vidSrcUseImdb, setVidSrcUseImdb] = useState<boolean>(false);
-  const [enabledProviders, setEnabledProviders] = useState<Record<EmbedProviderKey, boolean>>({
-    vidy: true,
-    vidfast: true,
-    embedmaster: true,
-    vidsrc: true,
-    vidaeasy: true,
-    vidnest: true,
+  const [enabledProviders, setEnabledProviders] = useState<Record<TvEmbedProviderKey, boolean>>({
+    vidrift: true,
+    vidbolt: true,
   });
 
   const [isFetching, setIsFetching] = useState(false);
   const [fetchProgress, setFetchProgress] = useState({ current: 0, total: 0 });
   const [previewList, setPreviewList] = useState<PreviewTvShow[]>([]);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0, failed: 0 });
@@ -317,11 +221,6 @@ export default function TvBulkImporter({
     return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap, existingTvList: tvList };
   }, [existingMedia]);
 
-  const enabledProviderCount = useMemo(
-    () => TV_EMBED_PROVIDERS.filter((p) => enabledProviders[p.key]).length,
-    [enabledProviders]
-  );
-
   const buildTmdbAuth = (rawKey: string) => {
     const trimmed = rawKey.trim();
     const isBearer = trimmed.startsWith('eyJ');
@@ -330,54 +229,6 @@ export default function TvBulkImporter({
       : undefined;
     const keyParam = isBearer ? '' : `&api_key=${encodeURIComponent(trimmed)}`;
     return { headers, keyParam };
-  };
-
-  const toggleProvider = (key: EmbedProviderKey) => {
-    setEnabledProviders((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      setPreviewList((list) =>
-        list.map((show) => ({
-          ...show,
-          samplePlayers: buildTvEpisodeEmbeds(
-            show.tmdbId,
-            show.imdbId,
-            1,
-            1,
-            next,
-            vidSrcUseImdb
-          ),
-        }))
-      );
-      return next;
-    });
-  };
-
-  const handleToggleVidSrcImdb = (checked: boolean) => {
-    setVidSrcUseImdb(checked);
-    setPreviewList((prev) =>
-      prev.map((show) => ({
-        ...show,
-        samplePlayers: buildTvEpisodeEmbeds(
-          show.tmdbId,
-          show.imdbId,
-          1,
-          1,
-          enabledProviders,
-          checked
-        ),
-      }))
-    );
-  };
-
-  const handleCopyUrl = async (copyId: string, url: string) => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedField(copyId);
-      setTimeout(() => setCopiedField((cur) => (cur === copyId ? null : cur)), 1500);
-    } catch {
-      toast.error('Could not copy URL');
-    }
   };
 
   const handleShowLanguageChange = (tmdbId: string, nextLanguage: string) => {
@@ -601,7 +452,7 @@ export default function TvBulkImporter({
               ) ||
               undefined;
             const isDuplicate = Boolean(existingMatch);
-            const missingSeasonsOrEmbeds = Boolean(existingMatch && !hasAnyTvEpisodeEmbeds(existingMatch));
+            const missingSeasons = Boolean(existingMatch && !hasAnyTvEpisodes(existingMatch));
 
             return {
               tmdbId,
@@ -623,18 +474,10 @@ export default function TvBulkImporter({
               cast,
               seasonsSummary,
               totalEpisodes,
-              samplePlayers: buildTvEpisodeEmbeds(
-                tmdbId,
-                imdbId,
-                1,
-                1,
-                enabledProviders,
-                vidSrcUseImdb
-              ),
               existingId: existingMatch?.id,
               existingItem: existingMatch,
               isDuplicate,
-              missingSeasonsOrEmbeds,
+              missingSeasons,
               selected: !isDuplicate,
               importStatus: 'pending',
             };
@@ -649,7 +492,7 @@ export default function TvBulkImporter({
       if (!controller.signal.aborted) {
         const newCount = mappedShows.filter((m) => !m.isDuplicate).length;
         toast.success(
-          `Loaded ${mappedShows.length} TV shows with seasons & ${enabledProviderCount} episode embed servers (${newCount} new).`
+          `Loaded ${mappedShows.length} TV shows with seasons (${newCount} new).`
         );
       }
     } catch (err: any) {
@@ -667,8 +510,8 @@ export default function TvBulkImporter({
     [previewList]
   );
 
-  const missingEmbedExistingCount = useMemo(
-    () => previewList.filter((m) => m.isDuplicate && m.missingSeasonsOrEmbeds).length,
+  const missingSeasonsExistingCount = useMemo(
+    () => previewList.filter((m) => m.isDuplicate && m.missingSeasons).length,
     [previewList]
   );
 
@@ -685,12 +528,12 @@ export default function TvBulkImporter({
       prev.map((m) =>
         m.importStatus === 'done'
           ? m
-          : m.isDuplicate && m.missingSeasonsOrEmbeds
+          : m.isDuplicate && m.missingSeasons
             ? { ...m, selected: true }
             : m
       )
     );
-    toast.success('Selected existing TV shows missing episode embed URLs.');
+    toast.success('Selected existing TV shows missing episodes.');
   };
 
   const toggleItem = (tmdbId: string) => {
@@ -745,6 +588,11 @@ export default function TvBulkImporter({
       const targetCount = Math.min(sum.episodeCount, remainingBudget);
       const episodes: Episode[] = [];
 
+      const buildEpPlayers = (seasonNumber: number, episodeNumber: number) => ({
+        vidrift: enabledProviders.vidrift ? getVidRiftTvUrl(show.tmdbId, seasonNumber, episodeNumber) : '',
+        vidbolt: enabledProviders.vidbolt ? getVidBoltTvUrl(show.tmdbId, seasonNumber, episodeNumber) : '',
+      });
+
       if (tmdbEpisodes && tmdbEpisodes.length > 0) {
         for (const ep of tmdbEpisodes.slice(0, targetCount)) {
           const epNum = Math.max(1, Number(ep?.episode_number) || episodes.length + 1);
@@ -760,14 +608,7 @@ export default function TvBulkImporter({
             videoUrl: '',
             subtitleUrl: '',
             subtitle_vtt: '',
-            players: buildTvEpisodeEmbeds(
-              show.tmdbId,
-              show.imdbId,
-              sum.seasonNumber,
-              epNum,
-              enabledProviders,
-              vidSrcUseImdb
-            ),
+            players: buildEpPlayers(sum.seasonNumber, epNum),
           });
         }
       } else {
@@ -779,14 +620,7 @@ export default function TvBulkImporter({
             videoUrl: '',
             subtitleUrl: '',
             subtitle_vtt: '',
-            players: buildTvEpisodeEmbeds(
-              show.tmdbId,
-              show.imdbId,
-              sum.seasonNumber,
-              epNum,
-              enabledProviders,
-              vidSrcUseImdb
-            ),
+            players: buildEpPlayers(sum.seasonNumber, epNum),
           });
         }
       }
@@ -806,11 +640,6 @@ export default function TvBulkImporter({
   const handleBulkImport = async () => {
     if (selectedShows.length === 0) {
       toast.error('Select at least one TV show to import.');
-      return;
-    }
-
-    if (enabledProviderCount === 0) {
-      toast.error('Enable at least one Embed Player server before importing.');
       return;
     }
 
@@ -916,7 +745,7 @@ export default function TvBulkImporter({
                   importStatus: 'done',
                   selected: false,
                   isDuplicate: true,
-                  missingSeasonsOrEmbeds: false,
+                  missingSeasons: false,
                 }
               : m
           )
@@ -946,8 +775,8 @@ export default function TvBulkImporter({
       onRefresh();
       toast.success(
         failed > 0
-          ? `Saved ${done} TV shows with seasons & embed URLs (${failed} failed).`
-          : `Successfully saved ${done} TV shows with all seasons, episodes & ${enabledProviderCount} embed URLs!`
+          ? `Saved ${done} TV shows with seasons (${failed} failed).`
+          : `Successfully saved ${done} TV shows with all seasons & episodes!`
       );
     } else if (failed > 0) {
       toast.error(`Failed to import ${failed} TV shows.`);
@@ -959,11 +788,11 @@ export default function TvBulkImporter({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Tv className="w-6 h-6 text-red-500" />
-            TV Show Bulk Importer (Seasons, Episodes &amp; Embeds)
+            <Tv className="w-6 h-6 text-green-500" />
+            TV Show Bulk Importer (Seasons &amp; Episodes)
           </h2>
           <p className="text-gray-400 text-sm mt-1">
-            Fetch Top TV Shows by year or all-time with auto-fetched Seasons, Episodes, Network, Trailers, Cast, and all 6 Episode Embed URLs.
+            Fetch Top TV Shows by year or all-time with auto-fetched Seasons, Episodes, Network, Trailers &amp; Cast.
           </p>
         </div>
 
@@ -991,14 +820,14 @@ export default function TvBulkImporter({
               value={tmdbApiKey}
               onChange={(e) => handleSaveApiKey(e.target.value)}
               placeholder="Paste your TMDB v3 API Key or v4 Bearer Token"
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-green-500"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-red-400" />
+                <Calendar className="w-3.5 h-3.5 text-green-400" />
                 First Air Year
               </label>
               <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300 cursor-pointer">
@@ -1006,7 +835,7 @@ export default function TvBulkImporter({
                   type="checkbox"
                   checked={useYearFilter}
                   onChange={(e) => setUseYearFilter(e.target.checked)}
-                  className="accent-red-600 w-3.5 h-3.5 rounded"
+                  className="accent-green-600 w-3.5 h-3.5 rounded"
                 />
                 Filter Year
               </label>
@@ -1018,7 +847,7 @@ export default function TvBulkImporter({
               value={year}
               disabled={!useYearFilter}
               onChange={(e) => setYear(Number(e.target.value) || 2020)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 disabled:opacity-50"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500 disabled:opacity-50"
             />
           </div>
 
@@ -1030,7 +859,7 @@ export default function TvBulkImporter({
             <select
               value={count}
               onChange={(e) => setCount(Number(e.target.value))}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={20}>Top 20 TV Shows</option>
               <option value={50}>Top 50 TV Shows</option>
@@ -1049,7 +878,7 @@ export default function TvBulkImporter({
             onClick={() => setUseYearFilter(false)}
             className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors border ${
               !useYearFilter
-                ? 'bg-red-600 text-white border-red-500'
+                ? 'bg-green-600 text-white border-green-500'
                 : 'bg-[#111111] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
             }`}
           >
@@ -1065,62 +894,13 @@ export default function TvBulkImporter({
               }}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors border ${
                 useYearFilter && year === y
-                  ? 'bg-red-600 text-white border-red-500'
+                  ? 'bg-green-600 text-white border-green-500'
                   : 'bg-[#111111] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
               }`}
             >
               {y}
             </button>
           ))}
-        </div>
-
-        {/* Auto-Fetch Episode Embed Servers */}
-        <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/20 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Play className="w-4 h-4 text-red-500 fill-red-500" />
-              <span className="text-xs font-bold uppercase tracking-wider text-red-400">
-                Auto-Fetch Episode Embed URLs ({enabledProviderCount}/6 Active Per Episode)
-              </span>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={vidSrcUseImdb}
-                onChange={(e) => handleToggleVidSrcImdb(e.target.checked)}
-                className="accent-red-600 w-3.5 h-3.5 rounded"
-              />
-              Prefer IMDb ID (tt...) for VidSrc when available
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {TV_EMBED_PROVIDERS.map((provider) => {
-              const isOn = enabledProviders[provider.key];
-              return (
-                <button
-                  key={provider.key}
-                  type="button"
-                  onClick={() => toggleProvider(provider.key)}
-                  className={`flex flex-col items-start px-3 py-2 rounded-xl border text-left transition-colors ${
-                    isOn
-                      ? 'bg-red-600/15 border-red-500/40 text-white'
-                      : 'bg-[#111111] border-[#2a2a2a] text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  <span className="text-xs font-bold flex items-center gap-1.5">
-                    <span
-                      className={`w-2 h-2 rounded-full ${isOn ? 'bg-emerald-400' : 'bg-gray-600'}`}
-                    />
-                    {provider.label}
-                  </span>
-                  <span className="text-[11px] text-gray-400 truncate w-full mt-0.5">
-                    {provider.domain}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-[#2a2a2a]">
@@ -1131,7 +911,7 @@ export default function TvBulkImporter({
             <select
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as TvSortMode)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="top_rated">Top Rated (IMDb / Vote Avg)</option>
               <option value="popular">Most Popular</option>
@@ -1147,7 +927,7 @@ export default function TvBulkImporter({
               value={minVotes}
               onChange={(e) => setMinVotes(Number(e.target.value))}
               disabled={sortMode === 'popular'}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 disabled:opacity-50"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500 disabled:opacity-50"
             >
               <option value={0}>Any (0+ votes)</option>
               <option value={25}>25+ votes</option>
@@ -1166,7 +946,7 @@ export default function TvBulkImporter({
               <select
                 value={quality}
                 onChange={(e) => setQuality(e.target.value as 'HD' | 'CAM')}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="HD">HD</option>
                 <option value="CAM">CAM</option>
@@ -1174,7 +954,7 @@ export default function TvBulkImporter({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'Published' | 'Draft')}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="Published">Published</option>
                 <option value="Draft">Draft</option>
@@ -1188,7 +968,7 @@ export default function TvBulkImporter({
                 type="checkbox"
                 checked={fetchEpisodeDetails}
                 onChange={(e) => setFetchEpisodeDetails(e.target.checked)}
-                className="accent-red-600 w-4 h-4 rounded"
+                className="accent-green-600 w-4 h-4 rounded"
               />
               Fetch real episode titles &amp; air dates
             </label>
@@ -1198,7 +978,7 @@ export default function TvBulkImporter({
                 type="button"
                 onClick={handleFetchTvShows}
                 disabled={isFetching || isImporting}
-                className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition-colors"
+                className="flex-1 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition-colors"
               >
                 {isFetching ? (
                   <>
@@ -1236,7 +1016,7 @@ export default function TvBulkImporter({
             <select
               value={sourceLanguageCode}
               onChange={(e) => setSourceLanguageCode(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="">All Languages (Any Original Language)</option>
               <optgroup label="Popular Languages">
@@ -1264,7 +1044,7 @@ export default function TvBulkImporter({
             <select
               value={uploadLanguage}
               onChange={(e) => setUploadLanguage(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="AUTO">Auto (Detect from TMDB)</option>
               <optgroup label="Popular Languages">
@@ -1283,6 +1063,34 @@ export default function TvBulkImporter({
               </optgroup>
               <option value="Other">Other</option>
             </select>
+          </div>
+        </div>
+
+        {/* Auto-Fill Embed Servers */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#2a2a2a]">
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+            Auto-Fill Episode Embed Servers ({Object.values(enabledProviders).filter(Boolean).length}/{TV_EMBED_PROVIDERS.length})
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {TV_EMBED_PROVIDERS.map((p) => {
+              const active = enabledProviders[p.key];
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() =>
+                    setEnabledProviders((prev) => ({ ...prev, [p.key]: !prev[p.key] }))
+                  }
+                  className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300'
+                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1310,7 +1118,7 @@ export default function TvBulkImporter({
                 <Square className="w-3.5 h-3.5" />
                 Deselect All
               </button>
-              {missingEmbedExistingCount > 0 && (
+              {missingSeasonsExistingCount > 0 && (
                 <button
                   type="button"
                   disabled={isImporting}
@@ -1318,7 +1126,7 @@ export default function TvBulkImporter({
                   className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-bold text-amber-300 flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Fill Episodes ({missingEmbedExistingCount} existing)
+                  Fill Episodes ({missingSeasonsExistingCount} existing)
                 </button>
               )}
               <span className="text-xs text-gray-400 font-medium">
@@ -1373,9 +1181,6 @@ export default function TvBulkImporter({
           <div className="max-h-[600px] overflow-y-auto divide-y divide-white/5">
             {previewList.map((show, idx) => {
               const isExpanded = Boolean(expandedRows[show.tmdbId]);
-              const activeEmbedCount = TV_EMBED_PROVIDERS.filter(
-                (p) => enabledProviders[p.key] && Boolean(show.samplePlayers?.[p.key])
-              ).length;
 
               return (
                 <div key={show.tmdbId} className={show.selected ? 'bg-white/[0.02]' : ''}>
@@ -1430,7 +1235,7 @@ export default function TvBulkImporter({
                           </span>
                         )}
                         {show.network && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600/20 text-red-300 border border-red-500/20">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-green-600/20 text-green-300 border border-green-500/20">
                             {show.network}
                           </span>
                         )}
@@ -1456,10 +1261,10 @@ export default function TvBulkImporter({
                         type="button"
                         onClick={() => toggleRowExpanded(show.tmdbId)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 transition-colors"
-                        title="Preview Seasons & S01E01 Embed URLs"
+                        title="Preview Seasons & Language"
                       >
-                        <Play className="w-3 h-3 text-red-400 fill-red-400" />
-                        <span>{activeEmbedCount} Embeds/Ep</span>
+                        <Layers className="w-3 h-3 text-green-400" />
+                        <span>{show.seasonsSummary.length} Seasons</span>
                         {isExpanded ? (
                           <ChevronUp className="w-3.5 h-3.5 text-gray-400" />
                         ) : (
@@ -1482,7 +1287,7 @@ export default function TvBulkImporter({
                       {show.importStatus === 'error' && (
                         <span
                           title={show.errorMsg}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-red-400 bg-red-500/10 px-2.5 py-1 rounded-full"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-green-400 bg-green-500/10 px-2.5 py-1 rounded-full"
                         >
                           <AlertCircle className="w-3.5 h-3.5" />
                           Failed
@@ -1492,12 +1297,12 @@ export default function TvBulkImporter({
                         (show.isDuplicate ? (
                           <span
                             className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                              show.missingSeasonsOrEmbeds
+                              show.missingSeasons
                                 ? 'text-amber-300 bg-amber-500/15'
                                 : 'text-amber-400 bg-amber-500/10'
                             }`}
                           >
-                            {show.missingSeasonsOrEmbeds ? 'Missing Episodes' : 'Already Added'}
+                            {show.missingSeasons ? 'Missing Episodes' : 'Already Added'}
                           </span>
                         ) : (
                           <span className="text-xs font-bold text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-full">
@@ -1536,7 +1341,7 @@ export default function TvBulkImporter({
                             onChange={(e) =>
                               handleShowLanguageChange(show.tmdbId, e.target.value)
                             }
-                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-red-500 disabled:opacity-60"
+                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
                           >
                             <option value="">Not Set</option>
                             <optgroup label="Popular Languages">
@@ -1557,64 +1362,19 @@ export default function TvBulkImporter({
                           </select>
                         </label>
                       </div>
-
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                        Sample S01E01 Auto-Generated Embed URLs (Generated for all {show.totalEpisodes} episodes):
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {TV_EMBED_PROVIDERS.map((provider) => {
-                          const isEnabled = enabledProviders[provider.key];
-                          const val = show.samplePlayers?.[provider.key] || '';
-                          const copyId = `${show.tmdbId}:${provider.key}`;
-                          return (
-                            <div
-                              key={provider.key}
-                              className={`p-2.5 rounded-xl border ${
-                                isEnabled
-                                  ? 'bg-[#18181b] border-[#2a2a2a]'
-                                  : 'bg-[#141417] border-[#222225] opacity-55'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <span className="text-[11px] font-bold text-gray-300">
-                                  {provider.label}
-                                  {!isEnabled && ' (Disabled)'}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  {val && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyUrl(copyId, val)}
-                                        className="text-gray-400 hover:text-white transition-colors"
-                                        title="Copy S01E01 embed URL"
-                                      >
-                                        {copiedField === copyId ? (
-                                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                        ) : (
-                                          <Copy className="w-3.5 h-3.5" />
-                                        )}
-                                      </button>
-                                      <a
-                                        href={val}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-gray-400 hover:text-white transition-colors"
-                                        title={`Open S01E01 ${provider.label} embed`}
-                                      >
-                                        <ExternalLink className="w-3.5 h-3.5" />
-                                      </a>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-300 truncate">
-                                {val || 'Disabled'}
-                              </div>
-                            </div>
-                          );
-                        })}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-300">
+                        {enabledProviders.vidrift && (
+                          <div className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 truncate font-mono">
+                            <span className="text-emerald-400 font-sans font-bold mr-1.5">S01E01 VidRift:</span>
+                            {getVidRiftTvUrl(show.tmdbId, show.seasonsSummary[0]?.seasonNumber || 1, 1)}
+                          </div>
+                        )}
+                        {enabledProviders.vidbolt && (
+                          <div className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 truncate font-mono">
+                            <span className="text-emerald-400 font-sans font-bold mr-1.5">S01E01 VidBolt:</span>
+                            {getVidBoltTvUrl(show.tmdbId, show.seasonsSummary[0]?.seasonNumber || 1, 1)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

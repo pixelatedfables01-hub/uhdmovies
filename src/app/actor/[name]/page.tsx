@@ -13,7 +13,7 @@ export async function generateMetadata({
   } catch {}
   return {
     title: `${actorName} - Movies & TV Shows`,
-    description: `Watch all movies and TV shows featuring ${actorName} available in HD on MovieZen.`,
+    description: `Watch all movies and TV shows featuring ${actorName} available in HD on UHDMovies.`,
   };
 }
 

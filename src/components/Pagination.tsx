@@ -140,7 +140,7 @@ export default function Pagination({
         }}
         className={`min-w-[36px] sm:min-w-[40px] h-9 sm:h-10 px-2 rounded-xl border text-xs sm:text-sm font-bold transition-all duration-150 flex items-center justify-center cursor-pointer select-none tabular-nums ${
           isActive
-            ? 'bg-red-600 border-red-500 text-white shadow-[0_0_18px_rgba(229,9,20,0.45)] ring-1 ring-red-400/40'
+            ? 'bg-green-600 border-green-500 text-white shadow-[0_0_18px_rgba(22, 163, 74,0.45)] ring-1 ring-green-400/40'
             : 'bg-[#1f1f23] border-white/[0.07] text-gray-300 hover:bg-[#2a2a30] hover:text-white hover:border-white/20'
         }`}
       >
@@ -261,7 +261,7 @@ export default function Pagination({
               value={jumpInput}
               onChange={(e) => setJumpInput(e.target.value)}
               aria-label="Jump to page number"
-              className="w-12 h-9 bg-[#111113] border border-white/10 focus:border-red-500 rounded-xl text-center text-xs font-bold text-white focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="w-12 h-9 bg-[#111113] border border-white/10 focus:border-green-500 rounded-xl text-center text-xs font-bold text-white focus:outline-none tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </form>
         )}

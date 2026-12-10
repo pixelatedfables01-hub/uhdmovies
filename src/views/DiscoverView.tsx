@@ -264,7 +264,7 @@ export default function DiscoverView({
   };
 
   const selectClassName =
-    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 font-medium hover:border-gray-600 focus:outline-none focus:border-red-600/60 appearance-none cursor-pointer transition-colors shadow-inner";
+    "w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 font-medium hover:border-gray-600 focus:outline-none focus:border-green-600/60 appearance-none cursor-pointer transition-colors shadow-inner";
 
   const heroItems = useMemo(() => {
     return [...catalog]
@@ -285,8 +285,8 @@ export default function DiscoverView({
       </Suspense>
       <SEO 
         title="Discover Free Movie Streaming Websites & Collections" 
-        description="Explore the best free online movie streaming sites collections. MovieZen is one of the top free sites to watch movies, offering personalized recommendations."
-        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "discover movies", "trending movies", "top rated tv series", "moviezen discover"]}
+        description="Explore the best free online movie streaming sites collections. UHDMovies is one of the top free sites to watch movies, offering personalized recommendations."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "discover movies", "trending movies", "top rated tv series", "uhdmovies discover"]}
       />
 
       {/* 1. DISCOVER HERO CAROUSEL */}
@@ -300,7 +300,7 @@ export default function DiscoverView({
       {queryParam && (
         <div className="mb-8 flex items-center justify-between flex-wrap gap-4 bg-[#1a1a1a]/60 border border-white/5 rounded-2xl p-6">
           <div>
-            <span className="text-xs uppercase font-bold tracking-widest text-red-500">{t("discover.search_results", "Search Results")}</span>
+            <span className="text-xs uppercase font-bold tracking-widest text-green-500">{t("discover.search_results", "Search Results")}</span>
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-1">
               "{queryParam}"
             </h1>
@@ -330,7 +330,7 @@ export default function DiscoverView({
       <div className="bg-[#141414] border border-[#262626] rounded-2xl p-4 sm:p-6 mb-10 shadow-2xl">
         <div className="flex items-center justify-between mb-5 pb-3 border-b border-white/5">
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-red-500" aria-hidden="true" />
+            <Filter className="w-4 h-4 text-green-500" aria-hidden="true" />
             <span className="text-sm font-black uppercase tracking-wider text-white">{t("discover.filter_explore", "Filter & Explore")}</span>
             <span className="text-xs text-gray-400 font-semibold">({filteredMovies.length} {t("discover.available", "Available")})</span>
           </div>
@@ -339,7 +339,7 @@ export default function DiscoverView({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-xs text-red-400 hover:text-red-300 font-bold flex items-center gap-1.5 transition-colors"
+              className="text-xs text-green-400 hover:text-green-300 font-bold flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> {t("discover.reset_filters", "Reset Filters")}
             </button>
@@ -552,7 +552,7 @@ export default function DiscoverView({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="px-6 py-2.5 bg-red-700 hover:bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-red-600/20"
+              className="px-6 py-2.5 bg-green-700 hover:bg-green-600 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-green-600/20"
             >
               {t("discover.reset_all_filters", "Reset All Filters")}
             </button>
@@ -579,7 +579,7 @@ export default function DiscoverView({
             disabled={loadingMore}
             className="px-6 py-3 rounded-xl bg-[#1a1a1a] hover:bg-[#252525] border border-[#2a2a2a] text-white font-bold text-xs sm:text-sm transition-colors flex items-center gap-2 disabled:opacity-60 cursor-pointer"
           >
-            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-red-500" />}
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin text-green-500" />}
             {loadingMore ? t("discover.loading_more", "Loading more titles...") : t("discover.load_more", "Load More Titles")}
           </button>
         </div>

@@ -131,7 +131,7 @@ export function AdminSkeleton() {
 export function SectionSpinner({ label = "Loading..." }: { label?: string }) {
   return (
     <div className="w-full py-10 flex items-center justify-center gap-3 text-gray-400 text-sm">
-      <div className="w-5 h-5 border-2 border-red-600/40 border-t-red-600 rounded-full animate-spin" />
+      <div className="w-5 h-5 border-2 border-green-600/40 border-t-green-600 rounded-full animate-spin" />
       <span>{label}</span>
     </div>
   );

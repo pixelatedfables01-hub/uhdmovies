@@ -83,7 +83,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
   if (loading) {
     return (
       <div className="flex-grow flex items-center justify-center py-24 text-white">
-        <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         </p>
         <Link
           href="/collections"
-          className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-all"
+          className="px-6 py-2.5 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl transition-all"
         >
           Back to All Collections
         </Link>
@@ -109,8 +109,8 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
   return (
     <div className="flex-grow flex flex-col w-full pb-16 animate-in fade-in duration-300">
       <SEO
-        title={`${collection.title} - Complete Movie Collection | MovieZen`}
-        description={collection.description || `Watch all movies and TV shows from ${collection.title} in HD on MovieZen.`}
+        title={`${collection.title} - Complete Movie Collection | UHDMovies`}
+        description={collection.description || `Watch all movies and TV shows from ${collection.title} in HD on UHDMovies.`}
         image={collection.backdropUrl || collection.posterUrl}
       />
 
@@ -145,12 +145,12 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
 
           <div className="flex flex-wrap items-center gap-2.5 mb-3">
             {collection.category && (
-              <span className="px-3 py-1 bg-red-600 text-white text-xs font-black uppercase rounded-full shadow-lg shadow-red-600/40 tracking-wider">
+              <span className="px-3 py-1 bg-green-600 text-white text-xs font-black uppercase rounded-full shadow-lg shadow-green-600/40 tracking-wider">
                 {collection.category}
               </span>
             )}
             <span className="px-3 py-1 bg-white/10 backdrop-blur-md text-gray-300 text-xs font-semibold rounded-full border border-white/10 flex items-center gap-1.5">
-              <Film className="w-3.5 h-3.5 text-red-400" />
+              <Film className="w-3.5 h-3.5 text-green-400" />
               {collectionItems.length} Titles
             </span>
             {collection.featured && (
@@ -173,7 +173,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
             {collectionItems.length > 0 && (
               <button
                 onClick={() => onSelectMedia(collectionItems[0])}
-                className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center gap-2 text-sm shadow-xl shadow-red-600/30 transition-all hover:scale-105 cursor-pointer"
+                className="px-6 py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl flex items-center gap-2 text-sm shadow-xl shadow-green-600/30 transition-all hover:scale-105 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-white" />
                 Start Watching ({collectionItems[0].title})
@@ -195,7 +195,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
         <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#2a2a2a]">
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
-              <Film className="w-5 h-5 text-red-500" />
+              <Film className="w-5 h-5 text-green-500" />
               Anthology Tracklist ({collectionItems.length})
             </h2>
             <p className="text-gray-400 text-xs sm:text-sm mt-0.5">
@@ -233,7 +233,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
             </p>
             <Link
               href="/discover"
-              className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-500 transition-colors inline-block"
+              className="px-4 py-2 bg-green-600 text-white rounded-xl text-xs font-bold hover:bg-green-500 transition-colors inline-block"
             >
               Explore Discover
             </Link>
@@ -251,7 +251,7 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
                 <Link
                   key={c.id}
                   href={`/collections/${c.slug}`}
-                  className="group p-4 bg-[#161618] border border-[#2a2a2a] hover:border-red-500/40 rounded-xl transition-all flex flex-col justify-between"
+                  className="group p-4 bg-[#161618] border border-[#2a2a2a] hover:border-green-500/40 rounded-xl transition-all flex flex-col justify-between"
                 >
                   <div className="relative aspect-[16/9] w-full rounded-lg overflow-hidden bg-[#222222] mb-3">
                     {isOptimizableImageSrc(optimizeImageUrl(c.backdropUrl || c.posterUrl, 'hero')) && (
@@ -267,10 +267,10 @@ export default function CollectionDetailView({ onSelectMedia, customMedia = [] }
                     )}
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-red-400 uppercase tracking-wider block mb-1">
+                    <span className="text-[10px] font-bold text-green-400 uppercase tracking-wider block mb-1">
                       {c.category || 'Collection'}
                     </span>
-                    <h4 className="text-sm font-bold text-white group-hover:text-red-400 transition-colors line-clamp-1">
+                    <h4 className="text-sm font-bold text-white group-hover:text-green-400 transition-colors line-clamp-1">
                       {c.title}
                     </h4>
                   </div>

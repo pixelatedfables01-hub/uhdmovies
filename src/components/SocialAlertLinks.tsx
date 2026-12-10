@@ -85,8 +85,8 @@ export default function SocialAlertLinks({ settings }: SocialAlertLinksProps) {
   return (
     <div className="w-full bg-[#141414] border border-[#2a2a2a] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-lg bg-red-600/15 border border-red-600/30 flex items-center justify-center shrink-0">
-          <BellRing className="w-4 h-4 text-red-500" />
+        <div className="w-9 h-9 rounded-lg bg-green-600/15 border border-green-600/30 flex items-center justify-center shrink-0">
+          <BellRing className="w-4 h-4 text-green-500" />
         </div>
         <div className="min-w-0">
           <div className="text-white font-bold text-sm tracking-tight leading-tight">

@@ -17,13 +17,8 @@ import {
   Square,
   Sparkles,
   XCircle,
-  Play,
   ChevronDown,
   ChevronUp,
-  Copy,
-  Check,
-  ExternalLink,
-  RefreshCw,
   Languages,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -37,22 +32,20 @@ import {
   OTHER_TMDB_LANGUAGE_NAMES,
   resolveTmdbLanguageName,
 } from '../../lib/tmdb-languages';
-import { buildVidyMovieUrl, normalizeVidyEmbedInput } from '../../lib/vidy';
-import { buildVidFastMovieUrl, normalizeVidFastEmbedInput } from '../../lib/vidfast';
-import { buildEmbedMasterMovieUrl, normalizeEmbedMasterInput } from '../../lib/embedmaster';
-import { buildVidSrcMovieUrl, normalizeVidSrcInput } from '../../lib/vidsrc';
-import { buildVidaeasyMovieUrl, normalizeVidaeasyInput } from '../../lib/vidaeasy';
-import { buildVidNestMovieUrl, normalizeVidNestInput } from '../../lib/vidnest';
+import { getVidRiftMovieUrl } from '../../lib/vidrift';
+import { getVidBoltMovieUrl } from '../../lib/vidbolt';
+
+type EmbedProviderKey = 'vidrift' | 'vidbolt';
+const EMBED_PROVIDERS: { key: EmbedProviderKey; label: string }[] = [
+  { key: 'vidrift', label: 'VidRift' },
+  { key: 'vidbolt', label: 'VidBolt' },
+];
 
 interface BulkImporterProps {
   existingMedia: MediaItem[];
   onRefresh: () => void;
   onGoToMovies?: () => void;
 }
-
-type EmbedProviderKey = 'vidy' | 'vidfast' | 'embedmaster' | 'vidsrc' | 'vidaeasy' | 'vidnest';
-
-type EmbedPlayersMap = Record<EmbedProviderKey, string>;
 
 interface PreviewMovie {
   tmdbId: string;
@@ -71,68 +64,15 @@ interface PreviewMovie {
   bannerUrl: string;
   trailerUrl: string;
   cast: string[];
-  players: EmbedPlayersMap;
   existingId?: string;
   existingItem?: MediaItem;
   isDuplicate: boolean;
-  missingEmbeds: boolean;
   selected: boolean;
   importStatus?: 'pending' | 'importing' | 'done' | 'error';
   errorMsg?: string;
 }
 
 type SortMode = 'top_rated' | 'popular' | 'revenue';
-
-const EMBED_PROVIDERS: {
-  key: EmbedProviderKey;
-  label: string;
-  domain: string;
-  build: (id: string) => string;
-  normalize: (raw?: string | null) => string;
-}[] = [
-  {
-    key: 'vidy',
-    label: 'Vidy',
-    domain: 'vidy.st',
-    build: (id) => buildVidyMovieUrl(id),
-    normalize: normalizeVidyEmbedInput,
-  },
-  {
-    key: 'vidfast',
-    label: 'VidFast',
-    domain: 'vidfast.pro',
-    build: (id) => buildVidFastMovieUrl(id),
-    normalize: normalizeVidFastEmbedInput,
-  },
-  {
-    key: 'embedmaster',
-    label: 'EmbedMaster',
-    domain: 'embedmaster.link',
-    build: (id) => buildEmbedMasterMovieUrl(id),
-    normalize: normalizeEmbedMasterInput,
-  },
-  {
-    key: 'vidsrc',
-    label: 'VidSrc',
-    domain: 'vidsrc.sh',
-    build: (id) => buildVidSrcMovieUrl(id),
-    normalize: normalizeVidSrcInput,
-  },
-  {
-    key: 'vidaeasy',
-    label: 'Vidaeasy',
-    domain: 'videasy.xyz',
-    build: (id) => buildVidaeasyMovieUrl(id),
-    normalize: normalizeVidaeasyInput,
-  },
-  {
-    key: 'vidnest',
-    label: 'VidNest',
-    domain: 'vidnest.fun',
-    build: (id) => buildVidNestMovieUrl(id),
-    normalize: normalizeVidNestInput,
-  },
-];
 
 const TMDB_GENRE_MAP: Record<number, string> = {
   28: 'Action',
@@ -177,34 +117,6 @@ const COUNTRY_MAP: Record<string, string> = {
 
 const QUICK_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2015, 2010, 2000];
 
-function buildEmbedPlayersMap(
-  tmdbId: string,
-  imdbId?: string,
-  preferImdbForVidSrc = false
-): EmbedPlayersMap {
-  const vidsrcId = preferImdbForVidSrc && imdbId && /^tt\d+$/i.test(imdbId) ? imdbId : tmdbId;
-  return {
-    vidy: buildVidyMovieUrl(tmdbId),
-    vidfast: buildVidFastMovieUrl(tmdbId),
-    embedmaster: buildEmbedMasterMovieUrl(tmdbId),
-    vidsrc: buildVidSrcMovieUrl(vidsrcId),
-    vidaeasy: buildVidaeasyMovieUrl(tmdbId),
-    vidnest: buildVidNestMovieUrl(tmdbId),
-  };
-}
-
-function hasAnySavedEmbed(item?: MediaItem): boolean {
-  if (!item?.players) return false;
-  return Boolean(
-    item.players.vidy?.trim() ||
-      item.players.vidfast?.trim() ||
-      item.players.embedmaster?.trim() ||
-      item.players.vidsrc?.trim() ||
-      item.players.vidaeasy?.trim() ||
-      item.players.vidnest?.trim()
-  );
-}
-
 export default function BulkImporter({
   existingMedia,
   onRefresh,
@@ -220,21 +132,15 @@ export default function BulkImporter({
   const [sourceLanguageCode, setSourceLanguageCode] = useState<string>('');
   const [uploadLanguage, setUploadLanguage] = useState<string>('AUTO');
   const [fetchFullDetails, setFetchFullDetails] = useState<boolean>(true);
-  const [vidSrcUseImdb, setVidSrcUseImdb] = useState<boolean>(false);
   const [enabledProviders, setEnabledProviders] = useState<Record<EmbedProviderKey, boolean>>({
-    vidy: true,
-    vidfast: true,
-    embedmaster: true,
-    vidsrc: true,
-    vidaeasy: true,
-    vidnest: true,
+    vidrift: true,
+    vidbolt: true,
   });
 
   const [isFetching, setIsFetching] = useState(false);
   const [fetchProgress, setFetchProgress] = useState({ current: 0, total: 0 });
   const [previewList, setPreviewList] = useState<PreviewMovie[]>([]);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0, failed: 0 });
@@ -274,11 +180,6 @@ export default function BulkImporter({
     return { existingByTmdbId: tmdbMap, existingByTitleYear: titleYearMap, existingMoviesList: moviesList };
   }, [existingMedia]);
 
-  const enabledProviderCount = useMemo(
-    () => EMBED_PROVIDERS.filter((p) => enabledProviders[p.key]).length,
-    [enabledProviders]
-  );
-
   const buildTmdbAuth = (rawKey: string) => {
     const trimmed = rawKey.trim();
     const isBearer = trimmed.startsWith('eyJ');
@@ -289,70 +190,10 @@ export default function BulkImporter({
     return { headers, keyParam };
   };
 
-  const toggleProvider = (key: EmbedProviderKey) => {
-    setEnabledProviders((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleToggleVidSrcImdb = (checked: boolean) => {
-    setVidSrcUseImdb(checked);
-    setPreviewList((prev) =>
-      prev.map((movie) => ({
-        ...movie,
-        players: {
-          ...movie.players,
-          vidsrc: buildVidSrcMovieUrl(
-            checked && movie.imdbId && /^tt\d+$/i.test(movie.imdbId) ? movie.imdbId : movie.tmdbId
-          ),
-        },
-      }))
-    );
-  };
-
-  const handlePlayerUrlChange = (tmdbId: string, key: EmbedProviderKey, value: string) => {
-    setPreviewList((prev) =>
-      prev.map((m) =>
-        m.tmdbId === tmdbId
-          ? { ...m, players: { ...m.players, [key]: value } }
-          : m
-      )
-    );
-  };
-
-  const handlePlayerUrlBlur = (tmdbId: string, key: EmbedProviderKey, value: string) => {
-    const provider = EMBED_PROVIDERS.find((p) => p.key === key);
-    if (!provider) return;
-    const normalized = provider.normalize(value);
-    if (normalized !== value) {
-      handlePlayerUrlChange(tmdbId, key, normalized);
-    }
-  };
-
   const handleMovieLanguageChange = (tmdbId: string, nextLanguage: string) => {
     setPreviewList((prev) =>
       prev.map((m) => (m.tmdbId === tmdbId ? { ...m, language: nextLanguage } : m))
     );
-  };
-
-  const handleRegenerateMovieEmbeds = (tmdbId: string) => {
-    setPreviewList((prev) =>
-      prev.map((m) =>
-        m.tmdbId === tmdbId
-          ? { ...m, players: buildEmbedPlayersMap(m.tmdbId, m.imdbId, vidSrcUseImdb) }
-          : m
-      )
-    );
-    toast.success('Embed URLs regenerated from TMDB ID.');
-  };
-
-  const handleCopyUrl = async (copyId: string, url: string) => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedField(copyId);
-      setTimeout(() => setCopiedField((cur) => (cur === copyId ? null : cur)), 1500);
-    } catch {
-      toast.error('Could not copy URL');
-    }
   };
 
   const handleFetchMovies = async () => {
@@ -519,9 +360,6 @@ export default function BulkImporter({
               ) ||
               undefined;
             const isDuplicate = Boolean(existingMatch);
-            const missingEmbeds = Boolean(existingMatch && !hasAnySavedEmbed(existingMatch));
-
-            const players = buildEmbedPlayersMap(tmdbId, imdbId, vidSrcUseImdb);
 
             return {
               tmdbId,
@@ -540,11 +378,9 @@ export default function BulkImporter({
               bannerUrl,
               trailerUrl: bestTrailer?.key ? `https://www.youtube.com/watch?v=${bestTrailer.key}` : '',
               cast,
-              players,
               existingId: existingMatch?.id,
               existingItem: existingMatch,
               isDuplicate,
-              missingEmbeds,
               selected: !isDuplicate,
               importStatus: 'pending',
             };
@@ -559,7 +395,7 @@ export default function BulkImporter({
       if (!controller.signal.aborted) {
         const newCount = mappedMovies.filter((m) => !m.isDuplicate).length;
         toast.success(
-          `Loaded ${mappedMovies.length} movies & ${enabledProviderCount} embed URLs each (${newCount} new).`
+          `Loaded ${mappedMovies.length} movies (${newCount} new).`
         );
       }
     } catch (err: any) {
@@ -577,30 +413,12 @@ export default function BulkImporter({
     [previewList]
   );
 
-  const missingEmbedExistingCount = useMemo(
-    () => previewList.filter((m) => m.isDuplicate && m.missingEmbeds).length,
-    [previewList]
-  );
-
   const toggleSelectAllNew = (checked: boolean) => {
     setPreviewList((prev) =>
       prev.map((m) =>
         m.isDuplicate || m.importStatus === 'done' ? m : { ...m, selected: checked }
       )
     );
-  };
-
-  const selectExistingMissingEmbeds = () => {
-    setPreviewList((prev) =>
-      prev.map((m) =>
-        m.importStatus === 'done'
-          ? m
-          : m.isDuplicate && m.missingEmbeds
-            ? { ...m, selected: true }
-            : m
-      )
-    );
-    toast.success('Selected existing movies that are missing embed URLs.');
   };
 
   const toggleItem = (tmdbId: string) => {
@@ -613,36 +431,9 @@ export default function BulkImporter({
     setExpandedRows((prev) => ({ ...prev, [tmdbId]: !prev[tmdbId] }));
   };
 
-  const resolvePlayersPayload = (movie: PreviewMovie): Partial<Record<EmbedProviderKey, string>> => {
-    const out: Partial<Record<EmbedProviderKey, string>> = {};
-    for (const provider of EMBED_PROVIDERS) {
-      if (!enabledProviders[provider.key]) {
-        out[provider.key] = '';
-        continue;
-      }
-      const rawValue = movie.players?.[provider.key] || '';
-      const normalized = provider.normalize(rawValue);
-      if (normalized) {
-        out[provider.key] = normalized;
-      } else {
-        const fallbackId =
-          provider.key === 'vidsrc' && vidSrcUseImdb && movie.imdbId && /^tt\d+$/i.test(movie.imdbId)
-            ? movie.imdbId
-            : movie.tmdbId;
-        out[provider.key] = provider.build(fallbackId);
-      }
-    }
-    return out;
-  };
-
   const handleBulkImport = async () => {
     if (selectedMovies.length === 0) {
       toast.error('Select at least one movie to import.');
-      return;
-    }
-
-    if (enabledProviderCount === 0) {
-      toast.error('Enable at least one Embed Player server before importing.');
       return;
     }
 
@@ -666,7 +457,6 @@ export default function BulkImporter({
       );
 
       try {
-        const playersPayload = resolvePlayersPayload(movie);
         const slug = `${movie.title} ${movie.year} ${quality}`
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
@@ -675,13 +465,19 @@ export default function BulkImporter({
         const resolvedLanguage =
           uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language;
 
+        const resolvedTmdbId = movie.existingItem?.tmdbId || movie.tmdbId;
+        const generatedPlayers = {
+          vidrift: enabledProviders.vidrift ? getVidRiftMovieUrl(resolvedTmdbId) : '',
+          vidbolt: enabledProviders.vidbolt ? getVidBoltMovieUrl(resolvedTmdbId) : '',
+        };
+
         if (movie.existingId && movie.existingItem) {
           const existing = movie.existingItem;
           const mergedPayload = {
             ...existing,
             title: existing.title || movie.title,
             type: 'MOVIE' as const,
-            tmdbId: existing.tmdbId || movie.tmdbId,
+            tmdbId: resolvedTmdbId,
             imageUrl: existing.imageUrl || movie.imageUrl,
             bannerUrl: existing.bannerUrl || movie.bannerUrl,
             rating: existing.rating || movie.rating,
@@ -705,7 +501,8 @@ export default function BulkImporter({
             isUpcoming: false,
             players: {
               ...(existing.players || {}),
-              ...playersPayload,
+              vidrift: existing.players?.vidrift || generatedPlayers.vidrift,
+              vidbolt: existing.players?.vidbolt || generatedPlayers.vidbolt,
             },
           };
           await updateMediaItem(movie.existingId, mergedPayload);
@@ -735,7 +532,7 @@ export default function BulkImporter({
             trending: false,
             isUpcoming: false,
             videoUrl: '',
-            players: playersPayload,
+            players: generatedPlayers,
           };
 
           await saveMediaItem(payload, { onDuplicate: 'skip' });
@@ -751,7 +548,6 @@ export default function BulkImporter({
                   importStatus: 'done',
                   selected: false,
                   isDuplicate: true,
-                  missingEmbeds: false,
                 }
               : m
           )
@@ -781,8 +577,8 @@ export default function BulkImporter({
       onRefresh();
       toast.success(
         failed > 0
-          ? `Saved ${done} movies with ${enabledProviderCount} embed URLs each (${failed} failed).`
-          : `Successfully saved ${done} movies (${year}) with all ${enabledProviderCount} embed URLs!`
+          ? `Saved ${done} movies (${failed} failed).`
+          : `Successfully saved ${done} movies (${year})!`
       );
     } else if (failed > 0) {
       toast.error(`Failed to import ${failed} movies.`);
@@ -794,11 +590,11 @@ export default function BulkImporter({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-white flex items-center gap-2.5">
-            <Sparkles className="w-6 h-6 text-red-500" />
+            <Sparkles className="w-6 h-6 text-green-500" />
             Bulk Movie Importer (By Year)
           </h2>
           <p className="text-gray-400 text-sm mt-1">
-            Fetch the top 100 IMDb/TMDB movies for any release year with auto-fetched Embed URLs (Vidy, VidFast, EmbedMaster, VidSrc, Vidaeasy, VidNest), posters, trailers &amp; cast.
+            Fetch the top 100 IMDb/TMDB movies for any release year with posters, trailers &amp; cast.
           </p>
         </div>
 
@@ -826,13 +622,13 @@ export default function BulkImporter({
               value={tmdbApiKey}
               onChange={(e) => handleSaveApiKey(e.target.value)}
               placeholder="Paste your TMDB v3 API Key or v4 Bearer Token"
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-green-500"
             />
           </div>
 
           <div>
             <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-              <Calendar className="w-3.5 h-3.5 text-red-400" />
+              <Calendar className="w-3.5 h-3.5 text-green-400" />
               Release Year
             </label>
             <input
@@ -841,7 +637,7 @@ export default function BulkImporter({
               max={new Date().getFullYear() + 2}
               value={year}
               onChange={(e) => setYear(Number(e.target.value) || 2020)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             />
           </div>
 
@@ -853,7 +649,7 @@ export default function BulkImporter({
             <select
               value={count}
               onChange={(e) => setCount(Number(e.target.value))}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={20}>Top 20 Movies</option>
               <option value={50}>Top 50 Movies</option>
@@ -874,62 +670,13 @@ export default function BulkImporter({
               onClick={() => setYear(y)}
               className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors border ${
                 year === y
-                  ? 'bg-red-600 text-white border-red-500'
+                  ? 'bg-green-600 text-white border-green-500'
                   : 'bg-[#111111] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
               }`}
             >
               {y}
             </button>
           ))}
-        </div>
-
-        {/* Auto-Fetch Embed Servers Configuration */}
-        <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/20 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Play className="w-4 h-4 text-red-500 fill-red-500" />
-              <span className="text-xs font-bold uppercase tracking-wider text-red-400">
-                Auto-Fetch &amp; Save Embed Player URLs ({enabledProviderCount}/6 Active)
-              </span>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={vidSrcUseImdb}
-                onChange={(e) => handleToggleVidSrcImdb(e.target.checked)}
-                className="accent-red-600 w-3.5 h-3.5 rounded"
-              />
-              Prefer IMDb ID (tt...) for VidSrc when available
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {EMBED_PROVIDERS.map((provider) => {
-              const isOn = enabledProviders[provider.key];
-              return (
-                <button
-                  key={provider.key}
-                  type="button"
-                  onClick={() => toggleProvider(provider.key)}
-                  className={`flex flex-col items-start px-3 py-2 rounded-xl border text-left transition-colors ${
-                    isOn
-                      ? 'bg-red-600/15 border-red-500/40 text-white'
-                      : 'bg-[#111111] border-[#2a2a2a] text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  <span className="text-xs font-bold flex items-center gap-1.5">
-                    <span
-                      className={`w-2 h-2 rounded-full ${isOn ? 'bg-emerald-400' : 'bg-gray-600'}`}
-                    />
-                    {provider.label}
-                  </span>
-                  <span className="text-[11px] text-gray-400 truncate w-full mt-0.5">
-                    {provider.domain}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-[#2a2a2a]">
@@ -940,7 +687,7 @@ export default function BulkImporter({
             <select
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="top_rated">Top Rated (IMDb / Vote Avg)</option>
               <option value="popular">Most Popular</option>
@@ -956,7 +703,7 @@ export default function BulkImporter({
               value={minVotes}
               onChange={(e) => setMinVotes(Number(e.target.value))}
               disabled={sortMode !== 'top_rated'}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500 disabled:opacity-50"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500 disabled:opacity-50"
             >
               <option value={0}>Any (0+ votes)</option>
               <option value={50}>50+ votes</option>
@@ -975,7 +722,7 @@ export default function BulkImporter({
               <select
                 value={quality}
                 onChange={(e) => setQuality(e.target.value as 'HD' | 'CAM')}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="HD">HD</option>
                 <option value="CAM">CAM</option>
@@ -983,7 +730,7 @@ export default function BulkImporter({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'Published' | 'Draft')}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="Published">Published</option>
                 <option value="Draft">Draft</option>
@@ -997,7 +744,7 @@ export default function BulkImporter({
                 type="checkbox"
                 checked={fetchFullDetails}
                 onChange={(e) => setFetchFullDetails(e.target.checked)}
-                className="accent-red-600 w-4 h-4 rounded"
+                className="accent-green-600 w-4 h-4 rounded"
               />
               Fetch full cast, runtime, IMDb ID &amp; trailers
             </label>
@@ -1007,7 +754,7 @@ export default function BulkImporter({
                 type="button"
                 onClick={handleFetchMovies}
                 disabled={isFetching || isImporting}
-                className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition-colors"
+                className="flex-1 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 text-sm transition-colors"
               >
                 {isFetching ? (
                   <>
@@ -1045,7 +792,7 @@ export default function BulkImporter({
             <select
               value={sourceLanguageCode}
               onChange={(e) => setSourceLanguageCode(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="">All Languages (Any Original Language)</option>
               <optgroup label="Popular Languages">
@@ -1073,7 +820,7 @@ export default function BulkImporter({
             <select
               value={uploadLanguage}
               onChange={(e) => setUploadLanguage(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value="AUTO">Auto (Detect from TMDB)</option>
               <optgroup label="Popular Languages">
@@ -1092,6 +839,34 @@ export default function BulkImporter({
               </optgroup>
               <option value="Other">Other</option>
             </select>
+          </div>
+        </div>
+
+        {/* Auto-Fill Embed Servers */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#2a2a2a]">
+          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+            Auto-Fill Embed Servers ({Object.values(enabledProviders).filter(Boolean).length}/{EMBED_PROVIDERS.length})
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {EMBED_PROVIDERS.map((p) => {
+              const active = enabledProviders[p.key];
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() =>
+                    setEnabledProviders((prev) => ({ ...prev, [p.key]: !prev[p.key] }))
+                  }
+                  className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300'
+                      : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1119,17 +894,6 @@ export default function BulkImporter({
                 <Square className="w-3.5 h-3.5" />
                 Deselect All
               </button>
-              {missingEmbedExistingCount > 0 && (
-                <button
-                  type="button"
-                  disabled={isImporting}
-                  onClick={selectExistingMissingEmbeds}
-                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-bold text-amber-300 flex items-center gap-1.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Fill Embeds ({missingEmbedExistingCount} existing)
-                </button>
-              )}
               <span className="text-xs text-gray-400 font-medium">
                 {selectedMovies.length} selected • {previewList.length} loaded
               </span>
@@ -1162,7 +926,7 @@ export default function BulkImporter({
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2 transition-colors shadow-lg shadow-emerald-950/40"
                 >
                   <Download className="w-4 h-4" />
-                  Save {selectedMovies.length} Movies + Embed URLs
+                  Save {selectedMovies.length} Movies
                 </button>
               )}
             </div>
@@ -1182,9 +946,6 @@ export default function BulkImporter({
           <div className="max-h-[600px] overflow-y-auto divide-y divide-white/5">
             {previewList.map((movie, idx) => {
               const isExpanded = Boolean(expandedRows[movie.tmdbId]);
-              const activeEmbedCount = EMBED_PROVIDERS.filter(
-                (p) => enabledProviders[p.key] && Boolean(movie.players?.[p.key])
-              ).length;
 
               return (
                 <div key={movie.tmdbId} className={movie.selected ? 'bg-white/[0.02]' : ''}>
@@ -1261,10 +1022,10 @@ export default function BulkImporter({
                         type="button"
                         onClick={() => toggleRowExpanded(movie.tmdbId)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 transition-colors"
-                        title="View or edit auto-fetched Embed URLs"
+                        title="Edit language override"
                       >
-                        <Play className="w-3 h-3 text-red-400 fill-red-400" />
-                        <span>{activeEmbedCount} Embeds</span>
+                        <Languages className="w-3 h-3 text-green-400" />
+                        <span>Language</span>
                         {isExpanded ? (
                           <ChevronUp className="w-3.5 h-3.5 text-gray-400" />
                         ) : (
@@ -1287,7 +1048,7 @@ export default function BulkImporter({
                       {movie.importStatus === 'error' && (
                         <span
                           title={movie.errorMsg}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-red-400 bg-red-500/10 px-2.5 py-1 rounded-full"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-green-400 bg-green-500/10 px-2.5 py-1 rounded-full"
                         >
                           <AlertCircle className="w-3.5 h-3.5" />
                           Failed
@@ -1295,14 +1056,8 @@ export default function BulkImporter({
                       )}
                       {(!movie.importStatus || movie.importStatus === 'pending') &&
                         (movie.isDuplicate ? (
-                          <span
-                            className={`text-xs font-bold px-2.5 py-1 rounded-full ${
-                              movie.missingEmbeds
-                                ? 'text-amber-300 bg-amber-500/15'
-                                : 'text-amber-400 bg-amber-500/10'
-                            }`}
-                          >
-                            {movie.missingEmbeds ? 'Missing Embeds' : 'Already Added'}
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full text-amber-400 bg-amber-500/10">
+                            Already Added
                           </span>
                         ) : (
                           <span className="text-xs font-bold text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-full">
@@ -1312,119 +1067,58 @@ export default function BulkImporter({
                     </div>
                   </div>
 
-                  {/* Expandable Auto-Fetched Embed URLs Panel */}
+                  {/* Expandable Language & Embed Preview Panel */}
                   {isExpanded && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="px-4 pb-4 pt-2 bg-[#111114] border-t border-white/5 space-y-3"
+                      className="px-4 pb-4 pt-2.5 bg-[#111114] border-t border-white/5 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                          Auto-Fetched Embed URLs &amp; Language for {movie.title}
+                          Language Override &amp; Embed Preview for {movie.title}
                         </span>
-                        <div className="flex items-center gap-3">
-                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
-                            <span>Language:</span>
-                            <select
-                              value={uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}
-                              disabled={uploadLanguage !== 'AUTO' || isImporting}
-                              onChange={(e) =>
-                                handleMovieLanguageChange(movie.tmdbId, e.target.value)
-                              }
-                              className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-red-500 disabled:opacity-60"
-                            >
-                              <option value="">Not Set</option>
-                              <optgroup label="Popular Languages">
-                                {POPULAR_LANGUAGE_NAMES.map((name) => (
-                                  <option key={`row-pop-${name}`} value={name}>
-                                    {name}
-                                  </option>
-                                ))}
-                              </optgroup>
-                              <optgroup label="All TMDB Languages (A–Z)">
-                                {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
-                                  <option key={`row-all-${name}`} value={name}>
-                                    {name}
-                                  </option>
-                                ))}
-                              </optgroup>
-                              <option value="Other">Other</option>
-                            </select>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => handleRegenerateMovieEmbeds(movie.tmdbId)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:text-red-300"
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-300">
+                          <span>Language:</span>
+                          <select
+                            value={uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language}
+                            disabled={uploadLanguage !== 'AUTO' || isImporting}
+                            onChange={(e) =>
+                              handleMovieLanguageChange(movie.tmdbId, e.target.value)
+                            }
+                            className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-green-500 disabled:opacity-60"
                           >
-                            <RefreshCw className="w-3 h-3" />
-                            Regenerate All
-                          </button>
-                        </div>
+                            <option value="">Not Set</option>
+                            <optgroup label="Popular Languages">
+                              {POPULAR_LANGUAGE_NAMES.map((name) => (
+                                <option key={`row-pop-${name}`} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="All TMDB Languages (A–Z)">
+                              {OTHER_TMDB_LANGUAGE_NAMES.map((name) => (
+                                <option key={`row-all-${name}`} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <option value="Other">Other</option>
+                          </select>
+                        </label>
                       </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        {EMBED_PROVIDERS.map((provider) => {
-                          const isEnabled = enabledProviders[provider.key];
-                          const val = movie.players?.[provider.key] || '';
-                          const copyId = `${movie.tmdbId}:${provider.key}`;
-                          return (
-                            <div
-                              key={provider.key}
-                              className={`p-2.5 rounded-xl border ${
-                                isEnabled
-                                  ? 'bg-[#18181b] border-[#2a2a2a]'
-                                  : 'bg-[#141417] border-[#222225] opacity-55'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <span className="text-[11px] font-bold text-gray-300">
-                                  {provider.label}
-                                  {!isEnabled && ' (Disabled)'}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  {val && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyUrl(copyId, val)}
-                                        className="text-gray-400 hover:text-white transition-colors"
-                                        title="Copy embed URL"
-                                      >
-                                        {copiedField === copyId ? (
-                                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                        ) : (
-                                          <Copy className="w-3.5 h-3.5" />
-                                        )}
-                                      </button>
-                                      <a
-                                        href={val}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-gray-400 hover:text-white transition-colors"
-                                        title={`Open ${provider.label} embed in new tab`}
-                                      >
-                                        <ExternalLink className="w-3.5 h-3.5" />
-                                      </a>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                              <input
-                                type="text"
-                                value={val}
-                                disabled={!isEnabled || isImporting}
-                                onChange={(e) =>
-                                  handlePlayerUrlChange(movie.tmdbId, provider.key, e.target.value)
-                                }
-                                onBlur={(e) =>
-                                  handlePlayerUrlBlur(movie.tmdbId, provider.key, e.target.value)
-                                }
-                                placeholder={`https://${provider.domain}/... or paste <iframe>`}
-                                className="w-full bg-[#111111] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-red-500"
-                              />
-                            </div>
-                          );
-                        })}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-300">
+                        {enabledProviders.vidrift && (
+                          <div className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 truncate font-mono">
+                            <span className="text-emerald-400 font-sans font-bold mr-1.5">VidRift:</span>
+                            {getVidRiftMovieUrl(movie.tmdbId)}
+                          </div>
+                        )}
+                        {enabledProviders.vidbolt && (
+                          <div className="bg-[#18181b] border border-[#2a2a2a] rounded-lg px-2.5 py-1.5 truncate font-mono">
+                            <span className="text-emerald-400 font-sans font-bold mr-1.5">VidBolt:</span>
+                            {getVidBoltMovieUrl(movie.tmdbId)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

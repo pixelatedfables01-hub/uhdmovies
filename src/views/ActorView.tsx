@@ -182,8 +182,8 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
   return (
     <div className="p-6 md:p-10 max-w-[1600px] mx-auto w-full flex-grow animate-in fade-in duration-300">
       <SEO
-        title={`${displayName} - Movies & TV Shows | MovieZen`}
-        description={`Watch all ${actorItems.length} movies and TV shows featuring ${displayName} available on MovieZen in HD.`}
+        title={`${displayName} - Movies & TV Shows | UHDMovies`}
+        description={`Watch all ${actorItems.length} movies and TV shows featuring ${displayName} available on UHDMovies in HD.`}
       />
 
       {/* Back Button */}
@@ -221,7 +221,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
         </div>
 
         <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-3 flex-grow">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-red-500">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-green-500">
             <User className="w-3.5 h-3.5" />
             Cast Filmography
           </div>
@@ -234,7 +234,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
 
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1">
             <span className="px-3 py-1.5 bg-[#111111] border border-[#2a2a2a] rounded-lg text-xs font-bold text-gray-200 flex items-center gap-1.5">
-              <Clapperboard className="w-3.5 h-3.5 text-red-500" />
+              <Clapperboard className="w-3.5 h-3.5 text-green-500" />
               {actorItems.length} {actorItems.length === 1 ? 'Title' : 'Titles'}
             </span>
             <span className="px-3 py-1.5 bg-[#111111] border border-[#2a2a2a] rounded-lg text-xs font-bold text-gray-200 flex items-center gap-1.5">
@@ -255,7 +255,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
           <button
             onClick={() => setTypeFilter('ALL')}
             className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors cursor-pointer ${
-              typeFilter === 'ALL' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'
+              typeFilter === 'ALL' ? 'bg-green-600 text-white' : 'text-gray-400 hover:text-white'
             }`}
           >
             All ({actorItems.length})
@@ -263,7 +263,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
           <button
             onClick={() => setTypeFilter('MOVIE')}
             className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors cursor-pointer ${
-              typeFilter === 'MOVIE' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'
+              typeFilter === 'MOVIE' ? 'bg-green-600 text-white' : 'text-gray-400 hover:text-white'
             }`}
           >
             Movies ({movieCount})
@@ -271,7 +271,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
           <button
             onClick={() => setTypeFilter('TV')}
             className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors cursor-pointer ${
-              typeFilter === 'TV' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'
+              typeFilter === 'TV' ? 'bg-green-600 text-white' : 'text-gray-400 hover:text-white'
             }`}
           >
             TV Shows ({tvCount})
@@ -293,7 +293,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
       {/* Results Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-10 h-10 border-4 border-green-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : visibleItems.length > 0 ? (
         <>
@@ -325,7 +325,7 @@ export default function ActorView({ onSelectMedia, customMedia = [] }: ActorView
           </p>
           <Link
             href="/discover"
-            className="inline-block px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-bold rounded-lg transition-colors"
+            className="inline-block px-6 py-2.5 bg-green-600 hover:bg-green-500 text-white text-sm font-bold rounded-lg transition-colors"
           >
             Browse All Titles
           </Link>

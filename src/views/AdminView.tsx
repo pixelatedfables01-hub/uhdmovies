@@ -220,7 +220,7 @@ export default function AdminView() {
       {/* Sidebar */}
       <aside className="w-full md:w-64 shrink-0 bg-[#111111] border-r border-[#2a2a2a] p-4 flex flex-col pt-8">
         <div className="px-4 mb-6">
-          <h2 className="text-red-600 font-black text-2xl tracking-tighter uppercase">Admin Panel</h2>
+          <h2 className="text-green-600 font-black text-2xl tracking-tighter uppercase">Admin Panel</h2>
           <div className="mt-2 flex items-center gap-2 text-xs text-gray-400">
             <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate" title={hasReachableSupabaseConfig ? supabaseProjectHost : 'Local Server Storage (.data/media-catalog.json)'}>
@@ -242,7 +242,7 @@ export default function AdminView() {
               }}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${
                 activeTab === item.id && !editingItem && !isAdding && !editingCollection && !isAddingCollection
-                  ? 'bg-[#222222] text-red-500'
+                  ? 'bg-[#222222] text-green-500'
                   : 'text-gray-400 hover:text-white hover:bg-white/5'
               }`}
             >

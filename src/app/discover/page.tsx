@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     "trending movies",
     "movie recommendations",
   ],
-  alternates: { canonical: "https://moviezen.me/discover" },
+  alternates: { canonical: "https://uhdmovie.site/discover" },
 };
 
 async function DiscoverContent() {

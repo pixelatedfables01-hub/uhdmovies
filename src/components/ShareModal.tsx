@@ -90,7 +90,7 @@ export default function ShareModal({ isOpen, onClose, url, title }: ShareModalPr
             value={url} 
             className="bg-transparent text-sm text-gray-400 flex-grow px-2 outline-none"
           />
-          <button onClick={handleCopy} className="bg-red-700 hover:bg-red-600 text-white p-2 rounded transition-colors whitespace-nowrap text-sm font-medium">
+          <button onClick={handleCopy} className="bg-green-700 hover:bg-green-600 text-white p-2 rounded transition-colors whitespace-nowrap text-sm font-medium">
             Copy
           </button>
         </div>

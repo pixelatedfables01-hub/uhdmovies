@@ -123,7 +123,7 @@ export default function HeroCarousel({
                       <span
                         className={`block h-1.5 rounded-full transition-opacity duration-200 ${
                           idx === currentIndex
-                            ? "bg-red-500 w-5"
+                            ? "bg-green-500 w-5"
                             : "bg-gray-400 hover:bg-gray-300 w-2"
                         }`}
                       />
@@ -143,7 +143,7 @@ export default function HeroCarousel({
                     }
                     onSelectMedia(item);
                   }}
-                  className="bg-red-700 hover:bg-red-600 shadow-[0_4px_14px_rgba(220,38,38,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-200 hover:scale-105 text-sm"
+                  className="bg-green-700 hover:bg-green-600 shadow-[0_4px_14px_rgba(22, 163, 74,0.3)] text-white px-4 py-2 rounded-md flex items-center gap-1.5 font-bold transition-transform duration-200 hover:scale-105 text-sm"
                 >
                   <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M8 5v14l11-7z" />

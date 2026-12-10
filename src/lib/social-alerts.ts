@@ -1,6 +1,6 @@
 'use client';
 
-import { getCurrentFirebaseUser, getFirebaseAuthLazy } from '../firebase';
+import { getActiveAuthBearerToken } from '../firebase';
 
 export interface SocialAlertConfig {
   siteBaseUrl: string;
@@ -48,7 +48,7 @@ export interface BroadcastResponse {
 const STORAGE_KEY = 'MOVIEZEN_ALERT_CONFIG';
 
 export const DEFAULT_ALERT_CONFIG: SocialAlertConfig = {
-  siteBaseUrl: 'https://moviezen.me',
+  siteBaseUrl: 'https://uhdmovie.site',
   telegramBotToken: '',
   telegramChatId: '',
   discordWebhookUrl: '',
@@ -89,20 +89,7 @@ export function getConfiguredChannelFlags(config: SocialAlertConfig) {
 }
 
 async function getAdminAuthToken(): Promise<string | null> {
-  try {
-    let fbUser = getCurrentFirebaseUser();
-    if (!fbUser) {
-      const fbAuth = await getFirebaseAuthLazy();
-      fbUser = fbAuth.currentUser;
-    }
-    if (fbUser) {
-      return await fbUser.getIdToken();
-    }
-  } catch {
-    // ignore
-  }
-
-  return null;
+  return getActiveAuthBearerToken();
 }
 
 export async function broadcastMovieAlert(

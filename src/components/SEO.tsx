@@ -14,8 +14,8 @@ interface SEOProps {
 }
 
 export default function SEO({ title, description, type = 'website', item, url, keywords, image }: SEOProps) {
-  const siteName = "MovieZen";
-  const defaultDescription = "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
+  const siteName = "UHDMovies";
+  const defaultDescription = "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -37,7 +37,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
         }
       }
       
-      currentUrl = `https://moviezen.me${pathname}`;
+      currentUrl = `https://uhdmovie.site${pathname}`;
     } catch (e) {
       currentUrl = rawUrl.split('?')[0].split('#')[0];
     }
@@ -46,7 +46,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Base details based on item
   const formattedTitle = item 
     ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - ${siteName}`) 
-    : (title ? `${title} | ${siteName}` : `Watch Free Movies Online HD | Moviezen Streaming TV Shows`);
+    : (title ? `${title} | ${siteName}` : `Watch Free Movies Online HD | UHDMovies Streaming TV Shows`);
 
   const formattedDescription = item
     ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)
@@ -132,7 +132,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "@type": "VideoObject",
           "name": item.title,
           "description": formattedDescription,
-          "thumbnailUrl": item.bannerUrl || item.heroUrl || item.imageUrl || "https://moviezen.me/apple-touch-icon.png",
+          "thumbnailUrl": item.bannerUrl || item.heroUrl || item.imageUrl || "https://uhdmovie.site/apple-touch-icon-1.png",
           "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
           "embedUrl": currentUrl,
           ...(item.videoUrl && { "contentUrl": item.videoUrl }),
@@ -153,7 +153,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": currentUrl.split('/').slice(0, 3).join('/') // Extracts origin like https://moviezen.me
+          "item": currentUrl.split('/').slice(0, 3).join('/') // Extracts origin like https://uhdmovie.site
         },
         {
           "@type": "ListItem",

@@ -13,8 +13,9 @@ import {
   Search,
   SkipForward,
   X,
+  Languages,
 } from "lucide-react";
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { saveReport, useSiteSettings, getMediaById, getMediaBySlug, type SiteSettings } from "../firebase";
@@ -27,12 +28,24 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import SocialAlertLinks from "../components/SocialAlertLinks";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
+import {
+  getVidRiftMovieUrl,
+  getVidRiftTvUrl,
+  normalizeVidRiftUrl,
+  withVidRiftParams,
+} from "../lib/vidrift";
+import {
+  getVidBoltMovieUrl,
+  getVidBoltTvUrl,
+  normalizeVidBoltUrl,
+  withVidBoltAutoplay,
+} from "../lib/vidbolt";
 
 const CustomVideoPlayer = dynamic(() => import("../components/CustomVideoPlayer"), {
   ssr: false,
   loading: () => (
     <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black z-10">
-      <div className="w-10 h-10 border-4 border-red-600/30 border-t-red-600 rounded-full animate-spin" />
+      <div className="w-10 h-10 border-4 border-green-600/30 border-t-green-600 rounded-full animate-spin" />
     </div>
   ),
 });
@@ -56,48 +69,45 @@ const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), {
 const Markdown = dynamic(() => import("react-markdown"), {
   ssr: false,
 });
-import {
-  buildVidyMovieUrl,
-  buildVidyTvUrl,
-  isVidyUrl,
-  normalizeVidyEmbedInput,
-  withVidyAutoplay,
-} from "../lib/vidy";
-import {
-  buildVidFastMovieUrl,
-  buildVidFastTvUrl,
-  isVidFastUrl,
-  normalizeVidFastEmbedInput,
-  withVidFastAutoplay,
-} from "../lib/vidfast";
-import {
-  buildEmbedMasterMovieUrl,
-  buildEmbedMasterTvUrl,
-  isEmbedMasterUrl,
-  normalizeEmbedMasterInput,
-  withEmbedMasterAutoplay,
-} from "../lib/embedmaster";
-import {
-  buildVidSrcMovieUrl,
-  buildVidSrcTvUrl,
-  isVidSrcUrl,
-  normalizeVidSrcInput,
-  withVidSrcAutoplay,
-} from "../lib/vidsrc";
-import {
-  buildVidaeasyMovieUrl,
-  buildVidaeasyTvUrl,
-  isVidaeasyUrl,
-  normalizeVidaeasyInput,
-  withVidaeasyAutoplay,
-} from "../lib/vidaeasy";
-import {
-  buildVidNestMovieUrl,
-  buildVidNestTvUrl,
-  isVidNestUrl,
-  normalizeVidNestInput,
-  withVidNestAutoplay,
-} from "../lib/vidnest";
+
+const REMOVED_EMBED_SERVER_PATTERN =
+  /https?:\/\/([^/]+\.)?(vidy\.st|vidfast\.pro|embedmaster\.link|vidsrc\.sh|videasy\.xyz|vidnest\.fun)/i;
+
+const AUDIO_LANGUAGE_OPTIONS = [
+  { label: "Hindi", value: "hindi", codes: ["hindi", "hin", "hi"] },
+  { label: "Tamil", value: "tamil", codes: ["tamil", "tam", "ta"] },
+  { label: "Telugu", value: "telugu", codes: ["telugu", "tel", "te"] },
+  { label: "Kannada", value: "kannada", codes: ["kannada", "kan", "kn"] },
+  { label: "Malayalam", value: "malayalam", codes: ["malayalam", "mal", "ml"] },
+  { label: "English", value: "english", codes: ["english", "eng", "en"] },
+] as const;
+
+interface VidRiftTrackItem {
+  value?: string | number;
+  label?: string;
+}
+
+interface VidRiftStatePayload {
+  audio?: string | number;
+  source?: string | number;
+  audios?: VidRiftTrackItem[];
+  sources?: VidRiftTrackItem[];
+}
+
+function matchesAudioLanguage(labelOrValue: unknown, langValue: string): boolean {
+  const text = String(labelOrValue ?? "").trim().toLowerCase();
+  if (!text) return false;
+  const normalizedTarget = langValue.trim().toLowerCase();
+  const option = AUDIO_LANGUAGE_OPTIONS.find((opt) => opt.value === normalizedTarget);
+  const codes: readonly string[] = option ? option.codes : [normalizedTarget];
+  return codes.some((code) => {
+    if (code.length >= 4) {
+      return text.includes(code);
+    }
+    const boundaryPattern = new RegExp(`(^|[^a-z])${code}([^a-z]|$)`, "i");
+    return boundaryPattern.test(text);
+  });
+}
 
 interface WatchViewProps {
   item: MediaItem | null;
@@ -228,11 +238,10 @@ export default function WatchView({
   const videoUrls = useMemo(() => {
     if (!rawVideoUrl) return [];
     const trimmed = rawVideoUrl.trim();
-    if (/<iframe[\s\S]*?<\/iframe>/i.test(trimmed)) {
-      const matches = trimmed.match(/<iframe[\s\S]*?<\/iframe>/gi);
-      return matches && matches.length > 0 ? matches.map((m: string) => m.trim()) : [trimmed];
-    }
-    return trimmed.split(/,|\n/).map((u: string) => u.trim()).filter(Boolean);
+    const rawList = /<iframe[\s\S]*?<\/iframe>/i.test(trimmed)
+      ? (trimmed.match(/<iframe[\s\S]*?<\/iframe>/gi) || [trimmed]).map((m: string) => m.trim())
+      : trimmed.split(/,|\n/).map((u: string) => u.trim()).filter(Boolean);
+    return rawList.filter((u: string) => !REMOVED_EMBED_SERVER_PATTERN.test(u));
   }, [rawVideoUrl]);
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
   const [playingMode, setPlayingMode] = useState<"video" | "trailer">("video");
@@ -268,55 +277,135 @@ export default function WatchView({
   const [activeServerId, setActiveServerId] = useState<string | null>(null);
   const [activeServerUrl, setActiveServerUrl] = useState<string | null>(null);
   const [isIframeLoaded, setIsIframeLoaded] = useState(false);
+  const [selectedAudioLanguage, setSelectedAudioLanguage] = useState<string | null>(null);
+  const vidboltTimeRef = useRef<number>(0);
+  const vidriftStateRef = useRef<VidRiftStatePayload | null>(null);
+  const pendingVidRiftLanguageRef = useRef<string | null>(null);
+  const playerIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const applyLanguageToVidRift = useCallback(
+    (langValue: string, state: VidRiftStatePayload | null, showFeedback: boolean) => {
+      if (!state) return "pending" as const;
+
+      const option = AUDIO_LANGUAGE_OPTIONS.find((opt) => opt.value === langValue);
+      const langLabel = option?.label || langValue;
+      const audios = Array.isArray(state.audios) ? state.audios : [];
+      const sources = Array.isArray(state.sources) ? state.sources : [];
+
+      const matchedAudio = audios.find(
+        (track) =>
+          matchesAudioLanguage(track?.label, langValue) ||
+          matchesAudioLanguage(track?.value, langValue)
+      );
+      if (matchedAudio && matchedAudio.value !== undefined) {
+        if (state.audio !== matchedAudio.value) {
+          playerIframeRef.current?.contentWindow?.postMessage(
+            { type: "vidrift:set", audio: matchedAudio.value },
+            "https://embed.vidrift.net"
+          );
+        }
+        if (showFeedback) {
+          toast.success(`Audio switched to ${langLabel} (VidRift)`);
+        }
+        return "applied" as const;
+      }
+
+      const matchedSource = sources.find(
+        (src) =>
+          matchesAudioLanguage(src?.label, langValue) ||
+          matchesAudioLanguage(src?.value, langValue)
+      );
+      if (matchedSource && matchedSource.value !== undefined) {
+        if (state.source !== matchedSource.value) {
+          playerIframeRef.current?.contentWindow?.postMessage(
+            { type: "vidrift:set", source: matchedSource.value },
+            "https://embed.vidrift.net"
+          );
+        }
+        if (showFeedback) {
+          toast.success(`Audio switched to ${langLabel} (VidRift)`);
+        }
+        return "applied" as const;
+      }
+
+      if (audios.length > 0 || sources.length > 0) {
+        if (showFeedback) {
+          toast.error(`${langLabel} audio is not available on this VidRift stream`);
+        }
+        return "unavailable" as const;
+      }
+
+      return "pending" as const;
+    },
+    []
+  );
 
   useEffect(() => {
     setSelectedVideoIndex(0);
     setPlayingMode("video");
     setActiveServerUrl(null);
     setActiveServerId(null);
+    setSelectedAudioLanguage(null);
+    vidboltTimeRef.current = 0;
+    vidriftStateRef.current = null;
+    pendingVidRiftLanguageRef.current = null;
   }, [item?.id]);
 
   useEffect(() => {
     setSelectedVideoIndex(0);
     setPlayingMode("video");
     setActiveServerUrl(null);
+    vidboltTimeRef.current = 0;
+    vidriftStateRef.current = null;
+    pendingVidRiftLanguageRef.current = null;
   }, [selectedEpisode]);
+
+  useEffect(() => {
+    const handlePlayerMessage = (event: MessageEvent) => {
+      const origin = event.origin || "";
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+
+      if (origin === "https://vidbolt.pro" || origin === "https://vidbolt.xyz") {
+        if (data.type === "timeupdate" && typeof data.time === "number" && Number.isFinite(data.time)) {
+          vidboltTimeRef.current = data.time;
+        }
+      } else if (origin === "https://embed.vidrift.net") {
+        if (data.type === "vidrift:state") {
+          const statePayload = data as VidRiftStatePayload;
+          vidriftStateRef.current = statePayload;
+          const targetLang = pendingVidRiftLanguageRef.current || selectedAudioLanguage;
+          if (targetLang) {
+            const shouldNotify = pendingVidRiftLanguageRef.current === targetLang;
+            const status = applyLanguageToVidRift(targetLang, statePayload, shouldNotify);
+            if (status !== "pending") {
+              pendingVidRiftLanguageRef.current = null;
+            }
+          }
+        } else if (data.type === "vidrift:command-error") {
+          if (data.reason === "click-required") {
+            toast("Click inside the VidRift player once to unlock audio switching", {
+              id: "vidrift-click-required",
+            });
+          }
+        }
+      }
+    };
+
+    window.addEventListener("message", handlePlayerMessage);
+    return () => window.removeEventListener("message", handlePlayerMessage);
+  }, [selectedAudioLanguage, applyLanguageToVidRift]);
 
   const playersData = useMemo(() => {
     const data = isSeries ? selectedEpisode?.players : item?.players;
-    const list: { label: string, url: string, id: string }[] = [];
+    const list: { label: string; url: string; id: string; isEmbedServer?: boolean }[] = [];
     const addedUrls = new Set<string>();
-    
-    // Add main video URLs first
-    videoUrls.forEach((rawUrl, i) => {
-      const url = isVidyUrl(rawUrl)
-        ? normalizeVidyEmbedInput(rawUrl)
-        : isVidFastUrl(rawUrl)
-          ? normalizeVidFastEmbedInput(rawUrl)
-          : isEmbedMasterUrl(rawUrl)
-            ? normalizeEmbedMasterInput(rawUrl)
-            : isVidSrcUrl(rawUrl)
-              ? normalizeVidSrcInput(rawUrl)
-              : isVidaeasyUrl(rawUrl)
-                ? normalizeVidaeasyInput(rawUrl)
-                : isVidNestUrl(rawUrl)
-                  ? normalizeVidNestInput(rawUrl)
-                  : rawUrl;
-      if (url && !addedUrls.has(url)) {
+
+    // Add main direct video URLs first
+    videoUrls.forEach((url, i) => {
+      if (url && !REMOVED_EMBED_SERVER_PATTERN.test(url) && !addedUrls.has(url)) {
         list.push({
-          label: isVidyUrl(url)
-            ? 'Vidy'
-            : isVidFastUrl(url)
-              ? 'VidFast'
-              : isEmbedMasterUrl(url)
-                ? 'EmbedMaster'
-                : isVidSrcUrl(url)
-                  ? 'VidSrc'
-                  : isVidaeasyUrl(url)
-                    ? 'Vidaeasy'
-                    : isVidNestUrl(url)
-                      ? 'VidNest'
-                      : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
+          label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`,
           url,
           id: `main-${i}`,
         });
@@ -324,193 +413,77 @@ export default function WatchView({
       }
     });
 
-    const explicitVidy = data?.vidy ? normalizeVidyEmbedInput(data.vidy) : '';
-    const autoVidy = !explicitVidy && item?.tmdbId
-      ? (isSeries
-          ? buildVidyTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildVidyMovieUrl(item.tmdbId))
-      : '';
-    const vidyUrl = explicitVidy || autoVidy;
+    const canAutoEmbed = Boolean(item?.tmdbId && !item?.isUpcoming);
+    const seasonNum = selectedSeason?.seasonNumber || 1;
+    const episodeNum = selectedEpisode?.episodeNumber || 1;
 
-    if (vidyUrl && !addedUrls.has(vidyUrl)) {
-      list.push({ label: 'Vidy', url: vidyUrl, id: 'vidy' });
-      addedUrls.add(vidyUrl);
+    // VidRift Embed Server
+    const savedVidRift = normalizeVidRiftUrl(data?.vidrift);
+    const autoVidRift = canAutoEmbed
+      ? isSeries
+        ? getVidRiftTvUrl(item?.tmdbId, seasonNum, episodeNum)
+        : getVidRiftMovieUrl(item?.tmdbId)
+      : "";
+    const vidriftBase = savedVidRift || autoVidRift;
+    if (vidriftBase) {
+      const vidriftUrl = withVidRiftParams(vidriftBase);
+      if (vidriftUrl && !addedUrls.has(vidriftUrl)) {
+        list.push({
+          label: "VidRift",
+          url: vidriftUrl,
+          id: "vidrift",
+          isEmbedServer: true,
+        });
+        addedUrls.add(vidriftUrl);
+      }
     }
 
-    const explicitVidFast = data?.vidfast ? normalizeVidFastEmbedInput(data.vidfast) : '';
-    const autoVidFast = !explicitVidFast && item?.tmdbId
-      ? (isSeries
-          ? buildVidFastTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildVidFastMovieUrl(item.tmdbId))
-      : '';
-    const vidfastUrl = explicitVidFast || autoVidFast;
-
-    if (vidfastUrl && !addedUrls.has(vidfastUrl)) {
-      list.push({ label: 'VidFast', url: vidfastUrl, id: 'vidfast' });
-      addedUrls.add(vidfastUrl);
-    }
-
-    const explicitEmbedMaster = data?.embedmaster ? normalizeEmbedMasterInput(data.embedmaster) : '';
-    const autoEmbedMaster = !explicitEmbedMaster && item?.tmdbId
-      ? (isSeries
-          ? buildEmbedMasterTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildEmbedMasterMovieUrl(item.tmdbId))
-      : '';
-    const embedmasterUrl = explicitEmbedMaster || autoEmbedMaster;
-
-    if (embedmasterUrl && !addedUrls.has(embedmasterUrl)) {
-      list.push({ label: 'EmbedMaster', url: embedmasterUrl, id: 'embedmaster' });
-      addedUrls.add(embedmasterUrl);
-    }
-
-    const explicitVidSrc = data?.vidsrc ? normalizeVidSrcInput(data.vidsrc) : '';
-    const autoVidSrc = !explicitVidSrc && item?.tmdbId
-      ? (isSeries
-          ? buildVidSrcTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildVidSrcMovieUrl(item.tmdbId))
-      : '';
-    const vidsrcUrl = explicitVidSrc || autoVidSrc;
-
-    if (vidsrcUrl && !addedUrls.has(vidsrcUrl)) {
-      list.push({ label: 'VidSrc', url: vidsrcUrl, id: 'vidsrc' });
-      addedUrls.add(vidsrcUrl);
-    }
-
-    const explicitVidaeasy = data?.vidaeasy ? normalizeVidaeasyInput(data.vidaeasy) : '';
-    const autoVidaeasy = !explicitVidaeasy && item?.tmdbId
-      ? (isSeries
-          ? buildVidaeasyTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildVidaeasyMovieUrl(item.tmdbId))
-      : '';
-    const vidaeasyUrl = explicitVidaeasy || autoVidaeasy;
-
-    if (vidaeasyUrl && !addedUrls.has(vidaeasyUrl)) {
-      list.push({ label: 'Vidaeasy', url: vidaeasyUrl, id: 'vidaeasy' });
-      addedUrls.add(vidaeasyUrl);
-    }
-
-    const explicitVidNest = data?.vidnest ? normalizeVidNestInput(data.vidnest) : '';
-    const autoVidNest = !explicitVidNest && item?.tmdbId
-      ? (isSeries
-          ? buildVidNestTvUrl(item.tmdbId, selectedSeason?.seasonNumber || 1, selectedEpisode?.episodeNumber || 1)
-          : buildVidNestMovieUrl(item.tmdbId))
-      : '';
-    const vidnestUrl = explicitVidNest || autoVidNest;
-
-    if (vidnestUrl && !addedUrls.has(vidnestUrl)) {
-      list.push({ label: 'VidNest', url: vidnestUrl, id: 'vidnest' });
-      addedUrls.add(vidnestUrl);
+    // VidBolt Embed Server
+    const savedVidBolt = normalizeVidBoltUrl(data?.vidbolt);
+    const autoVidBolt = canAutoEmbed
+      ? isSeries
+        ? getVidBoltTvUrl(item?.tmdbId, seasonNum, episodeNum)
+        : getVidBoltMovieUrl(item?.tmdbId)
+      : "";
+    const vidboltBase = savedVidBolt || autoVidBolt;
+    if (vidboltBase) {
+      const vidboltUrl = withVidBoltAutoplay(vidboltBase, {
+        audio: selectedAudioLanguage,
+        startAt: selectedAudioLanguage ? vidboltTimeRef.current : null,
+      });
+      if (vidboltUrl && !addedUrls.has(vidboltUrl)) {
+        list.push({
+          label: "VidBolt",
+          url: vidboltUrl,
+          id: "vidbolt",
+          isEmbedServer: true,
+        });
+        addedUrls.add(vidboltUrl);
+      }
     }
 
     if (data) {
-      if (data.player2) {
-        const p2 = isVidyUrl(data.player2)
-          ? normalizeVidyEmbedInput(data.player2)
-          : isVidFastUrl(data.player2)
-            ? normalizeVidFastEmbedInput(data.player2)
-            : isEmbedMasterUrl(data.player2)
-              ? normalizeEmbedMasterInput(data.player2)
-              : isVidSrcUrl(data.player2)
-                ? normalizeVidSrcInput(data.player2)
-                : isVidaeasyUrl(data.player2)
-                  ? normalizeVidaeasyInput(data.player2)
-                  : isVidNestUrl(data.player2)
-                    ? normalizeVidNestInput(data.player2)
-                    : data.player2;
-        if (!addedUrls.has(p2)) {
-          list.push({
-            label: isVidyUrl(p2)
-              ? 'Vidy'
-              : isVidFastUrl(p2)
-                ? 'VidFast'
-                : isEmbedMasterUrl(p2)
-                  ? 'EmbedMaster'
-                  : isVidSrcUrl(p2)
-                    ? 'VidSrc'
-                    : isVidaeasyUrl(p2)
-                      ? 'Vidaeasy'
-                      : isVidNestUrl(p2)
-                        ? 'VidNest'
-                        : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
-            url: p2,
-            id: '2',
-          });
-          addedUrls.add(p2);
+      const manualPlayers: { id: string; raw?: string }[] = [
+        { id: '1', raw: data.player1 },
+        { id: '2', raw: data.player2 },
+        { id: '3', raw: data.player3 },
+        { id: '4', raw: data.player4 },
+      ];
+      for (const entry of manualPlayers) {
+        const cleanUrl = entry.raw?.trim();
+        if (!cleanUrl || REMOVED_EMBED_SERVER_PATTERN.test(cleanUrl) || addedUrls.has(cleanUrl)) {
+          continue;
         }
-      }
-      if (data.player3) {
-        const p3 = isVidyUrl(data.player3)
-          ? normalizeVidyEmbedInput(data.player3)
-          : isVidFastUrl(data.player3)
-            ? normalizeVidFastEmbedInput(data.player3)
-            : isEmbedMasterUrl(data.player3)
-              ? normalizeEmbedMasterInput(data.player3)
-              : isVidSrcUrl(data.player3)
-                ? normalizeVidSrcInput(data.player3)
-                : isVidaeasyUrl(data.player3)
-                  ? normalizeVidaeasyInput(data.player3)
-                  : isVidNestUrl(data.player3)
-                    ? normalizeVidNestInput(data.player3)
-                    : data.player3;
-        if (!addedUrls.has(p3)) {
-          list.push({
-            label: isVidyUrl(p3)
-              ? 'Vidy'
-              : isVidFastUrl(p3)
-                ? 'VidFast'
-                : isEmbedMasterUrl(p3)
-                  ? 'EmbedMaster'
-                  : isVidSrcUrl(p3)
-                    ? 'VidSrc'
-                    : isVidaeasyUrl(p3)
-                      ? 'Vidaeasy'
-                      : isVidNestUrl(p3)
-                        ? 'VidNest'
-                        : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
-            url: p3,
-            id: '3',
-          });
-          addedUrls.add(p3);
-        }
-      }
-      if (data.player4) {
-        const p4 = isVidyUrl(data.player4)
-          ? normalizeVidyEmbedInput(data.player4)
-          : isVidFastUrl(data.player4)
-            ? normalizeVidFastEmbedInput(data.player4)
-            : isEmbedMasterUrl(data.player4)
-              ? normalizeEmbedMasterInput(data.player4)
-              : isVidSrcUrl(data.player4)
-                ? normalizeVidSrcInput(data.player4)
-                : isVidaeasyUrl(data.player4)
-                  ? normalizeVidaeasyInput(data.player4)
-                  : isVidNestUrl(data.player4)
-                    ? normalizeVidNestInput(data.player4)
-                    : data.player4;
-        if (!addedUrls.has(p4)) {
-          list.push({
-            label: isVidyUrl(p4)
-              ? 'Vidy'
-              : isVidFastUrl(p4)
-                ? 'VidFast'
-                : isEmbedMasterUrl(p4)
-                  ? 'EmbedMaster'
-                  : isVidSrcUrl(p4)
-                    ? 'VidSrc'
-                    : isVidaeasyUrl(p4)
-                      ? 'Vidaeasy'
-                      : isVidNestUrl(p4)
-                        ? 'VidNest'
-                        : (list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`),
-            url: p4,
-            id: '4',
-          });
-          addedUrls.add(p4);
-        }
+        list.push({
+          label: list.length === 0 ? 'Server 1 (No Ads)' : `Server ${list.length + 1} (Ads)`,
+          url: cleanUrl,
+          id: entry.id,
+        });
+        addedUrls.add(cleanUrl);
       }
     }
     return list;
-  }, [isSeries, selectedSeason, selectedEpisode, item, videoUrls]);
+  }, [isSeries, selectedEpisode, selectedSeason?.seasonNumber, item, videoUrls, selectedAudioLanguage]);
 
   const currentVideoUrl = useMemo(() => {
     const selectedServer = activeServerId
@@ -519,13 +492,17 @@ export default function WatchView({
     let url =
       playingMode === "trailer"
         ? item?.trailerUrl
-        : (activeServerUrl || selectedServer?.url || videoUrls[selectedVideoIndex] || playersData[0]?.url || null);
+        : (selectedServer?.url || activeServerUrl || videoUrls[selectedVideoIndex] || playersData[0]?.url || null);
     if (url) {
       const iframeMatch = url.match(/<iframe[\s\S]*?\bsrc\s*=\s*["']([^"']+)["']/i);
       if (iframeMatch && iframeMatch[1]) {
         url = iframeMatch[1].trim();
       }
-      
+
+      if (REMOVED_EMBED_SERVER_PATTERN.test(url)) {
+        return null;
+      }
+
       if (url.includes("youtube.com/watch?v=")) {
         url = url.replace("watch?v=", "embed/");
         const ampersandIndex = url.indexOf("&");
@@ -538,22 +515,10 @@ export default function WatchView({
         if (questionIndex !== -1) {
           url = url.substring(0, questionIndex);
         }
-      } else if (isVidyUrl(url)) {
-        url = isPlaying ? withVidyAutoplay(url) : normalizeVidyEmbedInput(url);
-      } else if (isVidFastUrl(url)) {
-        url = isPlaying ? withVidFastAutoplay(url) : normalizeVidFastEmbedInput(url);
-      } else if (isEmbedMasterUrl(url)) {
-        url = isPlaying ? withEmbedMasterAutoplay(url) : normalizeEmbedMasterInput(url);
-      } else if (isVidSrcUrl(url)) {
-        url = isPlaying ? withVidSrcAutoplay(url) : normalizeVidSrcInput(url);
-      } else if (isVidaeasyUrl(url)) {
-        url = isPlaying ? withVidaeasyAutoplay(url) : normalizeVidaeasyInput(url);
-      } else if (isVidNestUrl(url)) {
-        url = isPlaying ? withVidNestAutoplay(url) : normalizeVidNestInput(url);
       }
     }
     return url;
-  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl, activeServerId, playersData, isPlaying]);
+  }, [playingMode, item, videoUrls, selectedVideoIndex, activeServerUrl, activeServerId, playersData]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -609,6 +574,7 @@ export default function WatchView({
 
   useEffect(() => {
     setIsIframeLoaded(false);
+    vidriftStateRef.current = null;
   }, [currentVideoUrl, isPlaying]);
 
   const handleAdClick = () => {
@@ -789,16 +755,13 @@ export default function WatchView({
       setSelectedEpisode(nextEp);
       setIsPlaying(Boolean(
         nextEp.videoUrl ||
-        nextEp.players?.vidy ||
-        nextEp.players?.vidfast ||
-        nextEp.players?.embedmaster ||
-        nextEp.players?.vidsrc ||
-        nextEp.players?.vidaeasy ||
-        nextEp.players?.vidnest ||
+        nextEp.players?.vidrift ||
+        nextEp.players?.vidbolt ||
+        nextEp.players?.player1 ||
         nextEp.players?.player2 ||
         nextEp.players?.player3 ||
         nextEp.players?.player4 ||
-        item?.tmdbId
+        (!item?.isUpcoming && item?.tmdbId)
       ));
     } else if (seasonIndex < item.seasons.length - 1) {
       // First episode of next season
@@ -809,16 +772,13 @@ export default function WatchView({
         setSelectedEpisode(nextEp);
         setIsPlaying(Boolean(
           nextEp.videoUrl ||
-          nextEp.players?.vidy ||
-          nextEp.players?.vidfast ||
-          nextEp.players?.embedmaster ||
-          nextEp.players?.vidsrc ||
-          nextEp.players?.vidaeasy ||
-          nextEp.players?.vidnest ||
+          nextEp.players?.vidrift ||
+          nextEp.players?.vidbolt ||
+          nextEp.players?.player1 ||
           nextEp.players?.player2 ||
           nextEp.players?.player3 ||
           nextEp.players?.player4 ||
-          item?.tmdbId
+          (!item?.isUpcoming && item?.tmdbId)
         ));
       } else {
         alert("Next season has no episodes available yet.");
@@ -843,7 +803,7 @@ export default function WatchView({
         <SEO title="Media Not Found" />
         <h2 className="text-2xl font-bold text-white">Media Not Found</h2>
         <p className="text-gray-400">The requested movie or show could not be found.</p>
-        <button onClick={() => router.push('/')} className="px-6 py-2 bg-red-700 text-white font-medium rounded">Return Home</button>
+        <button onClick={() => router.push('/')} className="px-6 py-2 bg-green-700 text-white font-medium rounded">Return Home</button>
       </div>
     );
   }
@@ -859,7 +819,7 @@ export default function WatchView({
         <ShareModal
           isOpen={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
-          url={`https://moviezen.me/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}`}
+          url={`https://uhdmovie.site/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}`}
           title={item.title}
         />
       )}
@@ -887,13 +847,13 @@ export default function WatchView({
               <button
                 onClick={onBack}
                 aria-label="Go Back"
-                className="bg-red-700/80 hover:bg-red-600 min-w-[44px] min-h-[44px] sm:w-10 sm:h-10 rounded flex items-center justify-center transition-colors cursor-pointer"
+                className="bg-green-700/80 hover:bg-green-600 min-w-[44px] min-h-[44px] sm:w-10 sm:h-10 rounded flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronLeft className="text-white w-5 h-5" />
               </button>
               <button
                 onClick={onBack}
-                className="bg-red-700 hover:bg-red-600 text-white px-5 py-2 min-h-[44px] sm:min-h-0 rounded font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
+                className="bg-green-700 hover:bg-green-600 text-white px-5 py-2 min-h-[44px] sm:min-h-0 rounded font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
               >
                 Series Home
               </button>
@@ -948,34 +908,29 @@ export default function WatchView({
                   <>
                     {!isIframeLoaded && (
                       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 pointer-events-none gap-3">
-                        <div className="w-10 h-10 border-4 border-red-600/30 border-t-red-600 rounded-full animate-spin" />
+                        <div className="w-10 h-10 border-4 border-green-600/30 border-t-green-600 rounded-full animate-spin" />
                         <span className="text-xs font-medium text-gray-300 tracking-wide">Connecting to stream...</span>
                       </div>
                     )}
                     <iframe
+                      ref={playerIframeRef}
                       key={currentVideoUrl}
                       src={currentVideoUrl}
                       loading="eager"
-                      onLoad={() => setIsIframeLoaded(true)}
+                      onLoad={() => {
+                        setIsIframeLoaded(true);
+                        if (currentVideoUrl.includes("embed.vidrift.net")) {
+                          playerIframeRef.current?.contentWindow?.postMessage(
+                            { type: "vidrift:get-state" },
+                            "https://embed.vidrift.net"
+                          );
+                        }
+                      }}
                       className="absolute inset-0 w-full h-full border-0 z-10 bg-black"
                       allowFullScreen
                       allow="encrypted-media *; autoplay *; fullscreen *; accelerometer; clipboard-write; gyroscope; picture-in-picture *"
-                      referrerPolicy="origin"
-                      title={
-                        isVidyUrl(currentVideoUrl)
-                          ? `${item.title} - Vidy Embed Player`
-                          : isVidFastUrl(currentVideoUrl)
-                            ? `${item.title} - VidFast Embed Player`
-                            : isEmbedMasterUrl(currentVideoUrl)
-                              ? `${item.title} - EmbedMaster Embed Player`
-                              : isVidSrcUrl(currentVideoUrl)
-                                ? `${item.title} - VidSrc Embed Player`
-                                : isVidaeasyUrl(currentVideoUrl)
-                                  ? `${item.title} - Vidaeasy Embed Player`
-                                  : isVidNestUrl(currentVideoUrl)
-                                    ? `${item.title} - VidNest Embed Player`
-                                    : "Video Player"
-                      }
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      title="Video Player"
                     />
                   </>
                 )}
@@ -1036,7 +991,7 @@ export default function WatchView({
                               <button 
                                 key={idx} 
                                 onClick={() => setSelectedVideoIndex(idx)}
-                                className={`px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded font-bold text-xs sm:text-sm transition-colors border cursor-pointer ${selectedVideoIndex === idx ? 'bg-red-600 text-white border-red-600' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
+                                className={`px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded font-bold text-xs sm:text-sm transition-colors border cursor-pointer ${selectedVideoIndex === idx ? 'bg-green-600 text-white border-green-600' : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'}`}
                               >
                                 {label}
                               </button>
@@ -1053,29 +1008,16 @@ export default function WatchView({
           </VideoPlayerErrorBoundary>
         </div>
 
-        {/* Player Selection */}
-        <div className="w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 sm:gap-4 p-3 sm:py-4 sm:px-3 bg-black/40 border border-[#2a2a2a] rounded-lg mt-1 sm:mt-4">
+        {/* Player Selection & Audio Language Switcher */}
+        <div className="w-full flex flex-col gap-3 p-3 sm:py-4 sm:px-4 bg-black/40 border border-[#2a2a2a] rounded-lg mt-1 sm:mt-4">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full">
             <span className="text-gray-400 text-xs sm:text-sm font-medium shrink-0">Having trouble? Try another server.</span>
             <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 sm:pb-0 hide-scrollbar w-full sm:w-auto">
               {playersData.map((player, index) => {
                 const isActive =
-                  activeServerUrl === player.url ||
-                  (!activeServerUrl && activeServerId === player.id) ||
-                  (!activeServerUrl && !activeServerId && index === 0);
-                const isEmbedServer =
-                  player.id === 'vidy' ||
-                  player.id === 'vidfast' ||
-                  player.id === 'embedmaster' ||
-                  player.id === 'vidsrc' ||
-                  player.id === 'vidaeasy' ||
-                  player.id === 'vidnest' ||
-                  isVidyUrl(player.url) ||
-                  isVidFastUrl(player.url) ||
-                  isEmbedMasterUrl(player.url) ||
-                  isVidSrcUrl(player.url) ||
-                  isVidaeasyUrl(player.url) ||
-                  isVidNestUrl(player.url);
+                  activeServerId === player.id ||
+                  (!activeServerId && activeServerUrl === player.url) ||
+                  (!activeServerId && !activeServerUrl && index === 0);
                 return (
                   <button
                     key={player.id}
@@ -1091,18 +1033,16 @@ export default function WatchView({
                       }
                       setPlayingMode("video");
                       setActiveServerId(player.id);
-                      setActiveServerUrl(player.url);
+                      setActiveServerUrl(null);
                       setIsPlaying(true);
                     }}
                     className={`px-3.5 sm:px-4 py-2 min-h-[42px] sm:min-h-0 rounded-lg font-bold text-xs sm:text-sm transition-all border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 ${
                       isActive
-                        ? isEmbedServer
-                          ? 'bg-red-600 text-white border-red-500 shadow-[0_0_15px_rgba(220,38,38,0.35)]'
-                          : 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]'
+                        ? 'bg-green-600 text-white border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]'
                         : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
                     }`}
                   >
-                    {isEmbedServer && <Play className="w-3.5 h-3.5 fill-current" />}
+                    {player.isEmbedServer && <Play className="w-3.5 h-3.5 fill-current" />}
                     {player.label}
                   </button>
                 );
@@ -1112,6 +1052,72 @@ export default function WatchView({
               )}
             </div>
           </div>
+
+          {playersData.some((p) => p.id === "vidbolt" || p.id === "vidrift") && (
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full pt-3 border-t border-white/10">
+              <span className="text-gray-400 text-xs sm:text-sm font-medium shrink-0 flex items-center gap-1.5">
+                <Languages className="w-4 h-4 text-green-500" />
+                Audio Language:
+              </span>
+              <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 sm:pb-0 hide-scrollbar w-full sm:w-auto">
+                {AUDIO_LANGUAGE_OPTIONS.map((lang) => {
+                  const isLangActive = selectedAudioLanguage === lang.value;
+                  return (
+                    <button
+                      key={lang.value}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAudioLanguage(lang.value);
+                        setPlayingMode("video");
+                        const currentActiveId = activeServerId || playersData[0]?.id || null;
+                        const hasVidRift = playersData.some((p) => p.id === "vidrift");
+                        const hasVidBolt = playersData.some((p) => p.id === "vidbolt");
+
+                        if (currentActiveId === "vidrift" || (!hasVidBolt && hasVidRift)) {
+                          setActiveServerId("vidrift");
+                          setActiveServerUrl(null);
+                          setIsPlaying(true);
+
+                          const status = applyLanguageToVidRift(
+                            lang.value,
+                            vidriftStateRef.current,
+                            true
+                          );
+                          if (status === "pending") {
+                            pendingVidRiftLanguageRef.current = lang.value;
+                            playerIframeRef.current?.contentWindow?.postMessage(
+                              { type: "vidrift:get-state" },
+                              "https://embed.vidrift.net"
+                            );
+                            toast.success(`Switching VidRift audio to ${lang.label}...`);
+                          } else {
+                            pendingVidRiftLanguageRef.current = null;
+                          }
+                        } else if (hasVidBolt) {
+                          pendingVidRiftLanguageRef.current = null;
+                          setActiveServerId("vidbolt");
+                          setActiveServerUrl(null);
+                          setIsPlaying(true);
+                          playerIframeRef.current?.contentWindow?.postMessage(
+                            { type: "mobile-option", option: "audio", value: lang.label },
+                            "https://vidbolt.pro"
+                          );
+                          toast.success(`Audio switched to ${lang.label} (VidBolt)`);
+                        }
+                      }}
+                      className={`px-3 sm:px-3.5 py-1.5 min-h-[38px] sm:min-h-0 rounded-lg font-bold text-xs sm:text-sm transition-all border whitespace-nowrap shrink-0 cursor-pointer active:scale-95 ${
+                        isLangActive
+                          ? 'bg-green-600 text-white border-green-500 shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+                          : 'bg-[#1a1a1a] text-gray-300 border-[#2a2a2a] hover:border-gray-500 hover:text-white'
+                      }`}
+                    >
+                      {lang.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Social Media Movie Alert Channels */}
@@ -1124,7 +1130,7 @@ export default function WatchView({
         <div className="flex justify-between items-center py-1 sm:py-2 mb-2 sm:mb-4 gap-2">
           <button 
             onClick={() => setIsReportModalOpen(true)}
-            className="bg-red-900/60 hover:bg-red-900/80 hover:shadow-[0_0_15px_rgba(220,38,38,0.3)] text-white font-medium px-4 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 transition-all duration-300 text-sm hover:scale-[1.05] cursor-pointer whitespace-nowrap"
+            className="bg-green-900/60 hover:bg-green-900/80 hover:shadow-[0_0_15px_rgba(22, 163, 74,0.3)] text-white font-medium px-4 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 transition-all duration-300 text-sm hover:scale-[1.05] cursor-pointer whitespace-nowrap"
           >
             <Flag className="w-4 h-4" /> Report
           </button>
@@ -1161,7 +1167,7 @@ export default function WatchView({
                 <span className="text-gray-400 text-xl sm:text-2xl md:text-3xl">({item.year})</span>
               </h1>
               {isPlaying && (
-                <span className="flex items-center gap-2 bg-[#222222] text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-red-500/50 shadow-[0_0_15px_rgba(220,38,38,0.4)] uppercase tracking-wider">
+                <span className="flex items-center gap-2 bg-[#222222] text-white text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded outline outline-1 outline-green-500/50 shadow-[0_0_15px_rgba(22, 163, 74,0.4)] uppercase tracking-wider">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
@@ -1171,7 +1177,7 @@ export default function WatchView({
               )}
             </div>
             {item.network && (
-              <p className="text-red-600 font-semibold text-sm mb-4">
+              <p className="text-green-600 font-semibold text-sm mb-4">
                 {item.network}
               </p>
             )}
@@ -1189,7 +1195,7 @@ export default function WatchView({
                   {item.genres && item.genres.length > 0 
                     ? item.genres.map((g, i) => (
                         <React.Fragment key={g}>
-                          <Link href={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                          <Link href={`/discover?q=${encodeURIComponent(g)}`} className="text-white hover:text-green-500 transition-colors underline decoration-transparent hover:decoration-green-500">
                             {g}
                           </Link>
                           {i < (item.genres?.length || 0) - 1 ? <span className="text-gray-400">,</span> : null}
@@ -1197,7 +1203,7 @@ export default function WatchView({
                       ))
                     : item.genre?.split(',').map((g, i, arr) => (
                         <React.Fragment key={g}>
-                          <Link href={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                          <Link href={`/discover?q=${encodeURIComponent(g.trim())}`} className="text-white hover:text-green-500 transition-colors underline decoration-transparent hover:decoration-green-500">
                             {g.trim()}
                           </Link>
                           {i < arr.length - 1 ? <span className="text-gray-400">,</span> : null}
@@ -1216,7 +1222,7 @@ export default function WatchView({
                   <span className="text-gray-400">Country:</span>{" "}
                   {item.country.split(',').map((c, i, arr) => (
                     <React.Fragment key={c}>
-                      <Link href={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-red-500 transition-colors underline decoration-transparent hover:decoration-red-500">
+                      <Link href={`/discover?q=${encodeURIComponent(c.trim())}`} className="text-white hover:text-green-500 transition-colors underline decoration-transparent hover:decoration-green-500">
                         {c.trim()}
                       </Link>
                       {i < arr.length - 1 ? <span className="text-gray-400">,</span> : null}
@@ -1274,8 +1280,8 @@ export default function WatchView({
                 disabled={isAdding}
                 className={`border text-white px-4 sm:px-6 py-2 min-h-[44px] sm:min-h-0 rounded flex items-center gap-2 text-sm font-medium transition-all duration-300 hover:scale-[1.05] cursor-pointer whitespace-nowrap ${
                   isAdded
-                    ? "bg-red-700 hover:bg-red-600 border-red-600 shadow-[0_0_15px_rgba(220,38,38,0.4)]"
-                    : "bg-[#1a1a1a] hover:bg-black border-[#2a2a2a] hover:border-red-500/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)]"
+                    ? "bg-green-700 hover:bg-green-600 border-green-600 shadow-[0_0_15px_rgba(22, 163, 74,0.4)]"
+                    : "bg-[#1a1a1a] hover:bg-black border-[#2a2a2a] hover:border-green-500/50 hover:shadow-[0_0_15px_rgba(22, 163, 74,0.2)]"
                 }`}
                 title={isAdded ? "Remove from My List" : "Add to My List"}
               >
@@ -1316,7 +1322,7 @@ export default function WatchView({
               {item.articleBody && (
                 <button 
                   onClick={() => setIsArticleExpanded(!isArticleExpanded)}
-                  className="mt-2 text-red-600 hover:text-red-400 text-sm font-semibold focus:outline-none transition-colors"
+                  className="mt-2 text-green-600 hover:text-green-400 text-sm font-semibold focus:outline-none transition-colors"
                 >
                   {isArticleExpanded ? "Show Less" : "Read More..."}
                 </button>
@@ -1379,7 +1385,7 @@ export default function WatchView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <div className="flex items-center gap-2.5">
-                    <ListVideo className="w-5 h-5 text-red-500 shrink-0" aria-hidden="true" />
+                    <ListVideo className="w-5 h-5 text-green-500 shrink-0" aria-hidden="true" />
                     <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                       Episodes
                     </h2>
@@ -1405,7 +1411,7 @@ export default function WatchView({
                         onChange={(e) => setEpisodeQuery(e.target.value)}
                         placeholder="Filter episodes..."
                         aria-label="Filter episodes in selected season"
-                        className="w-full bg-[#16161b] border border-white/10 focus:border-red-500/70 rounded-lg pl-9 pr-8 py-2 text-sm text-white placeholder-gray-500 outline-none transition-colors"
+                        className="w-full bg-[#16161b] border border-white/10 focus:border-green-500/70 rounded-lg pl-9 pr-8 py-2 text-sm text-white placeholder-gray-500 outline-none transition-colors"
                       />
                       {episodeQuery && (
                         <button
@@ -1428,7 +1434,7 @@ export default function WatchView({
                         handleNextEpisode();
                         playerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
                       }}
-                      className="inline-flex items-center gap-2 bg-red-600/15 hover:bg-red-600 text-red-400 hover:text-white border border-red-600/40 hover:border-red-500 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      className="inline-flex items-center gap-2 bg-green-600/15 hover:bg-green-600 text-green-400 hover:text-white border border-green-600/40 hover:border-green-500 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                     >
                       <span>Next Episode</span>
                       <SkipForward className="w-4 h-4" aria-hidden="true" />
@@ -1438,7 +1444,7 @@ export default function WatchView({
                   {seasonsList.length > 12 && (
                     <select
                       aria-label="Jump to season"
-                      className="bg-[#16161b] border border-white/10 text-white px-3 py-2 rounded-lg text-sm cursor-pointer hover:border-white/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      className="bg-[#16161b] border border-white/10 text-white px-3 py-2 rounded-lg text-sm cursor-pointer hover:border-white/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                       value={browsingSeasonNumber || undefined}
                       onChange={(e) => setBrowsingSeasonNumber(Number(e.target.value))}
                     >
@@ -1470,11 +1476,11 @@ export default function WatchView({
                         role="tab"
                         aria-selected={isBrowsing}
                         onClick={() => setBrowsingSeasonNumber(s.seasonNumber)}
-                        className={`shrink-0 px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                        className={`shrink-0 px-3.5 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
                           isBrowsing
-                            ? "bg-red-600 border-red-500 text-white shadow-[0_4px_16px_rgba(220,38,38,0.25)]"
+                            ? "bg-green-600 border-green-500 text-white shadow-[0_4px_16px_rgba(22, 163, 74,0.25)]"
                             : isCurrentlyPlayingSeason
-                              ? "bg-[#1a1517] border-red-500/40 text-gray-100 hover:border-red-500/70"
+                              ? "bg-[#121b15] border-green-500/40 text-gray-100 hover:border-green-500/70"
                               : "bg-[#141418] border-white/10 text-gray-300 hover:border-white/25 hover:text-white"
                         }`}
                       >
@@ -1499,16 +1505,13 @@ export default function WatchView({
                       const thumbUrl = rawThumb ? optimizeImageUrl(rawThumb, "poster") : "";
                       const hasPlayableSource = Boolean(
                         ep.videoUrl ||
-                          ep.players?.vidy ||
-                          ep.players?.vidfast ||
-                          ep.players?.embedmaster ||
-                          ep.players?.vidsrc ||
-                          ep.players?.vidaeasy ||
-                          ep.players?.vidnest ||
+                          ep.players?.vidrift ||
+                          ep.players?.vidbolt ||
+                          ep.players?.player1 ||
                           ep.players?.player2 ||
                           ep.players?.player3 ||
                           ep.players?.player4 ||
-                          item?.tmdbId
+                          (!item?.isUpcoming && item?.tmdbId)
                       );
 
                       return (
@@ -1525,9 +1528,9 @@ export default function WatchView({
                               block: "center",
                             });
                           }}
-                          className={`group text-left rounded-xl overflow-hidden border transition-all duration-200 flex flex-col bg-[#141418] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                          className={`group text-left rounded-xl overflow-hidden border transition-all duration-200 flex flex-col bg-[#141418] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 ${
                             isActiveEpisode
-                              ? "border-red-500/80 ring-1 ring-red-500/40 bg-[#191417] shadow-[0_8px_28px_rgba(220,38,38,0.18)]"
+                              ? "border-green-500/80 ring-1 ring-green-500/40 bg-[#131c16] shadow-[0_8px_28px_rgba(22, 163, 74,0.18)]"
                               : "border-white/10 hover:border-white/25 hover:bg-[#19191f] hover:-translate-y-0.5"
                           }`}
                         >
@@ -1563,7 +1566,7 @@ export default function WatchView({
                               </span>
 
                               {isActiveEpisode && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-400 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-green-400 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
                                   <Play className="w-3 h-3 fill-current" aria-hidden="true" />
                                   <span>{isPlaying ? "Playing" : "Selected"}</span>
                                 </span>
@@ -1575,8 +1578,8 @@ export default function WatchView({
                               <span
                                 className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-200 group-hover:scale-105 ${
                                   isActiveEpisode
-                                    ? "bg-red-600 text-white shadow-lg shadow-red-950/60"
-                                    : "bg-black/55 text-white border border-white/25 group-hover:bg-red-600 group-hover:border-red-500"
+                                    ? "bg-green-600 text-white shadow-lg shadow-green-950/60"
+                                    : "bg-black/55 text-white border border-white/25 group-hover:bg-green-600 group-hover:border-green-500"
                                 }`}
                               >
                                 <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
@@ -1606,8 +1609,8 @@ export default function WatchView({
                             <h3
                               className={`text-sm sm:text-[15px] font-semibold leading-snug line-clamp-2 transition-colors ${
                                 isActiveEpisode
-                                  ? "text-red-400"
-                                  : "text-white group-hover:text-red-400"
+                                  ? "text-green-400"
+                                  : "text-white group-hover:text-green-400"
                               }`}
                             >
                               {ep.title || `Episode ${ep.episodeNumber}`}

@@ -49,7 +49,7 @@ export default function CollectionList({
       {/* Top Action Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#18181b] p-4 rounded-2xl border border-white/10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-600/20 text-red-500 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-green-600/20 text-green-500 flex items-center justify-center font-bold">
             <Layers className="w-5 h-5" />
           </div>
           <div>
@@ -65,14 +65,14 @@ export default function CollectionList({
               placeholder="Search collections..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] text-white rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-green-500"
             />
             <Search className="w-4 h-4 text-gray-500 absolute left-3 top-2.5" />
           </div>
 
           <button
             onClick={onAddNew}
-            className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-lg shadow-red-600/30 transition-all shrink-0 cursor-pointer"
+            className="px-4 py-2 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-lg shadow-green-600/30 transition-all shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             New Collection
@@ -130,7 +130,7 @@ export default function CollectionList({
                   {/* Items Count */}
                   <td className="py-3 px-4">
                     <span className="flex items-center gap-1 text-xs font-bold text-gray-300">
-                      <Film className="w-3.5 h-3.5 text-red-500" />
+                      <Film className="w-3.5 h-3.5 text-green-500" />
                       {col.itemIds?.length || 0} movies
                     </span>
                   </td>
@@ -169,7 +169,7 @@ export default function CollectionList({
                       <button
                         onClick={() => handleDelete(col.id, col.title)}
                         disabled={isDeleting === col.id}
-                        className="p-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/40 text-red-400 transition-colors cursor-pointer disabled:opacity-50"
+                        className="p-1.5 rounded-lg bg-green-600/20 hover:bg-green-600/40 text-green-400 transition-colors cursor-pointer disabled:opacity-50"
                         title="Delete Collection"
                       >
                         <Trash2 className="w-4 h-4" />

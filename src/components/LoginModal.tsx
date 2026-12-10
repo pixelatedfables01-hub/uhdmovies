@@ -3,7 +3,13 @@
 import toast from "react-hot-toast";
 import { X, ArrowRight, ChevronDown } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { saveFormSubmission, getFirebaseAuthLazy, ensureAuthInitialized, markAuthSessionHint } from "../firebase";
+import {
+  supabase,
+  hasReachableSupabaseConfig,
+  saveFormSubmission,
+  ensureAuthInitialized,
+  markAuthSessionHint,
+} from "../firebase";
 
 interface LoginModalProps {
   onClose: () => void;
@@ -11,15 +17,15 @@ interface LoginModalProps {
 
 export default function LoginModal({ onClose }: LoginModalProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [usernameOrEmail, setUsernameOrEmail] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
 
   useEffect(() => {
     ensureAuthInitialized();
-    // Simulate Turnstile verification
     const timer = setTimeout(() => {
       setIsVerified(true);
     }, 1500);
@@ -27,62 +33,111 @@ export default function LoginModal({ onClose }: LoginModalProps) {
   }, []);
 
   const handleGoogleSignIn = async () => {
+    if (!hasReachableSupabaseConfig) {
+      toast.error("Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      return;
+    }
+
     try {
-      const [fbAuth, { signInWithPopup, GoogleAuthProvider }] = await Promise.all([
-        getFirebaseAuthLazy(),
-        import("firebase/auth"),
-      ]);
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(fbAuth, provider);
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+        },
+      });
+      if (error) throw error;
       markAuthSessionHint(true);
-      toast.success("Signed in with Google!");
-      onClose();
     } catch (error: any) {
-      console.error("Firebase Google Sign-In Error:", error);
+      console.error("Supabase Google Sign-In Error:", error);
       if (window.self !== window.top) {
         toast.error(
-          'Login popup may be blocked inside iframe. Please open the app in a new tab to sign in with Google.',
+          "Google sign-in redirect may be blocked inside iframe. Please open the app in a new tab or sign in with email and password."
         );
       } else {
-        toast.error(
-          error?.message || "Failed to sign in with Google.",
-        );
+        toast.error(error?.message || "Failed to sign in with Google.");
       }
+    }
+  };
+
+  const handleForgotPassword = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!hasReachableSupabaseConfig) {
+      toast.error("Supabase is not configured.");
+      return;
+    }
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      toast.error("Enter your email address first, then click Forgot password.");
+      return;
+    }
+    setIsResettingPassword(true);
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}`;
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo,
+      });
+      if (error) throw error;
+      toast.success("Password reset email sent! Please check your inbox.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send password reset email.");
+    } finally {
+      setIsResettingPassword(false);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usernameOrEmail.trim() || !isVerified) return;
+    if (!email.trim() || !isVerified) return;
+    if (!hasReachableSupabaseConfig) {
+      toast.error("Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const [
-        fbAuth,
-        { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile },
-      ] = await Promise.all([getFirebaseAuthLazy(), import("firebase/auth")]);
-
+      const cleanEmail = email.trim();
       if (mode === "register") {
-        const cred = await createUserWithEmailAndPassword(fbAuth, usernameOrEmail.trim(), password);
-        if (displayName.trim() && cred.user) {
-          await updateProfile(cred.user, { displayName: displayName.trim() }).catch(() => {});
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              full_name: displayName.trim(),
+              display_name: displayName.trim(),
+            },
+          },
+        });
+        if (error) throw error;
+
+        if (data.session) {
+          markAuthSessionHint(true);
+          toast.success("Registration successful!");
+          onClose();
+        } else {
+          toast.success("Account created! Please check your email to confirm your account.");
+          setMode("login");
         }
-        markAuthSessionHint(true);
-        toast.success("Registration successful!");
       } else {
-        await signInWithEmailAndPassword(fbAuth, usernameOrEmail.trim(), password);
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error) throw error;
+
         markAuthSessionHint(true);
-        await saveFormSubmission(usernameOrEmail.trim()).catch(console.error);
+        await saveFormSubmission(cleanEmail).catch(console.error);
         toast.success("Login successful!");
+        onClose();
       }
-      onClose();
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || "Failed to authenticate with Firebase");
+      toast.error(err?.message || "Failed to authenticate with Supabase");
     } finally {
       setIsSubmitting(false);
     }
   };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="bg-[#1a1a1a] w-full max-w-md rounded-xl overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 mt-4 max-h-[90vh] overflow-y-auto">
@@ -98,13 +153,15 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         <div className="p-8">
           {/* Tabs */}
           <div className="flex justify-center gap-6 mb-8 border-b border-[#2a2a2a]">
-            <button 
+            <button
+              type="button"
               onClick={() => setMode("login")}
               className={`font-semibold pb-3 border-b-2 px-2 transition-colors ${mode === "login" ? "text-white border-white" : "text-gray-400 border-transparent hover:text-gray-200"}`}
             >
               Login
             </button>
-            <button 
+            <button
+              type="button"
               onClick={() => setMode("register")}
               className={`font-semibold pb-3 border-b-2 px-2 transition-colors ${mode === "register" ? "text-white border-white" : "text-gray-400 border-transparent hover:text-gray-200"}`}
             >
@@ -205,13 +262,14 @@ export default function LoginModal({ onClose }: LoginModalProps) {
             )}
             <div>
               <label className="block text-sm text-gray-400 mb-1.5 font-medium">
-                {mode === "register" ? "E-mail" : "Username or E-mail"}
+                E-mail
               </label>
               <input
-                type={mode === "register" ? "email" : "text"}
-                value={usernameOrEmail}
-                onChange={(e) => setUsernameOrEmail(e.target.value)}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-md px-4 py-2.5 text-white focus:outline-none focus:border-[#2a2a2a] transition-colors"
+                placeholder="you@example.com"
                 required
               />
             </div>
@@ -235,16 +293,18 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 rounded border-[#2a2a2a] bg-[#1a1a1a] text-red-600 focus:ring-red-500"
+                    className="w-4 h-4 rounded border-[#2a2a2a] bg-[#1a1a1a] text-green-600 focus:ring-green-500"
                   />
                   <span className="text-sm text-gray-400">Remember me</span>
                 </label>
-                <a
-                  href="#"
-                  className="text-sm text-red-600 hover:text-red-400 transition-colors"
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={isResettingPassword}
+                  className="text-sm text-green-600 hover:text-green-400 transition-colors disabled:opacity-50"
                 >
-                  Forgot password?
-                </a>
+                  {isResettingPassword ? "Sending..." : "Forgot password?"}
+                </button>
               </div>
             )}
 
@@ -259,7 +319,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
               <button
                 type="submit"
                 disabled={isSubmitting || !isVerified}
-                className="flex-1 bg-red-700 hover:bg-red-600 text-white font-semibold py-3 rounded-md transition-colors flex items-center justify-center gap-2 group disabled:opacity-50"
+                className="flex-1 bg-green-700 hover:bg-green-600 text-white font-semibold py-3 rounded-md transition-colors flex items-center justify-center gap-2 group disabled:opacity-50"
               >
                 {isSubmitting ? (mode === "login" ? "Signing in..." : "Registering...") : (mode === "login" ? "Sign in" : "Register")}
                 {!isSubmitting && (

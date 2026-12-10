@@ -29,7 +29,7 @@ export default function ReportList() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <ShieldAlert className="w-6 h-6 text-red-600" />
+          <ShieldAlert className="w-6 h-6 text-green-500" />
           User Reports
         </h2>
 

@@ -866,7 +866,7 @@ export default function CustomVideoPlayer({
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #dc2626;
+          background: #16a34a;
           cursor: pointer;
           transition: transform 0.1s ease;
           border: 2px solid white;
@@ -875,7 +875,7 @@ export default function CustomVideoPlayer({
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #dc2626;
+          background: #16a34a;
           cursor: pointer;
           transition: transform 0.1s ease;
           border: 2px solid white;
@@ -984,7 +984,7 @@ export default function CustomVideoPlayer({
               scheduleControlsHide();
             }}
             aria-label={isPlaying ? "Pause" : "Play"}
-            className={`w-14 h-14 rounded-full bg-red-600/90 hover:bg-red-600 shadow-[0_0_24px_rgba(220,38,38,0.45)] flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer ${
+            className={`w-14 h-14 rounded-full bg-green-600/90 hover:bg-green-600 shadow-[0_0_24px_rgba(22, 163, 74,0.45)] flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer ${
               controlsVisible || !isPlaying ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
@@ -1013,7 +1013,7 @@ export default function CustomVideoPlayer({
       {isBuffering && !hasError && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 z-20 pointer-events-none">
           <div className="flex flex-col items-center text-center p-4">
-            <div className="w-10 h-10 sm:w-16 sm:h-16 border-[4px] sm:border-[5px] border-zinc-800 border-r-red-600 border-b-red-600 border-l-red-900 rounded-full animate-spin mb-2 sm:mb-5" />
+            <div className="w-10 h-10 sm:w-16 sm:h-16 border-[4px] sm:border-[5px] border-zinc-800 border-r-green-600 border-b-green-600 border-l-green-900 rounded-full animate-spin mb-2 sm:mb-5" />
             <h3 className="text-[11px] sm:text-base font-bold tracking-[0.14em] text-zinc-200 uppercase">
               Loading Stream...
             </h3>
@@ -1069,9 +1069,9 @@ export default function CustomVideoPlayer({
           <div className="flex flex-col items-center gap-1.5 sm:gap-2 text-white">
             <span className="p-2.5 sm:p-3 bg-black/65 rounded-full">
               {skipVisual.type === "forward" ? (
-                <RotateCw className="w-6 h-6 sm:w-8 sm:h-8 text-red-500" />
+                <RotateCw className="w-6 h-6 sm:w-8 sm:h-8 text-green-500" />
               ) : (
-                <RotateCcw className="w-6 h-6 sm:w-8 sm:h-8 text-red-500" />
+                <RotateCcw className="w-6 h-6 sm:w-8 sm:h-8 text-green-500" />
               )}
             </span>
             <span className="font-extrabold text-xs sm:text-sm drop-shadow-lg tracking-wider">
@@ -1083,7 +1083,7 @@ export default function CustomVideoPlayer({
 
       {hasError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950 p-4 sm:p-6 text-center z-30">
-          <div className="p-3 sm:p-4 bg-red-600/10 border border-red-600/30 rounded-full text-red-600 mb-3 sm:mb-4">
+          <div className="p-3 sm:p-4 bg-green-600/10 border border-green-600/30 rounded-full text-green-600 mb-3 sm:mb-4">
             <AlertCircle className="w-8 h-8 sm:w-12 sm:h-12" />
           </div>
           <h3 className="text-white text-base sm:text-xl font-black mb-1.5 sm:mb-2 tracking-wide">
@@ -1094,7 +1094,7 @@ export default function CustomVideoPlayer({
           </p>
           <button
             onClick={handleReload}
-            className="flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-red-600 hover:bg-red-700 font-bold rounded-lg text-white text-xs sm:text-sm transition-all shadow-[0_0_20px_rgba(220,38,38,0.3)] active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-green-600 hover:bg-green-700 font-bold rounded-lg text-white text-xs sm:text-sm transition-all shadow-[0_0_20px_rgba(22, 163, 74,0.3)] active:scale-95 cursor-pointer"
           >
             <RotateCw className="w-4 h-4" /> Try Reloading Video
           </button>
@@ -1120,7 +1120,7 @@ export default function CustomVideoPlayer({
           )}
           {title && (
             <div className="flex flex-col overflow-hidden min-w-0">
-              <span className="text-[9px] sm:text-xs uppercase font-extrabold tracking-widest text-red-500 drop-shadow-md leading-tight">
+              <span className="text-[9px] sm:text-xs uppercase font-extrabold tracking-widest text-green-500 drop-shadow-md leading-tight">
                 Now Streaming
               </span>
               <h2 className="text-xs sm:text-lg font-bold text-white drop-shadow-lg truncate pr-2">
@@ -1162,7 +1162,7 @@ export default function CustomVideoPlayer({
                   <span className="flex items-center gap-2">
                     <SlidersHorizontal className="w-4 h-4 text-zinc-400" /> Quality
                   </span>
-                  <span className="text-[10px] bg-red-600/20 text-red-400 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] bg-green-600/20 text-green-400 px-1.5 py-0.5 rounded">
                     {activeQualityLabel}
                   </span>
                 </button>
@@ -1187,7 +1187,7 @@ export default function CustomVideoPlayer({
                 <span className="flex items-center gap-2">
                   <Settings className="w-4 h-4 text-zinc-400" /> Speed Rate
                 </span>
-                <span className="text-[10px] bg-red-600/20 text-red-400 px-1.5 py-0.5 rounded">
+                <span className="text-[10px] bg-green-600/20 text-green-400 px-1.5 py-0.5 rounded">
                   {speed}x
                 </span>
               </button>
@@ -1205,9 +1205,9 @@ export default function CustomVideoPlayer({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 w-full text-left text-xs font-bold text-[#dc2626] hover:bg-[#dc2626]/10 rounded-lg px-2.5 py-2.5 min-h-[40px] transition-colors cursor-pointer"
+                className="flex items-center gap-2 w-full text-left text-xs font-bold text-[#16a34a] hover:bg-[#16a34a]/10 rounded-lg px-2.5 py-2.5 min-h-[40px] transition-colors cursor-pointer"
               >
-                <Upload className="w-4 h-4 text-[#dc2626]" /> Upload Subtitle (.vtt)
+                <Upload className="w-4 h-4 text-[#16a34a]" /> Upload Subtitle (.vtt)
               </button>
             </>
           )}
@@ -1221,7 +1221,7 @@ export default function CustomVideoPlayer({
                 <button
                   type="button"
                   onClick={() => setActiveMenu("main")}
-                  className="text-xs text-red-500 font-bold hover:underline cursor-pointer px-2 py-1"
+                  className="text-xs text-green-500 font-bold hover:underline cursor-pointer px-2 py-1"
                 >
                   Back
                 </button>
@@ -1231,7 +1231,7 @@ export default function CustomVideoPlayer({
                 onClick={() => handleSelectHlsLevel(-1)}
                 className={`text-xs font-bold py-2 px-2.5 rounded-lg text-left transition-colors cursor-pointer min-h-[38px] ${
                   selectedHlsLevel === -1
-                    ? "bg-red-600 text-white"
+                    ? "bg-green-600 text-white"
                     : "bg-zinc-900 text-zinc-300 hover:text-white"
                 }`}
               >
@@ -1244,7 +1244,7 @@ export default function CustomVideoPlayer({
                   onClick={() => handleSelectHlsLevel(lvl.index)}
                   className={`text-xs font-bold py-2 px-2.5 rounded-lg text-left transition-colors cursor-pointer min-h-[38px] ${
                     selectedHlsLevel === lvl.index
-                      ? "bg-red-600 text-white"
+                      ? "bg-green-600 text-white"
                       : "bg-zinc-900 text-zinc-300 hover:text-white"
                   }`}
                 >
@@ -1263,7 +1263,7 @@ export default function CustomVideoPlayer({
                 <button
                   type="button"
                   onClick={() => setActiveMenu("main")}
-                  className="text-xs text-red-500 font-bold hover:underline cursor-pointer px-2 py-1"
+                  className="text-xs text-green-500 font-bold hover:underline cursor-pointer px-2 py-1"
                 >
                   Back
                 </button>
@@ -1279,7 +1279,7 @@ export default function CustomVideoPlayer({
                       onClick={() => setSubtitleSize(sz)}
                       className={`text-[10px] font-black capitalize py-1.5 rounded transition-colors cursor-pointer min-h-[32px] ${
                         subtitleSize === sz
-                          ? "bg-red-600 text-white"
+                          ? "bg-green-600 text-white"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -1299,7 +1299,7 @@ export default function CustomVideoPlayer({
                       onClick={() => setSubtitleColor(col)}
                       className={`text-[10px] font-black capitalize py-1.5 rounded transition-colors cursor-pointer min-h-[32px] ${
                         subtitleColor === col
-                          ? "bg-red-600 text-white"
+                          ? "bg-green-600 text-white"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -1320,7 +1320,7 @@ export default function CustomVideoPlayer({
                 <button
                   type="button"
                   onClick={() => setActiveMenu("main")}
-                  className="text-xs text-red-500 font-bold hover:underline cursor-pointer px-2 py-1"
+                  className="text-xs text-green-500 font-bold hover:underline cursor-pointer px-2 py-1"
                 >
                   Back
                 </button>
@@ -1336,7 +1336,7 @@ export default function CustomVideoPlayer({
                     }}
                     className={`text-xs font-black py-2 rounded-lg transition-colors cursor-pointer min-h-[36px] ${
                       speed === s
-                        ? "bg-red-600 text-white"
+                        ? "bg-green-600 text-white"
                         : "bg-zinc-900 text-zinc-400 hover:text-white"
                     }`}
                   >
@@ -1356,7 +1356,7 @@ export default function CustomVideoPlayer({
                 <button
                   type="button"
                   onClick={() => setActiveMenu("main")}
-                  className="text-xs text-red-500 font-bold hover:underline cursor-pointer px-2 py-1"
+                  className="text-xs text-green-500 font-bold hover:underline cursor-pointer px-2 py-1"
                 >
                   Back
                 </button>
@@ -1372,7 +1372,7 @@ export default function CustomVideoPlayer({
                     }}
                     className={`text-xs font-bold py-2 rounded-lg transition-colors uppercase cursor-pointer min-h-[36px] ${
                       aspectRatio === ar
-                        ? "bg-red-600 text-white"
+                        ? "bg-green-600 text-white"
                         : "bg-zinc-900 text-zinc-400 hover:text-white"
                     }`}
                   >
@@ -1402,7 +1402,7 @@ export default function CustomVideoPlayer({
             />
             <div
               ref={progressBarRef}
-              className="absolute inset-0 bg-red-600 origin-left will-change-transform"
+              className="absolute inset-0 bg-green-600 origin-left will-change-transform"
               style={{ transform: "scaleX(0)" }}
             />
           </div>
@@ -1452,7 +1452,7 @@ export default function CustomVideoPlayer({
             <button
               type="button"
               onClick={togglePlay}
-              className="min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center text-white hover:text-red-500 transition-colors focus:outline-none cursor-pointer"
+              className="min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center text-white hover:text-green-500 transition-colors focus:outline-none cursor-pointer"
               title={isPlaying ? "Pause (Space)" : "Play (Space)"}
               aria-label={isPlaying ? "Pause" : "Play"}
             >
@@ -1503,7 +1503,7 @@ export default function CustomVideoPlayer({
                 value={isMuted ? 0 : volume}
                 onChange={handleVolumeChange}
                 aria-label="Volume"
-                className="hidden sm:block w-0 overflow-hidden opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-200 h-1 accent-red-600 bg-zinc-600 rounded cursor-pointer"
+                className="hidden sm:block w-0 overflow-hidden opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-200 h-1 accent-green-600 bg-zinc-600 rounded cursor-pointer"
               />
             </div>
 
@@ -1554,7 +1554,7 @@ export default function CustomVideoPlayer({
               }}
               className={`min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] rounded-full transition-all duration-200 focus:outline-none cursor-pointer flex items-center justify-center ${
                 showSettings
-                  ? "bg-red-600/20 text-red-500 rotate-90 shadow-[0_0_15px_rgba(220,38,38,0.4)]"
+                  ? "bg-green-600/20 text-green-500 rotate-90 shadow-[0_0_15px_rgba(22, 163, 74,0.4)]"
                   : "text-zinc-300 hover:bg-white/15 hover:text-white"
               }`}
               title="Player Settings"

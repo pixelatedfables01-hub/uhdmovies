@@ -7,13 +7,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://moviezen.me"),
+  metadataBase: new URL("https://uhdmovie.site"),
   title: {
-    default: "Watch Free Movies Online HD | Moviezen Streaming TV Shows",
-    template: "%s | MovieZen",
+    default: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
+    template: "%s | UHDMovies",
   },
   description:
-    "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+    "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
   verification: {
     google: "lA274MyMvk4fECrwcKC5MNLHaR6wyU8q-gmazToz3R4",
     other: {
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     },
   },
   appleWebApp: {
-    title: "MovieZen",
+    title: "UHDMovies",
   },
   manifest: "/site-1.webmanifest",
   icons: {
@@ -34,11 +34,11 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://moviezen.me/",
-    title: "Watch Free Movies Online HD | Moviezen Streaming TV Shows",
+    url: "https://uhdmovie.site/",
+    title: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
     description:
-      "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
-    siteName: "MovieZen",
+      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+    siteName: "UHDMovies",
     images: [
       {
         url: "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png",
@@ -49,9 +49,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Watch Free Movies Online HD | Moviezen Streaming TV Shows",
+    title: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
     description:
-      "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
     images: [
       "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png",
     ],
@@ -66,14 +66,14 @@ export default function RootLayout({
   const websiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "MovieZen",
-    alternateName: ["Movie Zen", "MovieZen Stream"],
-    url: "https://moviezen.me/",
+    name: "UHDMovies",
+    alternateName: ["UHD Movies", "UHDMovies Stream"],
+    url: "https://uhdmovie.site/",
     potentialAction: {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: "https://moviezen.me/discover?q={search_term_string}",
+        urlTemplate: "https://uhdmovie.site/discover?q={search_term_string}",
       },
       "query-input": "required name=search_term_string",
     },
@@ -82,20 +82,20 @@ export default function RootLayout({
   const orgSchema = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "MovieZen",
-    url: "https://moviezen.me/",
-    logo: "https://moviezen.me/logo.png",
+    name: "UHDMovies",
+    url: "https://uhdmovie.site/",
+    logo: "https://uhdmovie.site/logo.png",
   };
 
   const webAppSchema = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "MovieZen",
-    url: "https://moviezen.me/",
+    name: "UHDMovies",
+    url: "https://uhdmovie.site/",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "All",
     description:
-      "Stream free HD movies and TV shows on Moviezen. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
   };
 
   const extensionFetchGuardScript = `
@@ -177,12 +177,8 @@ export default function RootLayout({
           href="https://iillvnrkagibvnisuyth.supabase.co"
           crossOrigin="anonymous"
         />
-        <link rel="dns-prefetch" href="https://vidy.st" />
-        <link rel="dns-prefetch" href="https://vidfast.pro" />
-        <link rel="dns-prefetch" href="https://embedmaster.link" />
-        <link rel="dns-prefetch" href="https://vidsrc.sh" />
-        <link rel="dns-prefetch" href="https://videasy.xyz" />
-        <link rel="dns-prefetch" href="https://vidnest.fun" />
+        <link rel="dns-prefetch" href="https://embed.vidrift.net" />
+        <link rel="dns-prefetch" href="https://vidbolt.pro" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}

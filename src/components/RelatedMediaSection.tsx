@@ -92,8 +92,8 @@ export default function RelatedMediaSection({
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-red-600/15 border border-red-500/30 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-red-500" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-green-600/15 border border-green-500/30 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-green-500" aria-hidden="true" />
           </div>
           <div>
             <h2 id="related-media-heading" className="text-white font-bold text-lg sm:text-xl leading-tight">
@@ -121,7 +121,7 @@ export default function RelatedMediaSection({
                 onClick={() => setActiveFilter('ALL')}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                   effectiveFilter === 'ALL'
-                    ? 'bg-red-600 text-white'
+                    ? 'bg-green-600 text-white'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
@@ -135,7 +135,7 @@ export default function RelatedMediaSection({
                   onClick={() => setActiveFilter('MOVIE')}
                   className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
                     effectiveFilter === 'MOVIE'
-                      ? 'bg-red-600 text-white'
+                      ? 'bg-green-600 text-white'
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
@@ -151,7 +151,7 @@ export default function RelatedMediaSection({
                   onClick={() => setActiveFilter('TV')}
                   className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
                     effectiveFilter === 'TV'
-                      ? 'bg-red-600 text-white'
+                      ? 'bg-green-600 text-white'
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >

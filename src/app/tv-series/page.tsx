@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     "free tv series",
     "stream tv shows free",
   ],
-  alternates: { canonical: "https://moviezen.me/tv-series" },
+  alternates: { canonical: "https://uhdmovie.site/tv-series" },
 };
 
 async function TvSeriesContent() {

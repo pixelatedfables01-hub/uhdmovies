@@ -88,7 +88,7 @@ export default function DiscoverHero({
               <div className="absolute inset-y-0 left-0 flex flex-col justify-end xl:justify-center px-6 pb-14 xl:pb-0 sm:px-10 lg:px-16 w-full xl:w-2/3 pointer-events-none">
                 <div className="pointer-events-auto max-w-2xl">
                   <div className="mb-4 lg:mb-6">
-                    <span className="bg-[#222222]/90 text-white text-[10px] font-black px-3 py-1 rounded-sm uppercase tracking-[0.2em] shadow-lg shadow-red-600/20">
+                    <span className="bg-[#222222]/90 text-white text-[10px] font-black px-3 py-1 rounded-sm uppercase tracking-[0.2em] shadow-lg shadow-green-600/20">
                       {item.type === "MOVIE" ? "Featured Movie" : "Series Premiere"}
                     </span>
                   </div>
@@ -105,7 +105,7 @@ export default function DiscoverHero({
                   <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-gray-300 mb-6 lg:mb-8">
                     <span className="text-white">{item.year || new Date().getFullYear()}</span>
                     <span className="w-1 h-1 rounded-full bg-gray-500" aria-hidden="true" />
-                    <span className="text-red-400">
+                    <span className="text-green-400">
                       {item.genres?.[0] || (item.genre ? item.genre.split(',')[0] : "Action")}
                     </span>
                     <span className="w-1 h-1 rounded-full bg-gray-500" aria-hidden="true" />
@@ -156,7 +156,7 @@ export default function DiscoverHero({
                       }}
                       className={`border px-6 py-3 rounded-full flex items-center justify-center gap-2 font-bold transition-colors duration-200 w-full sm:w-auto text-sm cursor-pointer ${
                         isInWatchlist(item.id)
-                          ? "bg-red-700/90 border-red-500 text-white shadow-lg shadow-red-950/40"
+                          ? "bg-green-700/90 border-green-500 text-white shadow-lg shadow-green-950/40"
                           : "bg-white/10 hover:bg-white/15 border-white/25 text-white"
                       }`}
                       title={isInWatchlist(item.id) ? "Remove from My List" : "Add to My List"}

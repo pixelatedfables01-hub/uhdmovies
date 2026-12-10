@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { isOptimizableImageSrc, optimizeImageUrl } from '../../utils/image';
 import {
   Radio,
-  Play,
   Key,
   Clock,
   RefreshCw,
@@ -40,19 +39,15 @@ import {
   saveDiscoveredRelease,
 } from '../../lib/auto-release-sync';
 
+const EMBED_PROVIDERS: { key: AutoEmbedKey; label: string }[] = [
+  { key: 'vidrift', label: 'VidRift' },
+  { key: 'vidbolt', label: 'VidBolt' },
+];
+
 interface AutoReleaseSyncProps {
   existingMedia: MediaItem[];
   onRefresh: () => void;
 }
-
-const PROVIDER_LIST: { key: AutoEmbedKey; label: string; domain: string }[] = [
-  { key: 'vidy', label: 'Vidy', domain: 'vidy.st' },
-  { key: 'vidfast', label: 'VidFast', domain: 'vidfast.pro' },
-  { key: 'embedmaster', label: 'EmbedMaster', domain: 'embedmaster.link' },
-  { key: 'vidsrc', label: 'VidSrc', domain: 'vidsrc.sh' },
-  { key: 'vidaeasy', label: 'Vidaeasy', domain: 'videasy.xyz' },
-  { key: 'vidnest', label: 'VidNest', domain: 'vidnest.fun' },
-];
 
 export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleaseSyncProps) {
   const [tmdbApiKey, setTmdbApiKey] = useState('');
@@ -84,14 +79,6 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
     });
   };
 
-  const toggleProvider = (key: AutoEmbedKey) => {
-    const nextProviders = {
-      ...config.enabledProviders,
-      [key]: !config.enabledProviders[key],
-    };
-    updateConfig({ enabledProviders: nextProviders });
-  };
-
   const handleApiKeyChange = (val: string) => {
     setTmdbApiKey(val);
     const trimmed = val.trim();
@@ -102,19 +89,18 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
     }
   };
 
-  const enabledProviderCount = useMemo(
-    () => PROVIDER_LIST.filter((p) => config.enabledProviders[p.key]).length,
-    [config.enabledProviders]
-  );
+  const toggleProvider = (key: AutoEmbedKey) => {
+    const nextProviders = {
+      ...config.enabledProviders,
+      [key]: !config.enabledProviders?.[key],
+    };
+    updateConfig({ enabledProviders: nextProviders });
+  };
 
   const handleSyncNow = async () => {
     const key = tmdbApiKey.trim();
     if (!key) {
       toast.error('Please enter your TMDB API Key first.');
-      return;
-    }
-    if (enabledProviderCount === 0) {
-      toast.error('Enable at least one Embed server.');
       return;
     }
 
@@ -132,7 +118,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
       if (res.added > 0) {
         onRefresh();
         toast.success(
-          `Added ${res.added} newly released movie${res.added > 1 ? 's' : ''} with ${enabledProviderCount} embed URLs each!`
+          `Added ${res.added} newly released movie${res.added > 1 ? 's' : ''}!`
         );
       } else if (res.failed > 0) {
         toast.error(`Failed to add ${res.failed} movies.`);
@@ -188,7 +174,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
         );
         setSyncState(getAutoReleaseState());
         onRefresh();
-        toast.success(`"${movie.title}" added with ${saved.embedCount} embed URLs!`);
+        toast.success(`"${movie.title}" added!`);
       } else {
         setPreviewItems((prev) =>
           prev.map((m) => (m.tmdbId === movie.tmdbId ? { ...m, alreadyAdded: true } : m))
@@ -226,7 +212,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             Auto-Add Newly Released Movies
           </h2>
           <p className="text-gray-400 text-sm mt-1">
-            Automatically detects newly released movies from TMDB, generates all 6 Embed URLs, and adds them to your website while you browse or manage the site.
+            Automatically detects newly released movies from TMDB and adds them to your website while you browse or manage the site.
           </p>
         </div>
 
@@ -282,15 +268,15 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
 
         <div className="bg-[#18181b] border border-[#2a2a2a] rounded-xl p-4">
           <div className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Play className="w-3.5 h-3.5 text-red-400 fill-red-400" />
-            Auto Embeds &amp; Key
+            <Key className="w-3.5 h-3.5 text-green-400" />
+            TMDB Connection
           </div>
           <div className="text-base font-bold text-white mt-1">
-            {enabledProviderCount}/6 Embed Servers Active
+            {tmdbApiKey.trim() ? 'Connected' : 'Not Connected'}
           </div>
           <div className="text-xs mt-0.5">
             {tmdbApiKey.trim() ? (
-              <span className="text-emerald-400">TMDB API Key connected</span>
+              <span className="text-emerald-400">TMDB API Key ready</span>
             ) : (
               <span className="text-amber-400">Enter TMDB API Key below to activate</span>
             )}
@@ -318,7 +304,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
               value={tmdbApiKey}
               onChange={(e) => handleApiKeyChange(e.target.value)}
               placeholder="Paste your TMDB v3 API Key or v4 Bearer Token"
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-green-500"
             />
           </div>
 
@@ -329,7 +315,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             <select
               value={config.intervalMinutes}
               onChange={(e) => updateConfig({ intervalMinutes: Number(e.target.value) })}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={60}>Every 1 Hour</option>
               <option value={180}>Every 3 Hours</option>
@@ -346,7 +332,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             <select
               value={config.lookbackDays}
               onChange={(e) => updateConfig({ lookbackDays: Number(e.target.value) })}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={3}>Last 3 Days</option>
               <option value={7}>Last 7 Days</option>
@@ -364,7 +350,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             <select
               value={config.minVotes}
               onChange={(e) => updateConfig({ minVotes: Number(e.target.value) })}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={0}>Any (0+ votes)</option>
               <option value={15}>15+ votes (Recommended)</option>
@@ -381,7 +367,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             <select
               value={config.minRating}
               onChange={(e) => updateConfig({ minRating: Number(e.target.value) })}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={0}>Any Rating</option>
               <option value={5}>5.0+</option>
@@ -397,7 +383,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
             <select
               value={config.maxPerSync}
               onChange={(e) => updateConfig({ maxPerSync: Number(e.target.value) })}
-              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+              className="w-full bg-[#111111] border border-[#2a2a2a] rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
             >
               <option value={5}>Up to 5 Movies</option>
               <option value={10}>Up to 10 Movies</option>
@@ -414,7 +400,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
               <select
                 value={config.quality}
                 onChange={(e) => updateConfig({ quality: e.target.value as 'HD' | 'CAM' })}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-2.5 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-2.5 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="HD">HD</option>
                 <option value="CAM">CAM</option>
@@ -422,7 +408,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
               <select
                 value={config.status}
                 onChange={(e) => updateConfig({ status: e.target.value as 'Published' | 'Draft' })}
-                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-2.5 py-2.5 text-sm text-white focus:outline-none focus:border-red-500"
+                className="bg-[#111111] border border-[#2a2a2a] rounded-xl px-2.5 py-2.5 text-sm text-white focus:outline-none focus:border-green-500"
               >
                 <option value="Published">Published</option>
                 <option value="Draft">Draft</option>
@@ -431,62 +417,52 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
           </div>
         </div>
 
-        {/* Embed Servers & Extra Flags */}
-        <div className="p-4 rounded-xl bg-red-600/5 border border-red-500/20 space-y-3">
+        {/* Extra Sync Options & Embed Servers */}
+        <div className="p-4 rounded-xl bg-green-600/5 border border-green-500/20 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-red-400 flex items-center gap-1.5">
-              <Play className="w-3.5 h-3.5 fill-red-500 text-red-500" />
-              Auto-Save Embed Servers ({enabledProviderCount}/6)
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-300">
+              Auto-Fill Embed Servers ({Object.values(config.enabledProviders || {}).filter(Boolean).length}/{EMBED_PROVIDERS.length})
             </span>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-gray-300">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config.includeNowPlaying}
-                  onChange={(e) => updateConfig({ includeNowPlaying: e.target.checked })}
-                  className="accent-red-600 w-3.5 h-3.5 rounded"
-                />
-                Include Now Playing in Theaters
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={config.autoSocialAlert}
-                  onChange={(e) => updateConfig({ autoSocialAlert: e.target.checked })}
-                  className="accent-red-600 w-3.5 h-3.5 rounded"
-                />
-                <Send className="w-3 h-3 text-blue-400" />
-                Auto-send Telegram/Discord/FB alerts
-              </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {EMBED_PROVIDERS.map((p) => {
+                const active = Boolean(config.enabledProviders?.[p.key]);
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => toggleProvider(p.key)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300'
+                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {PROVIDER_LIST.map((provider) => {
-              const isOn = config.enabledProviders[provider.key];
-              return (
-                <button
-                  key={provider.key}
-                  type="button"
-                  onClick={() => toggleProvider(provider.key)}
-                  className={`flex flex-col items-start px-3 py-2 rounded-xl border text-left transition-colors ${
-                    isOn
-                      ? 'bg-red-600/15 border-red-500/40 text-white'
-                      : 'bg-[#111111] border-[#2a2a2a] text-gray-500 hover:text-gray-300'
-                  }`}
-                >
-                  <span className="text-xs font-bold flex items-center gap-1.5">
-                    <span
-                      className={`w-2 h-2 rounded-full ${isOn ? 'bg-emerald-400' : 'bg-gray-600'}`}
-                    />
-                    {provider.label}
-                  </span>
-                  <span className="text-[11px] text-gray-400 truncate w-full mt-0.5">
-                    {provider.domain}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-4 text-xs text-gray-300 pt-2 border-t border-white/5">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.includeNowPlaying}
+                onChange={(e) => updateConfig({ includeNowPlaying: e.target.checked })}
+                className="accent-green-600 w-3.5 h-3.5 rounded"
+              />
+              Include Now Playing in Theaters
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.autoSocialAlert}
+                onChange={(e) => updateConfig({ autoSocialAlert: e.target.checked })}
+                className="accent-green-600 w-3.5 h-3.5 rounded"
+              />
+              <Send className="w-3 h-3 text-blue-400" />
+              Auto-send Telegram/Discord/FB alerts
+            </label>
           </div>
         </div>
 
@@ -524,7 +500,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
               </>
             ) : (
               <>
-                <Calendar className="w-4 h-4 text-red-400" />
+                <Calendar className="w-4 h-4 text-green-400" />
                 Preview Latest Releases
               </>
             )}
@@ -540,7 +516,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
               Latest Releases Preview ({previewItems.length})
             </h3>
             <span className="text-xs text-gray-400">
-              Includes all {enabledProviderCount} auto-generated Embed URLs
+              TMDB metadata &amp; trailers ready
             </span>
           </div>
           <div className="divide-y divide-white/5 max-h-[420px] overflow-y-auto">
@@ -574,7 +550,6 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
                   <div className="text-xs text-gray-400 mt-0.5 truncate">
                     {movie.genres.join(', ') || 'Movie'}
                     {movie.trailerUrl ? ' • Trailer ready' : ''}
-                    {` • ${Object.values(movie.players).filter(Boolean).length} Embed URLs ready`}
                   </div>
                 </div>
                 <div className="shrink-0">
@@ -588,7 +563,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
                       type="button"
                       onClick={() => handleSaveSingle(movie)}
                       disabled={savingSingleId === movie.tmdbId}
-                      className="px-3.5 py-1.5 rounded-full bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 rounded-full bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
                     >
                       {savingSingleId === movie.tmdbId ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -661,9 +636,6 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
                         {item.rating}
                       </span>
                     )}
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-                      {item.embedCount} Embeds
-                    </span>
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 text-gray-300">
                       {item.source === 'auto' ? 'Auto' : 'Manual'}
                     </span>

@@ -42,7 +42,7 @@ img {
   border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #ef4444;
+  background: #22c55e;
 }
 
 .scrollbar-hide::-webkit-scrollbar {
@@ -81,17 +81,17 @@ img {
 .markdown-body ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 1.25em; color: #d1d5db; }
 .markdown-body ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 1.25em; color: #d1d5db; }
 .markdown-body li { margin-bottom: 0.5em; }
-.markdown-body a { color: #ef4444; text-decoration: none; font-weight: 500; transition: color 0.2s; }
-.markdown-body a:hover { color: #f87171; text-decoration: underline; }
+.markdown-body a { color: #22c55e; text-decoration: none; font-weight: 500; transition: color 0.2s; }
+.markdown-body a:hover { color: #4ade80; text-decoration: underline; }
 .markdown-body strong { font-weight: 600; color: #fff; }
 .markdown-body blockquote {
-  border-left: 4px solid #ef4444;
+  border-left: 4px solid #22c55e;
   padding-left: 1rem;
   margin-left: 0;
   margin-right: 0;
   font-style: italic;
   color: #9ca3af;
-  background: rgba(195, 17, 12, 0.05);
+  background: rgba(22, 163, 74, 0.05);
   padding: 1rem;
   border-radius: 0 0.5rem 0.5rem 0;
 }

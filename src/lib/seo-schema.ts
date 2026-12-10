@@ -3,7 +3,7 @@ import { fetchMediaItemForSEO, fetchCollectionForSEO } from "./server-media";
 
 const DEFAULT_OG_IMAGE =
   "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
-const SITE_ORIGIN = "https://moviezen.me";
+const SITE_ORIGIN = "https://uhdmovie.site";
 
 function formatDurationISO(durationStr?: string): string | undefined {
   if (!durationStr) return undefined;
@@ -26,13 +26,13 @@ export async function buildWatchMetadata(idOrSlug: string): Promise<Metadata> {
     return {
       title: "Watch Online Free HD",
       description:
-        "Stream free HD movies and TV shows on MovieZen without any registration.",
+        "Stream free HD movies and TV shows on UHDMovies without any registration.",
     };
   }
 
   const title =
     item.seoTitle ||
-    `Watch ${item.title} ${item.year ? `(${item.year})` : ""} Online Free | Full ${item.type === "MOVIE" ? "Movie" : "TV Show"} HD - MovieZen`;
+    `Watch ${item.title} ${item.year ? `(${item.year})` : ""} Online Free | Full ${item.type === "MOVIE" ? "Movie" : "TV Show"} HD - UHDMovies`;
   const description =
     item.metaDescription ||
     `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ""} online in 1080p or 720p HD. NO account required. ${item.description?.substring(0, 100) || ""}...`;
@@ -59,7 +59,7 @@ export async function buildWatchMetadata(idOrSlug: string): Promise<Metadata> {
       url: canonicalUrl,
       title,
       description,
-      siteName: "MovieZen",
+      siteName: "UHDMovies",
       images: [{ url: image, width: 1000, height: 1500 }],
     },
     twitter: {
@@ -123,7 +123,7 @@ export function buildWatchJsonLd(item: any) {
         "@type": "VideoObject",
         name: item.title,
         description: desc,
-        thumbnailUrl: image || "https://moviezen.me/apple-touch-icon.png",
+        thumbnailUrl: image || "https://uhdmovie.site/apple-touch-icon-1.png",
         uploadDate: item.year
           ? `${item.year}-01-01T00:00:00Z`
           : new Date().toISOString(),
@@ -162,14 +162,14 @@ export async function buildCollectionMetadata(slug: string): Promise<Metadata> {
   if (!colItem) {
     return {
       title: "Movie Collection",
-      description: "Explore curated movie & TV show collections in HD on MovieZen.",
+      description: "Explore curated movie & TV show collections in HD on UHDMovies.",
     };
   }
 
   const canonicalUrl = `${SITE_ORIGIN}/collections/${colItem.slug || slug}`;
-  const title = `${colItem.title} - Complete Movie Collection | MovieZen`;
+  const title = `${colItem.title} - Complete Movie Collection | UHDMovies`;
   const description =
-    colItem.description || `Explore ${colItem.title} in HD on MovieZen.`;
+    colItem.description || `Explore ${colItem.title} in HD on UHDMovies.`;
   const image = colItem.backdropUrl || colItem.posterUrl || DEFAULT_OG_IMAGE;
 
   return {

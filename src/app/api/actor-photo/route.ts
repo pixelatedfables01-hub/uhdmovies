@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const WIKIPEDIA_USER_AGENT = "MovieZen/1.0 (https://moviezen.me)";
+const WIKIPEDIA_USER_AGENT = "UHDMovies/1.0 (https://uhdmovie.site)";
 const ACTOR_DESC_REGEX =
   /\b(actor|actress|film|television|comedian|filmmaker|director|producer|singer|voice|entertainer|model|screenwriter|musician|stunt)\b/i;
 

@@ -34,7 +34,7 @@ export default function ReportModal({
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-[#111111] border border-[#2a2a2a] rounded-xl w-full max-w-md p-6 flex flex-col gap-6 animate-in zoom-in-95">
         <h3 className="text-xl font-bold text-white flex items-center gap-2">
-          <Flag className="w-5 h-5 text-red-600" />
+          <Flag className="w-5 h-5 text-green-500" />
           Report Content
         </h3>
         <p className="text-sm text-gray-400">
@@ -54,7 +54,7 @@ export default function ReportModal({
                   value={reason}
                   checked={reportReason === reason}
                   onChange={(e) => setReportReason(e.target.value)}
-                  className="accent-red-600"
+                  className="accent-green-600"
                 />
                 <span className="text-white text-sm">{reason}</span>
               </label>
@@ -72,7 +72,7 @@ export default function ReportModal({
             <button
               type="submit"
               disabled={!reportReason || isSubmitting}
-              className="bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white px-6 py-2 rounded font-medium transition-colors"
+              className="bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white px-6 py-2 rounded font-medium transition-colors"
             >
               {isSubmitting ? "Submitting..." : "Submit Report"}
             </button>

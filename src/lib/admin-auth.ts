@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
-import firebaseConfig from "../../firebase-applet-config.json";
+import { createClient } from "@supabase/supabase-js";
+
+const DEAD_PLACEHOLDER_SUPABASE_HOST = "haeospomrrhjhkyxyfpq.supabase.co";
 
 export function getAllowedAdminEmails(): string[] {
   const defaults = [
@@ -18,13 +20,21 @@ export function getAllowedAdminEmails(): string[] {
   return defaults.map((e) => e.toLowerCase());
 }
 
-function getFirebaseApiKey(): string | null {
-  return (
-    firebaseConfig?.apiKey ||
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    process.env.FIREBASE_API_KEY ||
-    null
-  );
+function getSupabaseServerConfig(): { url: string; anonKey: string } | null {
+  const url = (
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  ).trim();
+  const anonKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+  if (!url || !anonKey || url.includes(DEAD_PLACEHOLDER_SUPABASE_HOST)) {
+    return null;
+  }
+  return { url, anonKey };
 }
 
 export async function verifyAdminRequest(request: NextRequest): Promise<boolean> {
@@ -32,31 +42,37 @@ export async function verifyAdminRequest(request: NextRequest): Promise<boolean>
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return false;
 
+  const config = getSupabaseServerConfig();
+  if (!config) return false;
+
   const allowedEmails = getAllowedAdminEmails();
 
-  // 1. Verify Firebase ID Token via Identity Toolkit REST API
-  const firebaseApiKey = getFirebaseApiKey();
-  if (firebaseApiKey) {
-    try {
-      const res = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken: token }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const userRecord = data?.users?.[0];
-        const email = userRecord?.email?.toLowerCase();
-        if (email && allowedEmails.includes(email)) {
-          return true;
-        }
-      }
-    } catch {
-      // ignore
+  try {
+    const supabase = createClient(config.url, config.anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
+      return false;
     }
+
+    const user = data.user;
+    if (
+      user.app_metadata?.role === "admin" ||
+      user.app_metadata?.is_admin === true
+    ) {
+      return true;
+    }
+
+    const email = user.email?.trim().toLowerCase();
+    if (email && allowedEmails.includes(email)) {
+      return true;
+    }
+  } catch {
+    return false;
   }
 
   return false;

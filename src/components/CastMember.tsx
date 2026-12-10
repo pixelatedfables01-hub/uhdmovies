@@ -141,7 +141,7 @@ export default function CastMember({ name, tmdbId, mediaType }: CastMemberProps)
       className="flex flex-col items-center gap-3 shrink-0 group cursor-pointer focus:outline-none"
       title={`View all movies & TV shows with ${cleanName}`}
     >
-      <div className="relative w-20 h-20 rounded-full bg-[#222222] overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-red-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(220,38,38,0.35)] flex items-center justify-center">
+      <div className="relative w-20 h-20 rounded-full bg-[#222222] overflow-hidden shadow-lg border border-[#2a2a2a] group-hover:border-green-500 transition-all duration-300 group-hover:shadow-[0_0_15px_rgba(22, 163, 74,0.35)] flex items-center justify-center">
         {!resolved ? (
           <span className="text-sm font-bold text-gray-400 select-none animate-pulse">
             {getInitials(cleanName)}
@@ -170,7 +170,7 @@ export default function CastMember({ name, tmdbId, mediaType }: CastMemberProps)
           </span>
         )}
       </div>
-      <span className="text-xs font-bold text-white group-hover:text-red-500 transition-colors text-center max-w-[80px] line-clamp-2">
+      <span className="text-xs font-bold text-white group-hover:text-green-500 transition-colors text-center max-w-[80px] line-clamp-2">
         {cleanName}
       </span>
     </Link>

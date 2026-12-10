@@ -90,14 +90,14 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
   return (
     <div className="flex-grow flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-300">
       <SEO
-        title="Curated Movie Collections & Sagas | MovieZen"
-        description="Explore handpicked movie sagas, cinematic universes, director filmographies, and curated streaming collections on MovieZen."
+        title="Curated Movie Collections & Sagas | UHDMovies"
+        description="Explore handpicked movie sagas, cinematic universes, director filmographies, and curated streaming collections on UHDMovies."
       />
 
       {/* Page Title & Breadcrumb */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 text-xs text-red-500 font-bold uppercase tracking-wider mb-2">
+          <div className="flex items-center gap-2 text-xs text-green-500 font-bold uppercase tracking-wider mb-2">
             <Layers className="w-4 h-4" />
             <span>Curated Anthologies</span>
           </div>
@@ -116,7 +116,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
             placeholder="Search collections..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#18181b] border border-[#2a2a2a] text-white rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-red-500 transition-colors"
+            className="w-full bg-[#18181b] border border-[#2a2a2a] text-white rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-green-500 transition-colors"
           />
           <Search className="w-4 h-4 text-gray-500 absolute left-3.5 top-3" />
         </div>
@@ -143,7 +143,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
 
           <div className="relative z-10 p-6 sm:p-10 md:p-12 flex flex-col justify-end min-h-[380px] max-w-3xl">
             <div className="flex items-center gap-2 mb-3">
-              <span className="px-3 py-1 bg-red-600 text-white text-xs font-black uppercase rounded-full tracking-wider flex items-center gap-1.5 shadow-lg shadow-red-600/40">
+              <span className="px-3 py-1 bg-green-600 text-white text-xs font-black uppercase rounded-full tracking-wider flex items-center gap-1.5 shadow-lg shadow-green-600/40">
                 <Sparkles className="w-3 h-3" />
                 Featured Collection
               </span>
@@ -165,7 +165,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
             <div className="flex flex-wrap items-center gap-4">
               <Link
                 href={`/collections/${featuredCollection.slug}`}
-                className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl flex items-center gap-2 text-sm shadow-xl shadow-red-600/30 transition-all hover:scale-105"
+                className="px-6 py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl flex items-center gap-2 text-sm shadow-xl shadow-green-600/30 transition-all hover:scale-105"
               >
                 <Play className="w-4 h-4 fill-white" />
                 Explore Collection
@@ -183,7 +183,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
             onClick={() => setSelectedCategory(cat)}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
               selectedCategory === cat
-                ? 'bg-red-600 text-white shadow-lg shadow-red-600/30'
+                ? 'bg-green-600 text-white shadow-lg shadow-green-600/30'
                 : 'bg-[#18181b] text-gray-400 hover:text-white hover:bg-[#222222] border border-[#2a2a2a]'
             }`}
           >
@@ -195,7 +195,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
       {/* Collections Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-20 text-gray-400">
-          <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-10 h-10 border-4 border-green-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       ) : filteredCollections.length > 0 ? (
         <>
@@ -207,7 +207,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                 <Link
                   key={col.id}
                   href={`/collections/${col.slug}`}
-                  className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-red-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-red-950/30 hover:-translate-y-1"
+                  className="group flex flex-col bg-[#161618] border border-[#2a2a2a] hover:border-green-500/50 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-green-950/30 hover:-translate-y-1"
                 >
                   {/* Backdrop Cover */}
                   <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#222222]">
@@ -225,13 +225,13 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                     <div className="absolute inset-0 bg-gradient-to-t from-[#161618] via-[#161618]/30 to-transparent" />
 
                     {col.category && (
-                      <div className="absolute top-3 left-3 bg-[#111111]/80 backdrop-blur-md text-red-400 border border-white/10 text-[10px] font-black uppercase px-2.5 py-1 rounded-md">
+                      <div className="absolute top-3 left-3 bg-[#111111]/80 backdrop-blur-md text-green-400 border border-white/10 text-[10px] font-black uppercase px-2.5 py-1 rounded-md">
                         {col.category}
                       </div>
                     )}
 
                     {col.featured && (
-                      <div className="absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
+                      <div className="absolute top-3 right-3 bg-green-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 shadow-md">
                         <Sparkles className="w-2.5 h-2.5" />
                         Featured
                       </div>
@@ -241,7 +241,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                   {/* Content Info */}
                   <div className="p-5 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="text-lg font-bold text-white group-hover:text-red-400 transition-colors line-clamp-1 mb-2">
+                      <h3 className="text-lg font-bold text-white group-hover:text-green-400 transition-colors line-clamp-1 mb-2">
                         {col.title}
                       </h3>
                       <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed mb-4">
@@ -253,10 +253,10 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
                     <div>
                       <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
                         <span className="font-semibold flex items-center gap-1.5 text-gray-300">
-                          <Film className="w-3.5 h-3.5 text-red-500" />
+                          <Film className="w-3.5 h-3.5 text-green-500" />
                           {col.itemIds?.length > 0 ? `${col.itemIds.length} Titles` : 'Curated Titles'}
                         </span>
-                        <span className="text-red-400 group-hover:translate-x-1 transition-transform flex items-center gap-0.5 font-bold">
+                        <span className="text-green-400 group-hover:translate-x-1 transition-transform flex items-center gap-0.5 font-bold">
                           View Saga <ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
@@ -313,7 +313,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
               setSelectedCategory('All');
               setSearchQuery('');
             }}
-            className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-500 transition-colors"
+            className="px-4 py-2 bg-green-600 text-white rounded-xl text-xs font-bold hover:bg-green-500 transition-colors"
           >
             Clear Filters
           </button>

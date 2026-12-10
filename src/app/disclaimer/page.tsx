@@ -3,8 +3,8 @@ import DisclaimerView from "@/views/DisclaimerView";
 
 export const metadata: Metadata = {
   title: "Disclaimer",
-  description: "Disclaimer for MovieZen",
-  alternates: { canonical: "https://moviezen.me/disclaimer" },
+  description: "Disclaimer for UHDMovies",
+  alternates: { canonical: "https://uhdmovie.site/disclaimer" },
 };
 
 export default function DisclaimerPage() {

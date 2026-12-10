@@ -4,23 +4,19 @@ import { MediaItem } from '../types';
 import {
   saveMediaItem,
   checkDuplicateMedia,
-  getCurrentFirebaseUser,
-  getFirebaseAuthLazy,
+  getCurrentSupabaseUser,
+  getActiveAuthBearerToken,
   supabase,
   isUsingCustomSupabaseEnv,
   mapSupabaseMedia,
 } from '../firebase';
-import { buildVidyMovieUrl, normalizeVidyEmbedInput } from './vidy';
-import { buildVidFastMovieUrl, normalizeVidFastEmbedInput } from './vidfast';
-import { buildEmbedMasterMovieUrl, normalizeEmbedMasterInput } from './embedmaster';
-import { buildVidSrcMovieUrl, normalizeVidSrcInput } from './vidsrc';
-import { buildVidaeasyMovieUrl, normalizeVidaeasyInput } from './vidaeasy';
-import { buildVidNestMovieUrl, normalizeVidNestInput } from './vidnest';
 import { broadcastMovieAlert } from './social-alerts';
 import { normalizeCanonicalTitle } from './media-dedupe';
 import { resolveTmdbLanguageName } from './tmdb-languages';
+import { getVidRiftMovieUrl } from './vidrift';
+import { getVidBoltMovieUrl } from './vidbolt';
 
-export type AutoEmbedKey = 'vidy' | 'vidfast' | 'embedmaster' | 'vidsrc' | 'vidaeasy' | 'vidnest';
+export type AutoEmbedKey = 'vidrift' | 'vidbolt';
 
 export interface AutoReleaseConfig {
   enabled: boolean;
@@ -33,7 +29,6 @@ export interface AutoReleaseConfig {
   quality: 'HD' | 'CAM';
   status: 'Published' | 'Draft';
   autoSocialAlert: boolean;
-  vidSrcUseImdb: boolean;
   enabledProviders: Record<AutoEmbedKey, boolean>;
 }
 
@@ -78,7 +73,6 @@ export interface DiscoveredReleaseCandidate {
   bannerUrl: string;
   trailerUrl: string;
   cast: string[];
-  players: Record<AutoEmbedKey, string>;
   alreadyAdded: boolean;
 }
 
@@ -93,14 +87,9 @@ export const DEFAULT_AUTO_RELEASE_CONFIG: AutoReleaseConfig = {
   quality: 'HD',
   status: 'Published',
   autoSocialAlert: false,
-  vidSrcUseImdb: false,
   enabledProviders: {
-    vidy: true,
-    vidfast: true,
-    embedmaster: true,
-    vidsrc: true,
-    vidaeasy: true,
-    vidnest: true,
+    vidrift: true,
+    vidbolt: true,
   },
 };
 
@@ -243,31 +232,6 @@ function buildTmdbAuth(rawKey: string) {
     : undefined;
   const keyParam = isBearer ? '' : `&api_key=${encodeURIComponent(trimmed)}`;
   return { headers, keyParam };
-}
-
-function buildEmbedUrls(
-  tmdbId: string,
-  imdbId: string,
-  config: AutoReleaseConfig
-): Record<AutoEmbedKey, string> {
-  const vidsrcId =
-    config.vidSrcUseImdb && imdbId && /^tt\d+$/i.test(imdbId) ? imdbId : tmdbId;
-  return {
-    vidy: config.enabledProviders.vidy ? normalizeVidyEmbedInput(buildVidyMovieUrl(tmdbId)) : '',
-    vidfast: config.enabledProviders.vidfast
-      ? normalizeVidFastEmbedInput(buildVidFastMovieUrl(tmdbId))
-      : '',
-    embedmaster: config.enabledProviders.embedmaster
-      ? normalizeEmbedMasterInput(buildEmbedMasterMovieUrl(tmdbId))
-      : '',
-    vidsrc: config.enabledProviders.vidsrc ? normalizeVidSrcInput(buildVidSrcMovieUrl(vidsrcId)) : '',
-    vidaeasy: config.enabledProviders.vidaeasy
-      ? normalizeVidaeasyInput(buildVidaeasyMovieUrl(tmdbId))
-      : '',
-    vidnest: config.enabledProviders.vidnest
-      ? normalizeVidNestInput(buildVidNestMovieUrl(tmdbId))
-      : '',
-  };
 }
 
 async function resolveExistingMovies(existingMedia?: MediaItem[]): Promise<MediaItem[]> {
@@ -505,7 +469,6 @@ export async function fetchNewReleasesFromTmdb(options: {
           bannerUrl,
           trailerUrl: bestTrailer?.key ? `https://www.youtube.com/watch?v=${bestTrailer.key}` : '',
           cast,
-          players: buildEmbedUrls(tmdbId, imdbId, config),
           alreadyAdded,
         };
       })
@@ -514,6 +477,16 @@ export async function fetchNewReleasesFromTmdb(options: {
   }
 
   return enriched;
+}
+
+function buildEmbedUrls(tmdbId: string, config: AutoReleaseConfig) {
+  const providers = config.enabledProviders || DEFAULT_AUTO_RELEASE_CONFIG.enabledProviders;
+  const players: Record<string, string> = {
+    vidrift: providers.vidrift ? getVidRiftMovieUrl(tmdbId) : '',
+    vidbolt: providers.vidbolt ? getVidBoltMovieUrl(tmdbId) : '',
+  };
+  const embedCount = Object.values(players).filter(Boolean).length;
+  return { players, embedCount };
 }
 
 export async function saveDiscoveredRelease(
@@ -532,14 +505,7 @@ export async function saveDiscoveredRelease(
     return null;
   }
 
-  const players: Record<string, string> = {};
-  let embedCount = 0;
-  for (const [k, v] of Object.entries(movie.players)) {
-    if (v) {
-      players[k] = v;
-      embedCount += 1;
-    }
-  }
+  const { players, embedCount } = buildEmbedUrls(movie.tmdbId, config);
 
   const saved = await saveMediaItem({
     title: movie.title,
@@ -675,11 +641,11 @@ export async function syncNewReleases(options: {
   }
 }
 
-async function hasActiveFirebaseSession(): Promise<boolean> {
-  if (getCurrentFirebaseUser()) return true;
+async function hasActiveSupabaseSession(): Promise<boolean> {
+  if (getCurrentSupabaseUser()) return true;
   try {
-    const fbAuth = await getFirebaseAuthLazy();
-    return Boolean(fbAuth.currentUser);
+    const token = await getActiveAuthBearerToken();
+    return Boolean(token);
   } catch {
     return false;
   }
@@ -708,8 +674,8 @@ export async function runScheduledAutoReleaseSyncIfDue(
     return 0;
   }
 
-  const hasFbAuth = await hasActiveFirebaseSession();
-  if (!hasFbAuth) {
+  const hasAuth = await hasActiveSupabaseSession();
+  if (!hasAuth) {
     return 0;
   }
 

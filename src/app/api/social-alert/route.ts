@@ -80,7 +80,7 @@ async function sendToTelegram(
   if (shortDesc) {
     lines.push("", escapeTelegramHtml(shortDesc));
   }
-  lines.push("", `👉 <a href="${escapeTelegramHtml(watchUrl)}">Watch Now on MovieZen</a>`);
+  lines.push("", `👉 <a href="${escapeTelegramHtml(watchUrl)}">Watch Now on UHDMovies</a>`);
 
   const caption = lines.join("\n").slice(0, 1020);
   const replyMarkup = {
@@ -169,10 +169,10 @@ async function sendToDiscord(
   const embed: any = {
     title: `${movie.title}${movie.year ? ` (${movie.year})` : ""}`,
     url: watchUrl,
-    description: shortDesc || `Watch ${movie.title} in HD on MovieZen.`,
-    color: 0xe50914,
+    description: shortDesc || `Watch ${movie.title} in HD on UHDMovies.`,
+    color: 0x16a34a,
     fields,
-    footer: { text: "MovieZen • Movie Alert" },
+    footer: { text: "UHDMovies • Movie Alert" },
     timestamp: new Date().toISOString(),
   };
 
@@ -187,7 +187,7 @@ async function sendToDiscord(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      username: "MovieZen Alerts",
+      username: "UHDMovies Alerts",
       content: movie.customMessage?.trim()
         ? `🔥 **${movie.customMessage.trim()}**\n👉 ${watchUrl}`
         : `🎬 **New ${typeLabel} Added!** Watch now: ${watchUrl}`,
@@ -308,7 +308,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = (
       clientConfig.siteBaseUrl?.trim() ||
       process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-      "https://moviezen.me"
+      "https://uhdmovie.site"
     ).replace(/\/+$/, "");
 
     const routeSegment = movie.type === "TV" ? "tv" : "movie";

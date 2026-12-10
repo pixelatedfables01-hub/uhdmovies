@@ -1,9 +1,7 @@
 'use client';
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session, type User as SupabaseUser } from '@supabase/supabase-js';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { FirebaseApp } from 'firebase/app';
-import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import { MediaItem, BlogPost, MovieCollection } from './types';
 import {
   normalizeMediaTypeValue,
@@ -16,10 +14,8 @@ import {
   deduplicateMediaList,
 } from './lib/media-dedupe';
 
-let firebaseAppPromise: Promise<FirebaseApp> | null = null;
-let firebaseAuthPromise: Promise<Auth> | null = null;
-let cachedFirebaseAuth: Auth | null = null;
-let cachedFirebaseUser: FirebaseUser | null = null;
+let cachedSupabaseUser: SupabaseUser | null = null;
+let cachedSupabaseSession: Session | null = null;
 
 const CLIENT_MEDIA_CACHE_TTL_MS = 5 * 60 * 1000;
 const mediaDetailCache = new Map<string, { value: MediaItem | null; expiresAt: number }>();
@@ -102,38 +98,12 @@ function triggerMediaCatalogRevalidation() {
   }, 500);
 }
 
-export async function getFirebaseAppLazy(): Promise<FirebaseApp> {
-  if (!firebaseAppPromise) {
-    firebaseAppPromise = (async () => {
-      const [{ initializeApp, getApps, getApp }, configMod] = await Promise.all([
-        import('firebase/app'),
-        import('../firebase-applet-config.json'),
-      ]);
-      const firebaseConfig = configMod.default;
-      return !getApps().length ? initializeApp(firebaseConfig) : getApp();
-    })();
-  }
-  return firebaseAppPromise;
+export function getCurrentSupabaseUser(): SupabaseUser | null {
+  return cachedSupabaseUser;
 }
 
-export async function getFirebaseAuthLazy(): Promise<Auth> {
-  if (!firebaseAuthPromise) {
-    firebaseAuthPromise = (async () => {
-      const [app, { getAuth }] = await Promise.all([
-        getFirebaseAppLazy(),
-        import('firebase/auth'),
-      ]);
-      const authInstance = getAuth(app);
-      cachedFirebaseAuth = authInstance;
-      cachedFirebaseUser = authInstance.currentUser;
-      return authInstance;
-    })();
-  }
-  return firebaseAuthPromise;
-}
-
-export function getCurrentFirebaseUser(): FirebaseUser | null {
-  return cachedFirebaseAuth?.currentUser || cachedFirebaseUser;
+export function getCurrentSupabaseUserId(): string | null {
+  return cachedSupabaseUser?.id || null;
 }
 
 export function markAuthSessionHint(hasSession: boolean) {
@@ -147,13 +117,30 @@ export function markAuthSessionHint(hasSession: boolean) {
   } catch {}
 }
 
+function hasOAuthCallbackParams(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const search = window.location.search || '';
+    const hash = window.location.hash || '';
+    return (
+      search.includes('code=') ||
+      hash.includes('access_token=') ||
+      hash.includes('refresh_token=') ||
+      search.includes('error_description=')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function hasLikelyAuthSession(): boolean {
   if (typeof window === 'undefined') return false;
   try {
+    if (hasOAuthCallbackParams()) return true;
     if (localStorage.getItem('moviezen_has_auth') === '1') return true;
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('firebase:authUser')) {
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
         return true;
       }
     }
@@ -184,18 +171,28 @@ export const supabaseProjectHost = (() => {
 const SUPABASE_CONFIG_ERROR =
   'Supabase is not configured. Using local server storage until NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are added.';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
 export const db = supabase; // Exported for compatibility
 export const storage = supabase.storage;
 
-async function getFirebaseUidAsync(): Promise<string | null> {
-  const cached = getCurrentFirebaseUser()?.uid;
-  if (cached) return cached;
-  if (typeof window === 'undefined') return null;
+async function getSupabaseUidAsync(): Promise<string | null> {
+  if (cachedSupabaseUser?.id) return cachedSupabaseUser.id;
+  if (typeof window === 'undefined' || !hasReachableSupabaseConfig) return null;
   try {
-    const auth = await getFirebaseAuthLazy();
-    return auth.currentUser?.uid || null;
+    const { data } = await supabase.auth.getSession();
+    if (data?.session?.user) {
+      cachedSupabaseSession = data.session;
+      cachedSupabaseUser = data.session.user;
+      return data.session.user.id;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -295,7 +292,7 @@ export async function testSupabaseConnection(): Promise<SupabaseDiagnostics> {
 
 export async function saveFormSubmission(usernameOrEmail: string) {
   if (!hasReachableSupabaseConfig) return false;
-  const userId = await getFirebaseUidAsync();
+  const userId = await getSupabaseUidAsync();
   const { error } = await supabase.from('submissions').insert({
     id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     username_or_email: usernameOrEmail,
@@ -309,7 +306,7 @@ export async function saveFormSubmission(usernameOrEmail: string) {
 
 export async function saveReport(mediaItemId: string, reason: string, details?: string) {
   if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
-  const userId = (await getFirebaseUidAsync()) || 'anonymous';
+  const userId = (await getSupabaseUidAsync()) || 'anonymous';
 
   const { error } = await supabase.from('reports').insert({
     id: `report_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
@@ -324,7 +321,7 @@ export async function saveReport(mediaItemId: string, reason: string, details?: 
 }
 
 export async function saveToWatchlist(mediaItemId: string) {
-  const userId = await getFirebaseUidAsync();
+  const userId = await getSupabaseUidAsync();
   if (!userId) throw new Error('User must be authenticated to add to watchlist');
   if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
 
@@ -338,7 +335,7 @@ export async function saveToWatchlist(mediaItemId: string) {
 }
 
 export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) {
-  const userId = await getFirebaseUidAsync();
+  const userId = await getSupabaseUidAsync();
   if (!userId) throw new Error('User must be authenticated to favorite an item');
   if (!hasReachableSupabaseConfig) throw new Error(SUPABASE_CONFIG_ERROR);
 
@@ -361,7 +358,7 @@ export async function toggleFavorite(mediaItemId: string, isFavorited: boolean) 
 
 export async function checkIsFavorite(mediaItemId: string) {
   if (!hasReachableSupabaseConfig) return false;
-  const userId = await getFirebaseUidAsync();
+  const userId = await getSupabaseUidAsync();
   if (!userId) return false;
 
   const favoriteId = `fav_${userId}_${mediaItemId}`;
@@ -371,7 +368,7 @@ export async function checkIsFavorite(mediaItemId: string) {
 
 export async function fetchFavoriteIds(userId?: string | null): Promise<Set<string>> {
   if (!hasReachableSupabaseConfig) return new Set();
-  const activeUserId = userId || (await getFirebaseUidAsync());
+  const activeUserId = userId || (await getSupabaseUidAsync());
   if (!activeUserId) return new Set();
   try {
     const { data, error } = await supabase
@@ -1149,15 +1146,20 @@ let cachedSiteSettings: SiteSettings | null = null;
 let siteSettingsFetchPromise: Promise<SiteSettings> | null = null;
 const siteSettingsSubscribers = new Set<(s: SiteSettings) => void>();
 
-async function getActiveAuthBearerToken(): Promise<string | null> {
+export async function getActiveAuthBearerToken(): Promise<string | null> {
+  if (!hasReachableSupabaseConfig) return null;
   try {
-    let fbUser = getCurrentFirebaseUser();
-    if (!fbUser && typeof window !== 'undefined') {
-      const fbAuth = await getFirebaseAuthLazy();
-      fbUser = fbAuth.currentUser;
+    if (cachedSupabaseSession?.access_token) {
+      const expiresAt = cachedSupabaseSession.expires_at ?? 0;
+      if (!expiresAt || expiresAt * 1000 > Date.now() + 30_000) {
+        return cachedSupabaseSession.access_token;
+      }
     }
-    if (fbUser) {
-      return await fbUser.getIdToken();
+    if (typeof window !== 'undefined') {
+      const { data } = await supabase.auth.getSession();
+      cachedSupabaseSession = data.session ?? null;
+      cachedSupabaseUser = data.session?.user ?? null;
+      return data.session?.access_token || null;
     }
   } catch {
     // ignore
@@ -1380,7 +1382,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     ...settings,
   };
 
-  const firestorePayload = {
+  const settingsPayload = {
     adDirectLink: normalizeExternalUrl(merged.adDirectLink),
     telegramLink: normalizeExternalUrl(merged.telegramLink),
     discordLink: normalizeExternalUrl(merged.discordLink),
@@ -1418,7 +1420,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(firestorePayload),
+          body: JSON.stringify(settingsPayload),
         });
         if (res.ok) {
           savedToServer = true;
@@ -1437,32 +1439,32 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     try {
       const { error } = await supabase.from('settings').upsert({
         id: 'global',
-        ad_direct_link: firestorePayload.adDirectLink,
-        telegram_link: firestorePayload.telegramLink,
-        discord_link: firestorePayload.discordLink,
-        facebook_link: firestorePayload.facebookLink,
-        ad_banner_header: firestorePayload.adBannerHeader,
-        ad_banner_header_mobile: firestorePayload.adBannerHeaderMobile,
-        ad_banner_watch_top: firestorePayload.adBannerWatchTop,
-        ad_banner_watch_top_mobile: firestorePayload.adBannerWatchTopMobile,
-        ad_banner_watch_bottom: firestorePayload.adBannerWatchBottom,
-        ad_banner_watch_bottom_mobile: firestorePayload.adBannerWatchBottomMobile,
-        ad_banner_in_feed: firestorePayload.adBannerInFeed,
-        ad_banner_in_feed_mobile: firestorePayload.adBannerInFeedMobile,
-        ad_banner_footer: firestorePayload.adBannerFooter,
-        ad_banner_footer_mobile: firestorePayload.adBannerFooterMobile,
-        show_ad_placeholders: firestorePayload.showAdPlaceholders,
+        ad_direct_link: settingsPayload.adDirectLink,
+        telegram_link: settingsPayload.telegramLink,
+        discord_link: settingsPayload.discordLink,
+        facebook_link: settingsPayload.facebookLink,
+        ad_banner_header: settingsPayload.adBannerHeader,
+        ad_banner_header_mobile: settingsPayload.adBannerHeaderMobile,
+        ad_banner_watch_top: settingsPayload.adBannerWatchTop,
+        ad_banner_watch_top_mobile: settingsPayload.adBannerWatchTopMobile,
+        ad_banner_watch_bottom: settingsPayload.adBannerWatchBottom,
+        ad_banner_watch_bottom_mobile: settingsPayload.adBannerWatchBottomMobile,
+        ad_banner_in_feed: settingsPayload.adBannerInFeed,
+        ad_banner_in_feed_mobile: settingsPayload.adBannerInFeedMobile,
+        ad_banner_footer: settingsPayload.adBannerFooter,
+        ad_banner_footer_mobile: settingsPayload.adBannerFooterMobile,
+        show_ad_placeholders: settingsPayload.showAdPlaceholders,
       });
       if (error) {
         // Store full extended settings in JSON row so banners still persist even before ALTER TABLE is run
         const [legacyGlobalRes, extendedRes] = await Promise.all([
           supabase.from('settings').upsert({
             id: 'global',
-            ad_direct_link: firestorePayload.adDirectLink,
+            ad_direct_link: settingsPayload.adDirectLink,
           }),
           supabase.from('settings').upsert({
             id: 'global_extended_v1',
-            ad_direct_link: JSON.stringify({ ...firestorePayload, updatedAt }),
+            ad_direct_link: JSON.stringify({ ...settingsPayload, updatedAt }),
           }),
         ]);
         if (!extendedRes.error && !legacyGlobalRes.error) {
@@ -1473,7 +1475,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
       } else {
         await supabase.from('settings').upsert({
           id: 'global_extended_v1',
-          ad_direct_link: JSON.stringify({ ...firestorePayload, updatedAt }),
+          ad_direct_link: JSON.stringify({ ...settingsPayload, updatedAt }),
         });
         savedToSupabase = true;
       }
@@ -1486,7 +1488,7 @@ export async function saveSiteSettings(settings: Partial<SiteSettings>) {
     throw lastError || new Error('Failed to save settings. Please ensure you are signed in as an admin.');
   }
 
-  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...firestorePayload, updatedAt };
+  cachedSiteSettings = { ...(cachedSiteSettings || {}), ...settingsPayload, updatedAt };
   siteSettingsSubscribers.forEach((cb) => cb(cachedSiteSettings!));
   return true;
 }
@@ -2443,8 +2445,7 @@ interface AuthSnapshot {
 function computeIsAdmin(email: string | null | undefined, userObj?: any): boolean {
   if (
     userObj?.app_metadata?.role === 'admin' ||
-    userObj?.app_metadata?.is_admin === true ||
-    userObj?.user_metadata?.role === 'admin'
+    userObj?.app_metadata?.is_admin === true
   ) {
     return true;
   }
@@ -2475,45 +2476,69 @@ function publishAuthSnapshot(next: AuthSnapshot) {
   authSubscribers.forEach((cb) => cb(next));
 }
 
+function applySupabaseSession(session: Session | null) {
+  cachedSupabaseSession = session;
+  const supaUser = session?.user ?? null;
+  cachedSupabaseUser = supaUser;
+
+  if (supaUser) {
+    markAuthSessionHint(true);
+    const unifiedUser = {
+      id: supaUser.id,
+      uid: supaUser.id,
+      email: supaUser.email || '',
+      email_verified: Boolean(supaUser.email_confirmed_at),
+      app_metadata: supaUser.app_metadata || {},
+      user_metadata: {
+        avatar_url: supaUser.user_metadata?.avatar_url || supaUser.user_metadata?.picture || undefined,
+        full_name:
+          supaUser.user_metadata?.full_name ||
+          supaUser.user_metadata?.name ||
+          supaUser.user_metadata?.display_name ||
+          undefined,
+        display_name:
+          supaUser.user_metadata?.display_name ||
+          supaUser.user_metadata?.full_name ||
+          supaUser.user_metadata?.name ||
+          undefined,
+      },
+    };
+    publishAuthSnapshot({
+      user: unifiedUser,
+      isAdmin: computeIsAdmin(supaUser.email, unifiedUser),
+      loading: false,
+    });
+  } else {
+    markAuthSessionHint(false);
+    publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+  }
+}
+
 export async function ensureAuthInitialized() {
   if (authInitStarted || typeof window === 'undefined') return;
   authInitStarted = true;
+
+  if (!hasReachableSupabaseConfig) {
+    markAuthSessionHint(false);
+    publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+    return;
+  }
 
   if (!sharedAuthSnapshot.user) {
     publishAuthSnapshot({ ...sharedAuthSnapshot, loading: true });
   }
 
   try {
-    const [fbAuth, { onAuthStateChanged }] = await Promise.all([
-      getFirebaseAuthLazy(),
-      import('firebase/auth'),
-    ]);
-
-    onAuthStateChanged(fbAuth, (fbUser) => {
-      cachedFirebaseUser = fbUser;
-      if (fbUser) {
-        markAuthSessionHint(true);
-        const unifiedUser = {
-          id: fbUser.uid,
-          uid: fbUser.uid,
-          email: fbUser.email,
-          email_verified: fbUser.emailVerified,
-          user_metadata: {
-            avatar_url: fbUser.photoURL || undefined,
-            full_name: fbUser.displayName || undefined,
-            display_name: fbUser.displayName || undefined,
-          },
-        };
-        publishAuthSnapshot({
-          user: unifiedUser,
-          isAdmin: computeIsAdmin(fbUser.email, unifiedUser),
-          loading: false,
-        });
-      } else {
-        markAuthSessionHint(false);
-        publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
-      }
+    supabase.auth.onAuthStateChange((_event, session) => {
+      applySupabaseSession(session);
     });
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
+      return;
+    }
+    applySupabaseSession(data.session ?? null);
   } catch {
     publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
   }
@@ -2560,13 +2585,12 @@ export function useAuth(options?: { eager?: boolean }) {
 
 export async function signOutUser() {
   markAuthSessionHint(false);
-  cachedFirebaseUser = null;
-  try {
-    const [fbAuth, { signOut }] = await Promise.all([
-      getFirebaseAuthLazy(),
-      import('firebase/auth'),
-    ]);
-    await signOut(fbAuth);
-  } catch (_) {}
+  cachedSupabaseUser = null;
+  cachedSupabaseSession = null;
+  if (hasReachableSupabaseConfig) {
+    try {
+      await supabase.auth.signOut();
+    } catch (_) {}
+  }
   publishAuthSnapshot({ user: null, isAdmin: false, loading: false });
 }

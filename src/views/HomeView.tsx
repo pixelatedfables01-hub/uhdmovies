@@ -191,7 +191,7 @@ export default function HomeView({
         <span>
           {parts.map((part, i) =>
             regex.test(part) ? (
-              <span key={i} className="text-red-400 font-extrabold bg-red-950/40 px-0.5 rounded">
+              <span key={i} className="text-green-400 font-extrabold bg-green-950/40 px-0.5 rounded">
                 {part}
               </span>
             ) : (
@@ -209,12 +209,12 @@ export default function HomeView({
     <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
         title="Free Movie Streaming Websites | Free Sites to Watch Movies" 
-        description="Looking for free movie streaming websites? MovieZen is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily."
-        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "moviezen"]}
+        description="Looking for free movie streaming websites? UHDMovies is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily."
+        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "uhdmovies"]}
       />
-      <div className="flex items-center gap-1 mb-6 drop-shadow-[0_0_15px_rgba(220,38,38,0.3)] select-none">
-        <span className="text-red-500 font-black text-5xl sm:text-6xl tracking-tighter">Movie</span>
-        <span className="text-white font-black text-5xl sm:text-6xl tracking-tighter">Zen</span>
+      <div className="flex items-center gap-0.5 mb-6 drop-shadow-[0_0_15px_rgba(22,163,74,0.3)] select-none">
+        <span className="text-green-500 font-black text-5xl sm:text-6xl tracking-tighter">UHD</span>
+        <span className="text-white font-black text-5xl sm:text-6xl tracking-tighter">Movies</span>
       </div>
 
       <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
@@ -241,7 +241,7 @@ export default function HomeView({
               inputRef.current?.focus();
             }
           }}
-          className={`flex items-center w-full bg-[#18181b] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border rounded-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-1.5 sm:py-2 focus-within:border-red-500/70 focus-within:ring-2 focus-within:ring-red-600/20 transition-all duration-200 ${
+          className={`flex items-center w-full bg-[#18181b] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border rounded-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-1.5 sm:py-2 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${
             isSearchOpen && searchQuery ? 'border-zinc-500' : 'border-[#2e2e32] group-hover:border-zinc-600'
           }`}
         >
@@ -288,7 +288,7 @@ export default function HomeView({
           <button 
             type="submit"
             aria-label={t("home.search_button", "Search")}
-            className="bg-red-600 hover:bg-red-500 active:scale-95 text-white font-bold rounded-full px-4 sm:px-7 py-2.5 sm:py-3 min-h-[42px] sm:min-h-[46px] flex items-center gap-2 text-xs sm:text-sm transition-all shrink-0 shadow-lg shadow-red-600/25 cursor-pointer whitespace-nowrap"
+            className="bg-green-600 hover:bg-green-500 active:scale-95 text-white font-bold rounded-full px-4 sm:px-7 py-2.5 sm:py-3 min-h-[42px] sm:min-h-[46px] flex items-center gap-2 text-xs sm:text-sm transition-all shrink-0 shadow-lg shadow-green-600/25 cursor-pointer whitespace-nowrap"
           >
             <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t("home.search_button", "Search")}</span>
@@ -302,7 +302,7 @@ export default function HomeView({
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between pb-2 border-b border-[#2a2a2a]">
                       <div className="flex items-center gap-2 text-xs font-bold text-gray-200">
-                        <Sparkles className="w-3.5 h-3.5 text-red-500" aria-hidden="true" />
+                        <Sparkles className="w-3.5 h-3.5 text-green-500" aria-hidden="true" />
                         <span>{t("nav.suggestions_title", "Movie Title Suggestions")}</span>
                       </div>
                       {isRemoteSearching ? (
@@ -326,7 +326,7 @@ export default function HomeView({
                                 key={`home-sug-${item.id}`}
                                 className={`group flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "bg-red-600/20 text-white ring-1 ring-red-500/50"
+                                    ? "bg-green-600/20 text-white ring-1 ring-green-500/50"
                                     : "hover:bg-[#222222] text-gray-300 hover:text-white"
                                 }`}
                                 onClick={() => {
@@ -337,7 +337,7 @@ export default function HomeView({
                                 }}
                               >
                                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                                  <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-red-400 group-hover:bg-red-500/10 transition-colors">
+                                  <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#222222] shrink-0 text-gray-400 group-hover:text-green-400 group-hover:bg-green-500/10 transition-colors">
                                     {item.type === "MOVIE" ? <Film className="w-4 h-4" aria-hidden="true" /> : <Tv className="w-4 h-4" aria-hidden="true" />}
                                   </div>
                                   <div className="truncate min-w-0 flex-1">
@@ -345,7 +345,7 @@ export default function HomeView({
                                       <HighlightMatch text={item.title} highlight={searchQuery} />
                                     </span>
                                     <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
-                                      <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-red-400 bg-red-400/10"}`}>
+                                      <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${item.type === "MOVIE" ? "text-yellow-400 bg-yellow-400/10" : "text-green-400 bg-green-400/10"}`}>
                                         {item.type}
                                       </span>
                                       {item.year && <span>{item.year}</span>}
@@ -410,7 +410,7 @@ export default function HomeView({
                                     {item.rating}
                                   </div>
                                 </div>
-                                <span className="text-xs font-semibold text-white truncate group-hover:text-red-400">
+                                <span className="text-xs font-semibold text-white truncate group-hover:text-green-400">
                                   {item.title}
                                 </span>
                               </div>
@@ -421,7 +421,7 @@ export default function HomeView({
                         <button
                           type="button"
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-red-600 hover:text-white text-gray-200 text-xs font-bold rounded-xl flex items-center justify-between transition-colors mt-1"
+                          className="w-full py-2.5 px-3 bg-[#222222] hover:bg-green-600 hover:text-white text-gray-200 text-xs font-bold rounded-xl flex items-center justify-between transition-colors mt-1"
                         >
                           <span>{t("nav.see_all_results", "See all results for")} &ldquo;{searchQuery}&rdquo;</span>
                           <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -433,7 +433,7 @@ export default function HomeView({
                         <button
                           type="button"
                           onClick={() => handleSearchCommit(searchQuery)}
-                          className="text-xs text-red-400 hover:text-red-300 underline font-semibold"
+                          className="text-xs text-green-400 hover:text-green-300 underline font-semibold"
                         >
                           {t("nav.search_discover", "Search everywhere on Discover")} &rarr;
                         </button>
@@ -464,7 +464,7 @@ export default function HomeView({
                     )}
                     <div className="sm:flex-1 flex flex-col gap-2 pl-2">
                       <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-red-500" aria-hidden="true" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
+                        <TrendingUp className="w-4 h-4 text-green-500" aria-hidden="true" /> {t("nav.trending_in", "Trending in")} {getTrendingRegionLabel(i18n.language)}
                       </h3>
                       {trendingSearches.map((query, i) => (
                         <div
@@ -492,7 +492,7 @@ export default function HomeView({
         <div className="w-full max-w-[1600px] mx-auto mt-10 mb-8 overflow-hidden pause-marquee min-h-[260px] sm:min-h-[270px] md:min-h-[285px]">
           <div className="flex items-center mb-4 px-2">
             <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
-              <TrendingUp className="text-red-500 w-6 h-6" aria-hidden="true" />
+              <TrendingUp className="text-green-500 w-6 h-6" aria-hidden="true" />
               {t("home.trending_now", "Trending Now")}
             </h2>
           </div>
@@ -525,9 +525,9 @@ export default function HomeView({
       <button 
         type="button"
         onClick={() => setCurrentView('discover')}
-        className="w-full max-w-3xl bg-red-700/15 hover:bg-red-700/25 text-red-400 border border-red-800/50 hover:border-red-500/60 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors duration-200 mt-4 cursor-pointer"
+        className="w-full max-w-3xl bg-green-700/15 hover:bg-green-700/25 text-green-400 border border-green-800/50 hover:border-green-500/60 rounded-lg py-5 flex items-center justify-center gap-3 font-medium transition-colors duration-200 mt-4 cursor-pointer"
       >
-        <span className="border border-red-400/50 rounded p-1">
+        <span className="border border-green-400/50 rounded p-1">
           <Home className="w-4 h-4" aria-hidden="true" />
         </span>
         {t("home.browse_all", "Browse All Content")}

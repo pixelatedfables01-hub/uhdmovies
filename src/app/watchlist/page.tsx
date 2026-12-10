@@ -3,8 +3,8 @@ import { WatchlistPageClient } from "@/components/RouteWrappers";
 
 export const metadata: Metadata = {
   title: "My Watchlist",
-  description: "Your saved movies and TV shows watchlist on MovieZen.",
-  alternates: { canonical: "https://moviezen.me/watchlist" },
+  description: "Your saved movies and TV shows watchlist on UHDMovies.",
+  alternates: { canonical: "https://uhdmovie.site/watchlist" },
 };
 
 export default function WatchlistPage() {
