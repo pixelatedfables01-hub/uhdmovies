@@ -205,6 +205,33 @@ export default function HomeView({
     }
   };
 
+  const renderHeroTitle = (titleText: string) => {
+    const pattern =
+      /(UHD\s+Movies)|(TV\s+Shows?|Movies|TV-serier|Serie\s+TV|Filmes|Séries|Películas|Series|Filme|Serien|Filmer|Film|චිත්‍රපට|ටීවී\s+කතාමාලා)/gi;
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(titleText)) !== null) {
+      if (match.index > lastIndex) {
+        nodes.push(titleText.slice(lastIndex, match.index));
+      }
+      if (match[1]) {
+        nodes.push(match[0]);
+      } else {
+        nodes.push(
+          <span key={match.index} className="text-green-500">
+            {match[0]}
+          </span>
+        );
+      }
+      lastIndex = pattern.lastIndex;
+    }
+    if (lastIndex < titleText.length) {
+      nodes.push(titleText.slice(lastIndex));
+    }
+    return nodes.length > 0 ? nodes : titleText;
+  };
+
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
@@ -216,8 +243,8 @@ export default function HomeView({
         <span className="text-white font-black text-5xl sm:text-6xl tracking-tighter">Movies</span>
       </div>
 
-      <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
-        {t("home.hero_title", "UHD Movies – Watch Movies & TV Shows Online in Dual Audio")}
+      <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
+        {renderHeroTitle(t("home.hero_title", "UHD Movies – Watch Movies & TV Shows Online in Dual Audio"))}
       </h1>
       <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
         {t("home.hero_subtitle", "Discover UHD Movies and TV Shows online. Explore Dual Audio and Multi Audio entertainment with Hindi, Tamil, Telugu, Kannada, Malayalam and English language options.")}

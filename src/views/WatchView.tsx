@@ -1019,7 +1019,7 @@ export default function WatchView({
         <div className="w-full flex flex-col gap-3 p-3 sm:py-4 sm:px-4 bg-black/40 border border-[#2a2a2a] rounded-lg mt-1 sm:mt-4">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full">
             <span className="text-gray-400 text-xs sm:text-sm font-medium shrink-0">Having trouble? Try another server.</span>
-            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 sm:pb-0 hide-scrollbar w-full sm:w-auto">
+            <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible scrollbar-hide w-full sm:w-auto">
               {playersData.map((player, index) => {
                 const isActive =
                   activeServerId === player.id ||
@@ -1066,7 +1066,7 @@ export default function WatchView({
                 <Languages className="w-4 h-4 text-green-500" />
                 Audio Language:
               </span>
-              <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible pb-1 sm:pb-0 hide-scrollbar w-full sm:w-auto">
+              <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible scrollbar-hide w-full sm:w-auto">
                 {AUDIO_LANGUAGE_OPTIONS.map((lang) => {
                   const isLangActive = selectedAudioLanguage === lang.value;
                   return (

@@ -296,7 +296,7 @@ export default function MediaList({
       )}
 
       <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto scrollbar-hide">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead className="bg-white/5">
               <tr>

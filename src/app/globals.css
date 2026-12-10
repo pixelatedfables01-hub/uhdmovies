@@ -2,10 +2,19 @@
 @plugin "@tailwindcss/typography";
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
   option {
     background-color: #1a1a1a;
     color: white;
   }
+}
+
+::-webkit-scrollbar:horizontal {
+  display: none;
+  height: 0;
 }
 
 body::-webkit-scrollbar {
@@ -45,7 +54,13 @@ img {
   background: #22c55e;
 }
 
-.scrollbar-hide::-webkit-scrollbar {
+.scrollbar-hide,
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar,
+.hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
 @keyframes marquee {

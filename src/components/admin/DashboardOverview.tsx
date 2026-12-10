@@ -76,7 +76,7 @@ export default function DashboardOverview({ media }: DashboardOverviewProps) {
 
       <div className="mt-8">
         <h3 className="text-xl font-bold text-white mb-6">Recently Added</h3>
-        <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-2 md:p-6 overflow-x-auto">
+        <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-2 md:p-6 overflow-x-auto scrollbar-hide">
           <table className="w-full text-left border-collapse min-w-[600px]">
             <thead>
               <tr className="border-b border-white/10">

@@ -68,7 +68,7 @@ export default function ReportList() {
         {filteredReports.length === 0 ? (
           <div className="text-gray-500 text-center py-12">No reports found matching the selected filter.</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto scrollbar-hide">
             <table className="w-full text-left">
               <thead className="bg-[#1a1a1a] border-b border-[#2a2a2a] text-xs uppercase text-gray-500 font-bold tracking-wider">
                 <tr>

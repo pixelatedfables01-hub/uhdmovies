@@ -373,7 +373,7 @@ export default function AdminSettings() {
               </button>
             </div>
             {showSql && (
-              <pre className="mt-3 p-3 bg-black/70 border border-[#2a2a2a] rounded-lg text-[11px] text-gray-300 font-mono overflow-x-auto max-h-64">
+              <pre className="mt-3 p-3 bg-black/70 border border-[#2a2a2a] rounded-lg text-[11px] text-gray-300 font-mono overflow-x-auto scrollbar-hide max-h-64">
                 {SUPABASE_ADMIN_SQL}
               </pre>
             )}

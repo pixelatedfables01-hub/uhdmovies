@@ -176,7 +176,7 @@ export default function CollectionsListView({ onSelectMedia, customMedia = [] }:
       )}
 
       {/* Category Filter Pills */}
-      <div id="collections-grid-top" className="scroll-mt-24 flex items-center gap-2 overflow-x-auto pb-4 mb-8 custom-scrollbar">
+      <div id="collections-grid-top" className="scroll-mt-24 flex items-center gap-2 overflow-x-auto pb-2 mb-8 scrollbar-hide">
         {categories.map((cat) => (
           <button
             key={cat}

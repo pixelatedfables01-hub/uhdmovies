@@ -82,7 +82,7 @@ export default function CollectionList({
 
       {/* Collections Table / Cards */}
       <div className="bg-[#18181b] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto scrollbar-hide">
           <table className="w-full text-left text-sm text-gray-300">
             <thead className="bg-[#111111] text-xs text-gray-400 uppercase tracking-wider border-b border-white/10">
               <tr>

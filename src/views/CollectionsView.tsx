@@ -101,7 +101,7 @@ export default function CollectionsView({ onSelectMedia }: CollectionsViewProps)
 
       <div className="max-w-7xl mx-auto px-4 md:px-8 pt-10">
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 custom-scrollbar mb-8">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide mb-8">
           {categories.map((cat) => (
             <button
               key={cat}
