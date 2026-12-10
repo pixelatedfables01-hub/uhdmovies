@@ -54,7 +54,10 @@ async function isSupabaseDnsReachable(): Promise<boolean> {
   if (!hasCustomServerSupabaseEnv()) return false;
   const host = getServerSupabaseHost();
   if (!host || host === DEAD_PLACEHOLDER_SUPABASE_HOST) return false;
-  if (typeof dns?.promises?.lookup !== "function") {
+  if (
+    typeof (globalThis as any).WebSocketPair !== "undefined" ||
+    typeof dns?.promises?.lookup !== "function"
+  ) {
     return true;
   }
   try {
