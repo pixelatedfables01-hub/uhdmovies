@@ -423,9 +423,9 @@ export default function Navbar({
                 desktopInputRef.current?.focus();
               }
             }}
-            className={`flex items-center bg-[#18181b] rounded-full pl-3 pr-1.5 py-1 border focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${isSearchOpen && searchQuery ? "border-zinc-500" : "border-[#2e2e32] hover:border-zinc-600"}`}
+            className={`flex items-center gap-2 bg-[#18181b] rounded-full pl-3 pr-1.5 py-1 border focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${isSearchOpen && searchQuery ? "border-zinc-500" : "border-[#2e2e32] hover:border-zinc-600"}`}
           >
-            <Search className="w-4 h-4 text-gray-400 shrink-0 mr-2" aria-hidden="true" />
+            <Search className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
             <input
               ref={desktopInputRef}
               type="text"
@@ -456,7 +456,7 @@ export default function Navbar({
                 ensureCatalogLoaded();
                 setIsSearchOpen(true);
               }}
-              className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none w-28 lg:w-36 xl:w-48 focus:w-40 lg:focus:w-52 xl:focus:w-64 transition-all duration-200"
+              className="bg-transparent text-sm text-white placeholder-gray-400 focus:outline-none min-w-0 pr-2 truncate w-28 lg:w-36 xl:w-48 focus:w-40 lg:focus:w-52 xl:focus:w-64 transition-all duration-200"
             />
             {searchQuery ? (
               <button
@@ -928,7 +928,7 @@ export default function Navbar({
                     setIsMobileSearchOpen(false);
                   }
                 }}
-                className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base min-w-0"
+                className="flex-1 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base min-w-0 pr-2 truncate"
               />
               {searchQuery && (
                 <button

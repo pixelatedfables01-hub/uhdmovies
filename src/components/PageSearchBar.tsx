@@ -110,11 +110,11 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
     <div className={className || "w-full relative mb-6 md:hidden"} ref={searchRef}>
       <form
         onSubmit={handleSubmit}
-        className={`flex items-center bg-[#18181b] border rounded-full pl-4 pr-1.5 py-1 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all ${
+        className={`flex items-center gap-2 bg-[#18181b] border rounded-full pl-4 pr-1.5 py-1 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all ${
           isSearchOpen && searchQuery.trim().length >= 2 ? "border-zinc-500" : "border-[#2e2e32]"
         }`}
       >
-        <Search className="w-4 h-4 text-gray-400 shrink-0 mr-2" aria-hidden="true" />
+        <Search className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
         <input
           ref={inputRef}
           type="text"
@@ -126,7 +126,7 @@ export default function PageSearchBar({ onSelectMedia, placeholder, defaultLocal
           onFocus={() => {
             if (searchQuery.trim().length >= 2) setIsSearchOpen(true);
           }}
-          className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 py-2 text-sm focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 py-2 pr-2 text-sm focus:outline-none truncate"
         />
         {searchQuery && (
           <button

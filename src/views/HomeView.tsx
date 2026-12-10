@@ -240,11 +240,11 @@ export default function HomeView({
               inputRef.current?.focus();
             }
           }}
-          className={`flex items-center w-full bg-[#18181b] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border rounded-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-1.5 sm:py-2 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${
+          className={`flex items-center gap-2 w-full bg-[#18181b] shadow-[0_8px_30px_rgb(0,0,0,0.5)] border rounded-full pl-4 sm:pl-5 pr-1.5 sm:pr-2 py-1.5 sm:py-2 focus-within:border-green-500/70 focus-within:ring-2 focus-within:ring-green-600/20 transition-all duration-200 ${
             isSearchOpen && searchQuery ? 'border-zinc-500' : 'border-[#2e2e32] group-hover:border-zinc-600'
           }`}
         >
-          <Search className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 shrink-0 mr-2.5 sm:mr-3" aria-hidden="true" />
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 shrink-0" aria-hidden="true" />
           <input 
             ref={inputRef}
             type="text" 
@@ -269,7 +269,7 @@ export default function HomeView({
                 inputRef.current?.blur();
               }
             }}
-            className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base py-2"
+            className="flex-1 min-w-0 bg-transparent text-white placeholder-gray-400 focus:outline-none text-sm sm:text-base py-2 pr-2 sm:pr-3 truncate"
           />
           {searchQuery && (
             <button
