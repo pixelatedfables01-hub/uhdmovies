@@ -95,10 +95,93 @@ interface VidRiftStatePayload {
   sources?: VidRiftTrackItem[];
 }
 
+const NON_LANGUAGE_TRACK_LABELS = new Set([
+  "auto",
+  "default",
+  "unknown",
+  "und",
+  "none",
+  "off",
+]);
+
+interface AvailableAudioOption {
+  label: string;
+  value: string;
+}
+
+function normalizePlayerTrackItem(raw: unknown, index: number): VidRiftTrackItem | null {
+  if (typeof raw === "string" || typeof raw === "number") {
+    const str = String(raw).trim();
+    if (!str) return null;
+    return { value: raw, label: str };
+  }
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const value = obj.value ?? obj.id ?? obj.index ?? obj.code ?? obj.lang ?? index;
+    const label = obj.label ?? obj.name ?? obj.title ?? obj.language ?? obj.lang ?? obj.value;
+    if (label === undefined && value === undefined) return null;
+    return {
+      value: value as string | number | undefined,
+      label: label !== undefined ? String(label) : undefined,
+    };
+  }
+  return null;
+}
+
+function extractAvailableAudioOptions(state: VidRiftStatePayload | null): AvailableAudioOption[] {
+  if (!state) return [];
+  const audios = Array.isArray(state.audios) ? state.audios : [];
+  const sources = Array.isArray(state.sources) ? state.sources : [];
+  const result: AvailableAudioOption[] = [];
+  const seen = new Set<string>();
+
+  for (const track of audios) {
+    const matchedOption = AUDIO_LANGUAGE_OPTIONS.find(
+      (opt) =>
+        matchesAudioLanguage(track?.label, opt.value) ||
+        matchesAudioLanguage(track?.value, opt.value)
+    );
+    if (matchedOption) {
+      if (!seen.has(matchedOption.value)) {
+        seen.add(matchedOption.value);
+        result.push({ label: matchedOption.label, value: matchedOption.value });
+      }
+      continue;
+    }
+
+    const rawLabel = String(track?.label ?? track?.value ?? "").trim();
+    const lowerLabel = rawLabel.toLowerCase();
+    if (
+      rawLabel &&
+      !/^\d+$/.test(rawLabel) &&
+      !NON_LANGUAGE_TRACK_LABELS.has(lowerLabel) &&
+      !seen.has(lowerLabel)
+    ) {
+      seen.add(lowerLabel);
+      result.push({ label: rawLabel, value: lowerLabel });
+    }
+  }
+
+  for (const src of sources) {
+    const matchedOption = AUDIO_LANGUAGE_OPTIONS.find(
+      (opt) =>
+        matchesAudioLanguage(src?.label, opt.value) ||
+        matchesAudioLanguage(src?.value, opt.value)
+    );
+    if (matchedOption && !seen.has(matchedOption.value)) {
+      seen.add(matchedOption.value);
+      result.push({ label: matchedOption.label, value: matchedOption.value });
+    }
+  }
+
+  return result;
+}
+
 function matchesAudioLanguage(labelOrValue: unknown, langValue: string): boolean {
   const text = String(labelOrValue ?? "").trim().toLowerCase();
   if (!text) return false;
   const normalizedTarget = langValue.trim().toLowerCase();
+  if (text === normalizedTarget) return true;
   const option = AUDIO_LANGUAGE_OPTIONS.find((opt) => opt.value === normalizedTarget);
   const codes: readonly string[] = option ? option.codes : [normalizedTarget];
   return codes.some((code) => {
@@ -285,6 +368,8 @@ export default function WatchView({
   const [activeServerUrl, setActiveServerUrl] = useState<string | null>(null);
   const [isIframeLoaded, setIsIframeLoaded] = useState(false);
   const [selectedAudioLanguage, setSelectedAudioLanguage] = useState<string | null>(null);
+  const [vidriftState, setVidriftState] = useState<VidRiftStatePayload | null>(null);
+  const [vidboltState, setVidboltState] = useState<VidRiftStatePayload | null>(null);
   const vidboltTimeRef = useRef<number>(0);
   const vidriftStateRef = useRef<VidRiftStatePayload | null>(null);
   const pendingVidRiftLanguageRef = useRef<string | null>(null);
@@ -353,6 +438,8 @@ export default function WatchView({
     setActiveServerUrl(null);
     setActiveServerId(null);
     setSelectedAudioLanguage(null);
+    setVidriftState(null);
+    setVidboltState(null);
     vidboltTimeRef.current = 0;
     vidriftStateRef.current = null;
     pendingVidRiftLanguageRef.current = null;
@@ -362,6 +449,8 @@ export default function WatchView({
     setSelectedVideoIndex(0);
     setPlayingMode("video");
     setActiveServerUrl(null);
+    setVidriftState(null);
+    setVidboltState(null);
     vidboltTimeRef.current = 0;
     vidriftStateRef.current = null;
     pendingVidRiftLanguageRef.current = null;
@@ -377,10 +466,24 @@ export default function WatchView({
         if (data.type === "timeupdate" && typeof data.time === "number" && Number.isFinite(data.time)) {
           vidboltTimeRef.current = data.time;
         }
+        const rawTracks =
+          (Array.isArray(data.audios) && data.audios) ||
+          (Array.isArray(data.audioTracks) && data.audioTracks) ||
+          (Array.isArray(data.languages) && data.languages) ||
+          (Array.isArray(data.tracks) && data.tracks) ||
+          (Array.isArray(data.state?.audios) && data.state.audios) ||
+          null;
+        if (rawTracks) {
+          const normalizedTracks = rawTracks
+            .map((t: unknown, i: number) => normalizePlayerTrackItem(t, i))
+            .filter((t: VidRiftTrackItem | null): t is VidRiftTrackItem => Boolean(t));
+          setVidboltState({ audios: normalizedTracks });
+        }
       } else if (origin === "https://embed.vidrift.net") {
         if (data.type === "vidrift:state") {
           const statePayload = data as VidRiftStatePayload;
           vidriftStateRef.current = statePayload;
+          setVidriftState(statePayload);
           const targetLang = pendingVidRiftLanguageRef.current || selectedAudioLanguage;
           if (targetLang) {
             const shouldNotify = pendingVidRiftLanguageRef.current === targetLang;
@@ -582,7 +685,41 @@ export default function WatchView({
   useEffect(() => {
     setIsIframeLoaded(false);
     vidriftStateRef.current = null;
+    setVidriftState(null);
+    setVidboltState(null);
   }, [currentVideoUrl, isPlaying]);
+
+  useEffect(() => {
+    if (!isPlaying || !currentVideoUrl?.includes("embed.vidrift.net") || vidriftState) {
+      return;
+    }
+    const requestState = () => {
+      playerIframeRef.current?.contentWindow?.postMessage(
+        { type: "vidrift:get-state" },
+        "https://embed.vidrift.net"
+      );
+    };
+    const t1 = window.setTimeout(requestState, 1200);
+    const t2 = window.setTimeout(requestState, 3000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [isPlaying, currentVideoUrl, vidriftState]);
+
+  const availableAudioOptions = useMemo<AvailableAudioOption[]>(() => {
+    const activeId = activeServerId || playersData[0]?.id || null;
+    if (activeId === "vidrift" || currentVideoUrl?.includes("embed.vidrift.net")) {
+      return extractAvailableAudioOptions(vidriftState);
+    }
+    if (activeId === "vidbolt" || currentVideoUrl?.includes("vidbolt.")) {
+      if (vidboltState) {
+        return extractAvailableAudioOptions(vidboltState);
+      }
+      return AUDIO_LANGUAGE_OPTIONS.map((opt) => ({ label: opt.label, value: opt.value }));
+    }
+    return [];
+  }, [activeServerId, playersData, currentVideoUrl, vidriftState, vidboltState]);
 
   const handleAdClick = () => {
     if (settings?.adDirectLink) {
@@ -1060,14 +1197,14 @@ export default function WatchView({
             </div>
           </div>
 
-          {playersData.some((p) => p.id === "vidbolt" || p.id === "vidrift") && (
+          {availableAudioOptions.length > 0 && (
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full pt-3 border-t border-white/10">
               <span className="text-gray-400 text-xs sm:text-sm font-medium shrink-0 flex items-center gap-1.5">
                 <Languages className="w-4 h-4 text-green-500" />
                 Audio Language:
               </span>
               <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible scrollbar-hide w-full sm:w-auto">
-                {AUDIO_LANGUAGE_OPTIONS.map((lang) => {
+                {availableAudioOptions.map((lang) => {
                   const isLangActive = selectedAudioLanguage === lang.value;
                   return (
                     <button
