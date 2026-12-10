@@ -132,15 +132,24 @@ export function writeLocalMediaItems(items: MediaItem[]): void {
   }
 }
 
-export function findLocalMediaItem(idOrSlug: string): MediaItem | null {
+export function findLocalMediaItem(
+  idOrSlug: string,
+  expectedType?: "MOVIE" | "TV"
+): MediaItem | null {
   const clean = String(idOrSlug || "").trim();
   if (!clean) return null;
   const items = readLocalMediaItems();
-  return (
-    items.find((item) => item.id === clean) ||
-    items.find((item) => item.slug && item.slug === clean) ||
-    null
-  );
+  const pool = expectedType
+    ? items.filter((item) => item.type === expectedType)
+    : items;
+
+  const findInList = (list: MediaItem[]) =>
+    list.find((item) => item.tmdbId && String(item.tmdbId).trim() === clean) ||
+    list.find((item) => item.id === clean) ||
+    list.find((item) => item.slug && item.slug === clean) ||
+    null;
+
+  return findInList(pool) || (expectedType ? findInList(items) : null);
 }
 
 export function upsertLocalMediaItem(

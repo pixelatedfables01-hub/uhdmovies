@@ -645,7 +645,7 @@ export default function AutoReleaseSync({ existingMedia, onRefresh }: AutoReleas
                   </div>
                 </div>
                 <Link
-                  href={`/movie/${item.slug || item.id}`}
+                  href={`/movie/${item.tmdbId || item.slug || item.id}`}
                   className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-semibold text-gray-200 flex items-center gap-1.5 shrink-0"
                 >
                   Open

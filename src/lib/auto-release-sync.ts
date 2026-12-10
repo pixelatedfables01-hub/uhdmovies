@@ -494,10 +494,13 @@ export async function saveDiscoveredRelease(
   config: AutoReleaseConfig,
   source: 'auto' | 'manual'
 ): Promise<AutoReleaseHistoryItem | null> {
-  const slug = `${movie.title} ${movie.year} ${config.quality}`
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
+  const cleanTmdb = String(movie.tmdbId || '').trim().replace(/[^0-9]/g, '');
+  const slug =
+    cleanTmdb ||
+    `${movie.title} ${movie.year} ${config.quality}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
 
   // Double-check against Firestore/Supabase so no duplicates are ever created
   const duplicateInDb = await checkDuplicateMedia('MOVIE', movie.title, movie.year, movie.tmdbId, slug);
@@ -540,6 +543,7 @@ export async function saveDiscoveredRelease(
       await broadcastMovieAlert({
         id: saved?.id,
         slug,
+        tmdbId: movie.tmdbId,
         title: movie.title,
         type: 'MOVIE',
         year: movie.year,

@@ -14,6 +14,7 @@ export interface SocialAlertConfig {
 export interface MovieAlertPayload {
   id?: string;
   slug?: string;
+  tmdbId?: string;
   title: string;
   type?: "MOVIE" | "TV";
   year?: string;
@@ -312,7 +313,8 @@ export async function POST(request: NextRequest) {
     ).replace(/\/+$/, "");
 
     const routeSegment = movie.type === "TV" ? "tv" : "movie";
-    const identifier = movie.slug?.trim() || movie.id?.trim() || "";
+    const cleanTmdb = String(movie.tmdbId || "").trim().replace(/[^0-9]/g, "");
+    const identifier = cleanTmdb || movie.slug?.trim() || movie.id?.trim() || "";
     const watchUrl = identifier
       ? `${baseUrl}/${routeSegment}/${encodeURIComponent(identifier)}`
       : baseUrl;

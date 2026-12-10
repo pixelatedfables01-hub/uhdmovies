@@ -23,8 +23,9 @@ import { useOptionalAppContext } from "../components/MediaContext";
 import VideoPlayerErrorBoundary from "../components/VideoPlayerErrorBoundary";
 import SEO from "../components/SEO";
 import Breadcrumbs from "../components/Breadcrumbs";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { getMediaPath } from "../lib/media-url";
 import toast from "react-hot-toast";
 import SocialAlertLinks from "../components/SocialAlertLinks";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
@@ -142,7 +143,13 @@ export default function WatchView({
   onBack,
 }: WatchViewProps) {
   const params = useParams<{ id: string }>();
+  const pathname = usePathname() || "";
   const id = params?.id;
+  const expectedRouteType: "MOVIE" | "TV" | undefined = pathname.startsWith("/tv/")
+    ? "TV"
+    : pathname.startsWith("/movie/")
+      ? "MOVIE"
+      : undefined;
   const router = useRouter();
   const [item, setItem] = useState<MediaItem | null>(propItem);
   const [loading, setLoading] = useState(!propItem);
@@ -170,7 +177,7 @@ export default function WatchView({
             }
           }
 
-          const slugData = await getMediaBySlug(id);
+          const slugData = await getMediaBySlug(id, expectedRouteType);
           if (slugData && active) {
             setItem({ ...slugData, _isSummary: false });
           }
@@ -187,7 +194,7 @@ export default function WatchView({
     return () => {
       active = false;
     };
-  }, [propItem, id]);
+  }, [propItem, id, expectedRouteType]);
 
   const appContext = useOptionalAppContext();
   const isAdded = item && appContext ? appContext.isInWatchlist(item.id) : false;
@@ -819,7 +826,7 @@ export default function WatchView({
         <ShareModal
           isOpen={isShareModalOpen}
           onClose={() => setIsShareModalOpen(false)}
-          url={`https://uhdmovie.site/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}`}
+          url={`https://uhdmovie.site${getMediaPath(item)}`}
           title={item.title}
         />
       )}
@@ -830,7 +837,7 @@ export default function WatchView({
           items={[
             { label: item.type === 'MOVIE' ? 'Movies' : 'TV Shows', path: item.type === 'MOVIE' ? '/movies' : '/tv-series' },
             ...(isSeries && selectedSeason ? [
-              { label: item.title, path: `/${item.type === 'MOVIE' ? 'movie' : 'tv'}/${item.slug || item.id}` },
+              { label: item.title, path: getMediaPath(item) },
               { label: `Season ${selectedSeason.seasonNumber}` }
             ] : [
               { label: item.title }

@@ -664,10 +664,15 @@ export default function TvBulkImporter({
 
       try {
         const seasons = await buildSeasonsForShow(show);
-        const slug = `${show.title} ${show.year} ${quality}`
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '');
+        const resolvedTmdbId = String(show.existingItem?.tmdbId || show.tmdbId || '')
+          .trim()
+          .replace(/[^0-9]/g, '');
+        const slug =
+          resolvedTmdbId ||
+          `${show.title} ${show.year} ${quality}`
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
 
         const resolvedLanguage =
           uploadLanguage !== 'AUTO' ? uploadLanguage : show.language;
@@ -697,7 +702,7 @@ export default function TvBulkImporter({
             description: existing.description || show.description,
             cast: existing.cast && existing.cast.length > 0 ? existing.cast : show.cast,
             trailerUrl: existing.trailerUrl || show.trailerUrl,
-            slug: existing.slug || slug,
+            slug: resolvedTmdbId || existing.slug || slug,
             status: existing.status || status,
             isUpcoming: false,
             seasons: seasons.length > 0 ? seasons : existing.seasons || [],

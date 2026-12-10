@@ -7,16 +7,18 @@ import { fetchHomeTrendingMedia } from "@/lib/server-media";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
+  title: {
+    absolute: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
+  },
   description:
-    "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+    "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
   keywords: [
-    "free movie streaming websites",
-    "free online movie streaming sites",
-    "free sites to watch movies",
-    "watch movies online",
-    "free movies",
-    "streaming",
+    "UHD Movies",
+    "dual audio movies",
+    "multi audio movies",
+    "Hindi dubbed movies",
+    "Tamil Telugu Kannada Malayalam movies",
+    "4K movies and TV shows",
   ],
   alternates: { canonical: "https://uhdmovie.site/" },
 };

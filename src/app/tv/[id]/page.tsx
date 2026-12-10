@@ -10,7 +10,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  return buildWatchMetadata(id);
+  return buildWatchMetadata(id, "TV");
 }
 
 export default async function TvWatchPage({
@@ -21,7 +21,7 @@ export default async function TvWatchPage({
   const { id } = await params;
   return (
     <Suspense fallback={<WatchSkeleton />}>
-      <WatchRouteContent id={id} />
+      <WatchRouteContent id={id} expectedType="TV" />
     </Suspense>
   );
 }

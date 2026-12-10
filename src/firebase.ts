@@ -43,6 +43,10 @@ function setCachedMediaLookup(key: string, value: MediaItem | null) {
     if (value.slug) {
       mediaDetailCache.set(`slug:${value.slug}`, { value, expiresAt });
     }
+    const cleanTmdb = String(value.tmdbId || '').trim().replace(/[^0-9]/g, '');
+    if (cleanTmdb) {
+      mediaDetailCache.set(`slug:${value.type}:${cleanTmdb}`, { value, expiresAt });
+    }
   }
 }
 
@@ -54,6 +58,8 @@ export function clearMediaClientCache(idOrSlug?: string) {
   }
   mediaDetailCache.delete(`id:${idOrSlug}`);
   mediaDetailCache.delete(`slug:${idOrSlug}`);
+  mediaDetailCache.delete(`slug:MOVIE:${idOrSlug}`);
+  mediaDetailCache.delete(`slug:TV:${idOrSlug}`);
   relatedMediaCache.clear();
 }
 
@@ -421,7 +427,10 @@ function buildSupabaseMediaPayload(mediaData: any) {
     seasons: Array.isArray(mediaData.seasons) ? stripUndefinedDeep(mediaData.seasons) : [],
     featured: Boolean(mediaData.featured),
     trending: Boolean(mediaData.trending),
-    custom_slug: mediaData.slug || '',
+    custom_slug:
+      String(mediaData.tmdbId || '').trim().replace(/[^0-9]/g, '') ||
+      mediaData.slug ||
+      '',
     stream_url: mediaData.videoUrl || '',
     banner_url: mediaData.bannerUrl || '',
     downloads: cleanDownloads,
@@ -1569,17 +1578,52 @@ export async function checkDuplicateMedia(
   return Boolean(existing);
 }
 
-async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null> {
+async function fetchMediaBySlugUncached(
+  slug: string,
+  expectedType?: 'MOVIE' | 'TV'
+): Promise<MediaItem | null> {
+  const clean = String(slug || '').trim();
+  if (!clean) return null;
+  const isNumericId = /^\d+$/.test(clean);
+
   if (hasReachableSupabaseConfig) {
     try {
-      const { data } = await supabase.from('media').select('*').eq('custom_slug', slug).limit(1);
+      if (isNumericId) {
+        let tmdbQuery = supabase
+          .from('media')
+          .select('*')
+          .filter('subtitles->>tmdbId', 'eq', clean);
+        if (expectedType) {
+          tmdbQuery = tmdbQuery.eq('type', expectedType);
+        }
+        const { data: tmdbRows } = await tmdbQuery.limit(1);
+        if (tmdbRows && tmdbRows[0]) return mapSupabaseMedia(tmdbRows[0]);
+      }
+
+      let slugQuery = supabase.from('media').select('*').eq('custom_slug', clean);
+      if (expectedType) {
+        slugQuery = slugQuery.eq('type', expectedType);
+      }
+      const { data } = await slugQuery.limit(1);
       if (data && data[0]) return mapSupabaseMedia(data[0]);
+
+      if (expectedType) {
+        const { data: fallbackRows } = await supabase
+          .from('media')
+          .select('*')
+          .eq('custom_slug', clean)
+          .limit(1);
+        if (fallbackRows && fallbackRows[0]) return mapSupabaseMedia(fallbackRows[0]);
+      }
     } catch (err) {
       console.warn('Supabase getMediaBySlug error:', err);
     }
   } else if (typeof window !== 'undefined') {
     try {
-      const res = await fetch(`/api/media?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
+      const typeParam = expectedType ? `&type=${encodeURIComponent(expectedType)}` : '';
+      const res = await fetch(`/api/media?slug=${encodeURIComponent(clean)}${typeParam}`, {
+        cache: 'no-store',
+      });
       if (res.ok) {
         const json = await res.json();
         if (json?.item) return json.item;
@@ -1591,12 +1635,12 @@ async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null>
     try {
       const cleanUrl = WP_API_URL.replace(/\/+$/, '');
       const [mRes, tRes] = await Promise.allSettled([
-        fetch(`${cleanUrl}/movie?slug=${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : [])),
-        fetch(`${cleanUrl}/tv_show?slug=${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : [])),
+        fetch(`${cleanUrl}/movie?slug=${encodeURIComponent(clean)}`).then((r) => (r.ok ? r.json() : [])),
+        fetch(`${cleanUrl}/tv_show?slug=${encodeURIComponent(clean)}`).then((r) => (r.ok ? r.json() : [])),
       ]);
       const mList = mRes.status === 'fulfilled' && Array.isArray(mRes.value) ? mRes.value : [];
       const tList = tRes.status === 'fulfilled' && Array.isArray(tRes.value) ? tRes.value : [];
-      const post = mList[0] || tList[0];
+      const post = expectedType === 'TV' ? (tList[0] || mList[0]) : (mList[0] || tList[0]);
       if (post) return mapWordPressMedia(post);
     } catch (err) {
       console.warn('WP getMediaBySlug error:', err);
@@ -1606,15 +1650,18 @@ async function fetchMediaBySlugUncached(slug: string): Promise<MediaItem | null>
   return null;
 }
 
-export async function getMediaBySlug(slug: string): Promise<MediaItem | null> {
-  const cacheKey = `slug:${slug}`;
+export async function getMediaBySlug(
+  slug: string,
+  expectedType?: 'MOVIE' | 'TV'
+): Promise<MediaItem | null> {
+  const cacheKey = expectedType ? `slug:${expectedType}:${slug}` : `slug:${slug}`;
   const cached = getCachedMediaLookup(cacheKey);
   if (cached !== undefined) return cached;
 
   const existing = inFlightMediaDetailLookups.get(cacheKey);
   if (existing) return existing;
 
-  const request = fetchMediaBySlugUncached(slug)
+  const request = fetchMediaBySlugUncached(slug, expectedType)
     .then((result) => {
       setCachedMediaLookup(cacheKey, result);
       return result;

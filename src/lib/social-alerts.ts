@@ -15,6 +15,7 @@ export interface SocialAlertConfig {
 export interface MovieAlertInput {
   id?: string;
   slug?: string;
+  tmdbId?: string;
   title: string;
   type?: 'MOVIE' | 'TV';
   year?: string;

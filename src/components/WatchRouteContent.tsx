@@ -5,9 +5,15 @@ import {
 } from "@/lib/server-media";
 import { buildWatchJsonLd } from "@/lib/seo-schema";
 
-export async function WatchRouteContent({ id }: { id: string }) {
+export async function WatchRouteContent({
+  id,
+  expectedType,
+}: {
+  id: string;
+  expectedType?: "MOVIE" | "TV";
+}) {
   const [item, siteSettings] = await Promise.all([
-    fetchMediaItemForSEO(id),
+    fetchMediaItemForSEO(id, expectedType),
     fetchSiteSettingsForServer(),
   ]);
   const { primarySchema, breadcrumbSchema } = buildWatchJsonLd(item);

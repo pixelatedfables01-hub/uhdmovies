@@ -142,6 +142,7 @@ export default function MediaList({
       const res = await broadcastMovieAlert({
         id: item.id,
         slug: item.slug,
+        tmdbId: item.tmdbId,
         title: item.title,
         type: item.type,
         year: item.year,

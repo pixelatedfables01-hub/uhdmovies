@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { MediaItem } from '../types';
+import { getMediaPath } from '../lib/media-url';
 
 interface SEOProps {
   title?: string;
@@ -15,7 +16,7 @@ interface SEOProps {
 
 export default function SEO({ title, description, type = 'website', item, url, keywords, image }: SEOProps) {
   const siteName = "UHDMovies";
-  const defaultDescription = "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.";
+  const defaultDescription = "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.";
   
   const rawUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
   let currentUrl = rawUrl;
@@ -28,10 +29,10 @@ export default function SEO({ title, description, type = 'website', item, url, k
         pathname = pathname.slice(0, -1);
       }
       
-      // Enforce slug-based canonical for media items
+      // Enforce TMDB ID-based canonical for media items
       if (item && item.type) {
         const typePath = item.type === 'MOVIE' ? 'movie' : 'tv';
-        const definitivePath = `/${typePath}/${item.slug || item.id}`;
+        const definitivePath = getMediaPath(item);
         if (pathname.startsWith(`/${typePath}/`)) {
           pathname = definitivePath;
         }
@@ -46,7 +47,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
   // Base details based on item
   const formattedTitle = item 
     ? (item.seoTitle || `Watch ${item.title} ${item.year ? `(${item.year})` : ''} Online Free | Full ${item.type === 'MOVIE' ? 'Movie' : 'TV Show'} HD - ${siteName}`) 
-    : (title ? `${title} | ${siteName}` : `Watch Free Movies Online HD | UHDMovies Streaming TV Shows`);
+    : (title ? `${title} | ${siteName}` : `UHD Movies – Watch Movies & TV Shows in Dual Audio`);
 
   const formattedDescription = item
     ? (item.metaDescription || `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ''} online in HD quality (1080p/720p). NO account required. ${item.description?.substring(0, 100) || defaultDescription}...`)

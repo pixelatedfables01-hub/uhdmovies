@@ -1277,16 +1277,19 @@ export default function MediaForm({
       return;
     }
 
-    const slug = `${formData.title} ${formData.year || ""} ${formData.quality || ""}`
+    const cleanTmdb = String(formData.tmdbId || "").trim().replace(/[^0-9]/g, "");
+    const fallbackSlug = `${formData.title} ${formData.year || ""} ${formData.quality || ""}`
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
+    const slug = cleanTmdb || fallbackSlug;
 
     setIsSendingAlert(true);
     try {
       const res = await broadcastMovieAlert({
         id: initialData?.id,
-        slug: initialData?.slug || slug,
+        slug: cleanTmdb || initialData?.slug || slug,
+        tmdbId: cleanTmdb || formData.tmdbId,
         title: formData.title,
         type: formData.type as "MOVIE" | "TV",
         year: formData.year,
@@ -1363,10 +1366,12 @@ export default function MediaForm({
     setIsSubmitting(true);
 
     try {
-      const slug = `${formData.title} ${formData.year || ''} ${formData.quality || ''}`
+      const cleanTmdbForSlug = String(formData.tmdbId || "").trim().replace(/[^0-9]/g, "");
+      const fallbackSlug = `${formData.title} ${formData.year || ''} ${formData.quality || ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
+      const slug = cleanTmdbForSlug || fallbackSlug;
 
       if (liveDuplicateMatch) {
         toast.error(
@@ -1499,6 +1504,7 @@ export default function MediaForm({
           const alertRes = await broadcastMovieAlert({
             id: savedId,
             slug: itemToSave.slug,
+            tmdbId: itemToSave.tmdbId,
             title: itemToSave.title,
             type: itemToSave.type,
             year: itemToSave.year,

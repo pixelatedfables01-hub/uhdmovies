@@ -11,6 +11,7 @@ import {
   toggleFavorite,
 } from '../firebase';
 import { useWatchlist } from '../services/watchlist';
+import { getMediaPath } from '../lib/media-url';
 
 interface MediaContextValue {
   customMedia: MediaItem[];
@@ -99,7 +100,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
   const handleSelectMedia = useCallback(
     (item: MediaItem) => {
       setSelectedMedia(item);
-      router.push(`/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.slug || item.id}`);
+      router.push(getMediaPath(item));
     },
     [router]
   );

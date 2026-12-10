@@ -208,9 +208,8 @@ export default function HomeView({
   return (
     <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
-        title="Free Movie Streaming Websites | Free Sites to Watch Movies" 
-        description="Looking for free movie streaming websites? UHDMovies is the best choice among free online movie streaming sites for watching movies in HD without registration. Fast, secure, and updated daily."
-        keywords={["free movie streaming websites", "free online movie streaming sites", "free sites to watch movies", "watch movies online", "free movies", "123movies", "fmovies", "yesmovies", "putlocker", "streaming", "uhdmovies"]}
+        description="Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality."
+        keywords={["UHD Movies", "dual audio movies", "multi audio movies", "Hindi Tamil Telugu Kannada Malayalam English movies", "4K movies", "TV shows", "uhdmovies"]}
       />
       <div className="flex items-center gap-0.5 mb-6 drop-shadow-[0_0_15px_rgba(22,163,74,0.3)] select-none">
         <span className="text-green-500 font-black text-5xl sm:text-6xl tracking-tighter">UHD</span>
@@ -218,7 +217,7 @@ export default function HomeView({
       </div>
 
       <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
-        {t("home.hero_title", "Watch Free Movies & TV Shows Online in HD")}
+        {t("home.hero_title", "Watch Movies & TV Shows Online in Multiple Languages")}
       </h1>
       <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
         {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}

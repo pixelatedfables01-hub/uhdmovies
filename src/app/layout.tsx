@@ -9,11 +9,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://uhdmovie.site"),
   title: {
-    default: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
+    default: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
     template: "%s | UHDMovies",
   },
   description:
-    "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+    "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
   verification: {
     google: "lA274MyMvk4fECrwcKC5MNLHaR6wyU8q-gmazToz3R4",
     other: {
@@ -35,9 +35,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://uhdmovie.site/",
-    title: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
+    title: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
     description:
-      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
     siteName: "UHDMovies",
     images: [
       {
@@ -49,9 +49,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Watch Free Movies Online HD | UHDMovies Streaming TV Shows",
+    title: "UHD Movies – Watch Movies & TV Shows in Dual Audio",
     description:
-      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
     images: [
       "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png",
     ],
@@ -95,7 +95,7 @@ export default function RootLayout({
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "All",
     description:
-      "Stream free HD movies and TV shows on UHDMovies. Watch latest films, popular series, and top IMDB hits online with smooth streaming. No signup required.",
+      "Explore UHD Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options. Discover multi-audio entertainment in stunning 4K quality.",
   };
 
   const extensionFetchGuardScript = `

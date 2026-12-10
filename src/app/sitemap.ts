@@ -5,6 +5,7 @@ import {
   shouldSkipServerSupabase,
   markServerSupabaseUnhealthy,
 } from "@/lib/server-media";
+import { getMediaPath } from "@/lib/media-url";
 
 export const revalidate = 3600;
 
@@ -24,9 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const allMedia = await fetchCatalogInitialMedia();
     for (const item of allMedia) {
-      const typePath = item.type === "MOVIE" ? "movie" : "tv";
-      const urlPath = item.slug || item.id;
-      const url = `${canonicalDomain}/${typePath}/${urlPath}`;
+      const url = `${canonicalDomain}${getMediaPath(item)}`;
       if (!seenUrls.has(url)) {
         seenUrls.add(url);
         entries.push({

@@ -9,6 +9,7 @@ import { channelsData } from "../data";
 import { useAppContext } from "./MediaContext";
 import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 import { toast } from "react-hot-toast";
+import { getMediaPath } from "../lib/media-url";
 
 interface DiscoverHeroProps {
   items: MediaItem[];
@@ -126,7 +127,7 @@ export default function DiscoverHero({
                             window.focus();
                           }
                         }
-                        router.push(`/${item.type === "MOVIE" ? "movie" : "tv"}/${item.slug || item.id}`);
+                        router.push(getMediaPath(item));
                       }}
                       className="bg-white hover:bg-[#222222] hover:text-white text-black px-6 py-3 rounded-full flex items-center justify-center gap-2 font-black transition-transform duration-200 hover:scale-105 active:scale-95 shadow-xl w-full sm:w-auto text-sm"
                     >

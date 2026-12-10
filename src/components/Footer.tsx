@@ -42,7 +42,7 @@ export default function Footer() {
             <span className="text-white font-black text-2xl tracking-tighter">Movies</span>
           </div>
           <p className="text-sm leading-relaxed mb-4">
-            {t("home.description_1", "Watch top-notch movies for free with English subtitles on UHDMovies. UHDMovies is the ultimate destination for free online streaming, offering a vast collection of movies without any registration requirements. Boasting an extensive database and exceptional features, we are confident that UHDMovies is the premier website for free movie streaming that you simply can't afford to miss!")}
+            {t("home.description_1", "Looking for Dual Audio Movies or Multi Audio Movies? Explore titles with multiple language audio options. Depending on the available version, you can find movies featuring Hindi, Tamil, Telugu, Kannada, Malayalam, and English audio tracks. Choose your preferred language when supported by the video player.")}
           </p>
           <p className="text-sm leading-relaxed text-gray-400 mb-6">
             {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}

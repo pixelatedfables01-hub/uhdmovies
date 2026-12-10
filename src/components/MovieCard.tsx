@@ -9,6 +9,7 @@ import { optimizeImageUrl, isOptimizableImageSrc } from "../utils/image";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { getMediaPath } from "../lib/media-url";
 
 interface MovieCardProps {
   item: MediaItem;
@@ -75,7 +76,7 @@ function MovieCardBase({ item, onClick, priority = false, isDuplicate = false }:
     }
   };
 
-  const urlPath = `/${item.type.toLowerCase() === 'movie' ? 'movie' : 'tv'}/${item.slug || item.id}`;
+  const urlPath = getMediaPath(item);
   const optimizedSrc = optimizeImageUrl(item.imageUrl, "poster");
   const canUseNextImage = isOptimizableImageSrc(optimizedSrc);
 

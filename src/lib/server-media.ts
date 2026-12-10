@@ -223,47 +223,86 @@ function mapSupabaseMediaFull(d: any): MediaItem {
   };
 }
 
-export const fetchMediaItemForSEO = cache(async (idOrSlug: string): Promise<MediaItem | null> => {
-  const clean = String(idOrSlug || "").trim();
-  if (!clean) return null;
+export const fetchMediaItemForSEO = cache(
+  async (
+    idOrSlug: string,
+    expectedType?: "MOVIE" | "TV"
+  ): Promise<MediaItem | null> => {
+    const clean = String(idOrSlug || "").trim();
+    if (!clean) return null;
 
-  const cached = serverItemCache.get(clean);
-  if (cached && Date.now() < cached.expiresAt) {
-    return cached.item;
-  }
-
-  let found: MediaItem | null = null;
-
-  if (hasCustomServerSupabaseEnv()) {
-    const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
-      supabase.from("media").select("*").eq("custom_slug", clean).limit(1)
-    );
-    if (bySlugRes?.data && bySlugRes.data[0]) {
-      found = mapSupabaseMediaFull(bySlugRes.data[0]);
+    const cacheKey = `${expectedType || "ANY"}:${clean}`;
+    const cached = serverItemCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.item;
     }
-    if (!found && !shouldSkipServerSupabase()) {
-      const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
-        supabase.from("media").select("*").eq("id", clean).limit(1)
-      );
-      if (byIdRes?.data && byIdRes.data[0]) {
-        found = mapSupabaseMediaFull(byIdRes.data[0]);
+
+    let found: MediaItem | null = null;
+    const isNumericId = /^\d+$/.test(clean);
+
+    if (hasCustomServerSupabaseEnv()) {
+      if (isNumericId && !shouldSkipServerSupabase()) {
+        const byTmdbRes: any = await runSupabaseWithTimeout(async (supabase) => {
+          let query = supabase
+            .from("media")
+            .select("*")
+            .filter("subtitles->>tmdbId", "eq", clean);
+          if (expectedType) {
+            query = query.eq("type", expectedType);
+          }
+          return query.limit(1);
+        });
+        if (byTmdbRes?.data && byTmdbRes.data[0]) {
+          found = mapSupabaseMediaFull(byTmdbRes.data[0]);
+        }
+      }
+
+      if (!found && !shouldSkipServerSupabase()) {
+        const bySlugRes: any = await runSupabaseWithTimeout(async (supabase) => {
+          let query = supabase.from("media").select("*").eq("custom_slug", clean);
+          if (expectedType) {
+            query = query.eq("type", expectedType);
+          }
+          return query.limit(1);
+        });
+        if (bySlugRes?.data && bySlugRes.data[0]) {
+          found = mapSupabaseMediaFull(bySlugRes.data[0]);
+        }
+      }
+
+      if (!found && expectedType && !shouldSkipServerSupabase()) {
+        const byAnySlugRes: any = await runSupabaseWithTimeout(async (supabase) =>
+          supabase.from("media").select("*").eq("custom_slug", clean).limit(1)
+        );
+        if (byAnySlugRes?.data && byAnySlugRes.data[0]) {
+          found = mapSupabaseMediaFull(byAnySlugRes.data[0]);
+        }
+      }
+
+      if (!found && !shouldSkipServerSupabase()) {
+        const byIdRes: any = await runSupabaseWithTimeout(async (supabase) =>
+          supabase.from("media").select("*").eq("id", clean).limit(1)
+        );
+        if (byIdRes?.data && byIdRes.data[0]) {
+          found = mapSupabaseMediaFull(byIdRes.data[0]);
+        }
       }
     }
-  }
 
-  if (!found) {
-    found = findLocalMediaItem(clean);
-  }
+    if (!found) {
+      found = findLocalMediaItem(clean, expectedType);
+    }
 
-  if (found) {
-    serverItemCache.set(clean, {
-      item: found,
-      expiresAt: Date.now() + SERVER_ITEM_CACHE_TTL_MS,
-    });
-  }
+    if (found) {
+      serverItemCache.set(cacheKey, {
+        item: found,
+        expiresAt: Date.now() + SERVER_ITEM_CACHE_TTL_MS,
+      });
+    }
 
-  return found;
-});
+    return found;
+  }
+);
 
 export async function fetchCollectionForSEO(slugOrId: string): Promise<any | null> {
   if (hasCustomServerSupabaseEnv()) {

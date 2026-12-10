@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
               network: d.network || "",
               description: d.description || "",
               slug: d.custom_slug || "",
+              tmdbId: d.tmdbId || d.tmdb_id || extra.tmdbId || "",
               videoUrl: d.stream_url || "",
               bannerUrl: d.banner_url || extra.bannerUrl || "",
             });

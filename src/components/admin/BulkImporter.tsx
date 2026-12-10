@@ -457,15 +457,19 @@ export default function BulkImporter({
       );
 
       try {
-        const slug = `${movie.title} ${movie.year} ${quality}`
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '');
+        const resolvedTmdbId = String(movie.existingItem?.tmdbId || movie.tmdbId || '')
+          .trim()
+          .replace(/[^0-9]/g, '');
+        const slug =
+          resolvedTmdbId ||
+          `${movie.title} ${movie.year} ${quality}`
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
 
         const resolvedLanguage =
           uploadLanguage !== 'AUTO' ? uploadLanguage : movie.language;
 
-        const resolvedTmdbId = movie.existingItem?.tmdbId || movie.tmdbId;
         const generatedPlayers = {
           vidrift: enabledProviders.vidrift ? getVidRiftMovieUrl(resolvedTmdbId) : '',
           vidbolt: enabledProviders.vidbolt ? getVidBoltMovieUrl(resolvedTmdbId) : '',
@@ -496,7 +500,7 @@ export default function BulkImporter({
             description: existing.description || movie.description,
             cast: existing.cast && existing.cast.length > 0 ? existing.cast : movie.cast,
             trailerUrl: existing.trailerUrl || movie.trailerUrl,
-            slug: existing.slug || slug,
+            slug: resolvedTmdbId || existing.slug || slug,
             status: existing.status || status,
             isUpcoming: false,
             players: {

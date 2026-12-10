@@ -27,10 +27,13 @@ export async function GET(request: NextRequest) {
   try {
     const id = request.nextUrl.searchParams.get("id");
     const slug = request.nextUrl.searchParams.get("slug");
+    const rawType = request.nextUrl.searchParams.get("type");
+    const expectedType =
+      rawType === "MOVIE" || rawType === "TV" ? rawType : undefined;
     const includeDrafts = request.nextUrl.searchParams.get("includeDrafts") === "1";
 
     if (id || slug) {
-      const item = findLocalMediaItem(id || slug || "");
+      const item = findLocalMediaItem(id || slug || "", expectedType);
       return NextResponse.json(
         { ok: true, item },
         {

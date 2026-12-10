@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { fetchMediaItemForSEO, fetchCollectionForSEO } from "./server-media";
+import { getMediaPath } from "./media-url";
 
 const DEFAULT_OG_IMAGE =
   "https://iillvnrkagibvnisuyth.supabase.co/storage/v1/object/public/moviezen/moviezenog.png";
@@ -20,8 +21,11 @@ function formatDurationISO(durationStr?: string): string | undefined {
   return `PT${hours}H${minutes}M`;
 }
 
-export async function buildWatchMetadata(idOrSlug: string): Promise<Metadata> {
-  const item = await fetchMediaItemForSEO(idOrSlug);
+export async function buildWatchMetadata(
+  idOrSlug: string,
+  expectedType?: "MOVIE" | "TV"
+): Promise<Metadata> {
+  const item = await fetchMediaItemForSEO(idOrSlug, expectedType);
   if (!item) {
     return {
       title: "Watch Online Free HD",
@@ -37,8 +41,7 @@ export async function buildWatchMetadata(idOrSlug: string): Promise<Metadata> {
     item.metaDescription ||
     `100% Free! Watch ${item.title} ${item.year ? `(${item.year})` : ""} online in 1080p or 720p HD. NO account required. ${item.description?.substring(0, 100) || ""}...`;
   const image = item.bannerUrl || item.imageUrl || DEFAULT_OG_IMAGE;
-  const pathType = item.type === "MOVIE" ? "movie" : "tv";
-  const canonicalUrl = `${SITE_ORIGIN}/${pathType}/${item.slug || item.id}`;
+  const canonicalUrl = `${SITE_ORIGIN}${getMediaPath(item)}`;
 
   return {
     title,
@@ -77,8 +80,7 @@ export async function buildWatchMetadata(idOrSlug: string): Promise<Metadata> {
 export function buildWatchJsonLd(item: any) {
   if (!item) return { primarySchema: null, breadcrumbSchema: null };
 
-  const pathType = item.type === "MOVIE" ? "movie" : "tv";
-  const canonicalUrl = `${SITE_ORIGIN}/${pathType}/${item.slug || item.id}`;
+  const canonicalUrl = `${SITE_ORIGIN}${getMediaPath(item)}`;
   const image = item.bannerUrl || item.imageUrl || DEFAULT_OG_IMAGE;
   const desc =
     item.metaDescription ||
