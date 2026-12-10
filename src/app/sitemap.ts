@@ -1,11 +1,10 @@
 import type { MetadataRoute } from "next";
 import {
-  fetchCatalogInitialMedia,
   getServerSupabase,
   shouldSkipServerSupabase,
   markServerSupabaseUnhealthy,
 } from "@/lib/server-media";
-import { getMediaPath } from "@/lib/media-url";
+import { defaultCollections } from "@/data/defaultCollections";
 
 export const revalidate = 3600;
 
@@ -21,26 +20,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const seenUrls = new Set(entries.map((e) => e.url));
 
-  // 1. Include all published media (Supabase + local catalog)
-  try {
-    const allMedia = await fetchCatalogInitialMedia();
-    for (const item of allMedia) {
-      const url = `${canonicalDomain}${getMediaPath(item)}`;
-      if (!seenUrls.has(url)) {
-        seenUrls.add(url);
-        entries.push({
-          url,
-          lastModified: item.createdAt ? new Date(item.createdAt as any) : new Date(),
-          changeFrequency: "weekly",
-          priority: 0.8,
-        });
-      }
+  // Include default curated collections (individual movie/TV watch pages are intentionally excluded and marked noindex)
+  for (const col of defaultCollections) {
+    if (col.status === "Draft") continue;
+    const url = `${canonicalDomain}/collections/${col.slug || col.id}`;
+    if (!seenUrls.has(url)) {
+      seenUrls.add(url);
+      entries.push({
+        url,
+        lastModified: col.createdAt ? new Date(col.createdAt) : new Date(),
+        changeFrequency: "weekly",
+        priority: 0.8,
+      });
     }
-  } catch (err) {
-    console.warn("Sitemap media query warning:", err);
   }
 
-  // 2. Include Supabase collections
+  // Include Supabase collections
   if (!shouldSkipServerSupabase()) {
     try {
       const supabase = getServerSupabase();

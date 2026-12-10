@@ -31,6 +31,14 @@ export async function buildWatchMetadata(
       title: "Watch Online Free HD",
       description:
         "Stream free HD movies and TV shows on UHDMovies without any registration.",
+      robots: {
+        index: false,
+        follow: true,
+        googleBot: {
+          index: false,
+          follow: true,
+        },
+      },
     };
   }
 
@@ -51,11 +59,12 @@ export async function buildWatchMetadata(
       canonical: canonicalUrl,
     },
     robots: {
-      index: true,
+      index: false,
       follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
+      googleBot: {
+        index: false,
+        follow: true,
+      },
     },
     openGraph: {
       type: "video.movie",

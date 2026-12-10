@@ -217,7 +217,7 @@ export default function HomeView({
       </div>
 
       <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
-        {t("home.hero_title", "Watch Movies & TV Shows Online in Multiple Languages")}
+        {t("home.hero_title", "UHD Movies – Watch Movies & TV Shows Online in Dual Audio")}
       </h1>
       <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
         {t("home.hero_subtitle", "Stream the latest movies, trending TV series, anime, and top-rated entertainment - updated daily with no signup required.")}

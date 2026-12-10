@@ -44,6 +44,9 @@ export default function Footer() {
           <p className="text-sm leading-relaxed mb-4">
             {t("home.description_1", "Looking for Dual Audio Movies or Multi Audio Movies? Explore titles with multiple language audio options. Depending on the available version, you can find movies featuring Hindi, Tamil, Telugu, Kannada, Malayalam, and English audio tracks. Choose your preferred language when supported by the video player.")}
           </p>
+          <p className="text-sm leading-relaxed mb-4">
+            {t("home.description_middle", "UHD Movies brings together movie and TV show discovery across multiple languages, genres, and video formats. Whether you are searching for 4K UHD Movies, Dual Audio Movies, Hindi Dubbed Movies, or Multi Audio TV Shows, explore our categories to discover entertainment that matches your interests.")}
+          </p>
           <p className="text-sm leading-relaxed text-gray-400 mb-6">
             {t("home.description_2", "Please note that our site does not host any files on its servers; instead, we provide links to media hosted on third-party platforms.")}
           </p>
