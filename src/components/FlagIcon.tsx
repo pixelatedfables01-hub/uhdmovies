@@ -8,9 +8,25 @@ interface FlagIconProps {
 }
 
 export default function FlagIcon({ code, className = 'w-6 h-4 rounded-sm shrink-0' }: FlagIconProps) {
-  const upper = String(code || 'US').toUpperCase();
+  const upper = String(code || 'IN').toUpperCase();
 
   switch (upper) {
+    case 'IN':
+      return (
+        <svg viewBox="0 0 24 16" className={className} aria-hidden="true">
+          <rect width="24" height="5.33" fill="#FF9933" />
+          <rect y="5.33" width="24" height="5.34" fill="#FFFFFF" />
+          <rect y="10.67" width="24" height="5.33" fill="#138808" />
+          <circle cx="12" cy="8" r="2.1" fill="none" stroke="#000080" strokeWidth="0.45" />
+          <circle cx="12" cy="8" r="0.45" fill="#000080" />
+          <g stroke="#000080" strokeWidth="0.25">
+            <line x1="12" y1="5.9" x2="12" y2="10.1" />
+            <line x1="9.9" y1="8" x2="14.1" y2="8" />
+            <line x1="10.52" y1="6.52" x2="13.48" y2="9.48" />
+            <line x1="13.48" y1="6.52" x2="10.52" y2="9.48" />
+          </g>
+        </svg>
+      );
     case 'US':
       return (
         <svg viewBox="0 0 24 16" className={className} aria-hidden="true">

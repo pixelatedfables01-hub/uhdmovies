@@ -125,7 +125,7 @@ export function buildWatchJsonLd(item: any) {
         "@type": "VideoObject",
         name: item.title,
         description: desc,
-        thumbnailUrl: image || "https://uhdmovie.site/apple-touch-icon-1.png",
+        thumbnailUrl: image || "https://uhdmovie.site/apple-touch-icon.png",
         uploadDate: item.year
           ? `${item.year}-01-01T00:00:00Z`
           : new Date().toISOString(),

@@ -14,6 +14,7 @@ import nl from './locales/nl.json';
 import sv from './locales/sv.json';
 
 export type SupportedCountryCode =
+  | 'IN'
   | 'US'
   | 'GB'
   | 'DE'
@@ -33,6 +34,7 @@ export interface LanguageOption {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
+  { code: 'IN', bcp47: 'en-IN', name: 'English (India)', shortLabel: 'EN' },
   { code: 'US', bcp47: 'en-US', name: 'English (US)', shortLabel: 'EN' },
   { code: 'GB', bcp47: 'en-GB', name: 'English (UK)', shortLabel: 'EN' },
   { code: 'DE', bcp47: 'de-DE', name: 'Deutsch', shortLabel: 'DE' },
@@ -48,6 +50,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 export const LANGUAGE_STORAGE_KEY = 'i18nextLng';
 
 const resources = {
+  IN: { translation: en },
   US: { translation: en },
   GB: { translation: en },
   DE: { translation: de },
@@ -63,9 +66,9 @@ const resources = {
 const VALID_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
 
 export function normalizeLanguageCode(lang?: string | null): SupportedCountryCode {
-  if (!lang || typeof lang !== 'string') return 'US';
+  if (!lang || typeof lang !== 'string') return 'IN';
   const trimmed = lang.trim();
-  if (!trimmed) return 'US';
+  if (!trimmed) return 'IN';
 
   const upper = trimmed.toUpperCase();
   if (VALID_CODES.has(upper)) {
@@ -82,7 +85,9 @@ export function normalizeLanguageCode(lang?: string | null): SupportedCountryCod
 
   switch (primary) {
     case 'en':
-      return region === 'GB' ? 'GB' : 'US';
+      if (region === 'GB') return 'GB';
+      if (region === 'US') return 'US';
+      return 'IN';
     case 'de':
       return 'DE';
     case 'fr':
@@ -102,18 +107,20 @@ export function normalizeLanguageCode(lang?: string | null): SupportedCountryCod
     case 'lk':
       return 'LK';
     default:
-      return 'US';
+      return 'IN';
   }
 }
 
 export function getBcp47Locale(lang?: string | null): string {
   const code = normalizeLanguageCode(lang);
-  return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.bcp47 || 'en-US';
+  return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.bcp47 || 'en-IN';
 }
 
 export function getTrendingRegionLabel(lang?: string | null): string {
   const code = normalizeLanguageCode(lang);
   switch (code) {
+    case 'IN':
+      return 'India';
     case 'US':
       return 'US';
     case 'LK':
@@ -135,7 +142,7 @@ export function getTrendingRegionLabel(lang?: string | null): string {
     case 'SE':
       return 'Sverige';
     default:
-      return 'Europe';
+      return 'India';
   }
 }
 
@@ -172,13 +179,16 @@ export function syncInitialLanguage(): void {
       return;
     }
     const browserLang = navigator.language || (navigator.languages && navigator.languages[0]);
-    if (browserLang) {
+    const primary = (browserLang || '').split(/[-_]/)[0]?.toLowerCase();
+    if (browserLang && primary && primary !== 'en') {
       const normalized = normalizeLanguageCode(browserLang);
       if (i18n.language !== normalized) {
         void i18n.changeLanguage(normalized);
       }
       document.documentElement.lang = getBcp47Locale(normalized);
+      return;
     }
+    document.documentElement.lang = getBcp47Locale('IN');
   } catch {
     // ignore storage/navigator errors
   }
@@ -187,8 +197,8 @@ export function syncInitialLanguage(): void {
 if (!i18n.isInitialized) {
   i18n.use(initReactI18next).init({
     resources,
-    lng: 'US',
-    fallbackLng: 'US',
+    lng: 'IN',
+    fallbackLng: 'IN',
     supportedLngs: SUPPORTED_LANGUAGES.map((l) => l.code),
     interpolation: {
       escapeValue: false,

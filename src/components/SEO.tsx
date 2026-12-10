@@ -133,7 +133,7 @@ export default function SEO({ title, description, type = 'website', item, url, k
           "@type": "VideoObject",
           "name": item.title,
           "description": formattedDescription,
-          "thumbnailUrl": item.bannerUrl || item.heroUrl || item.imageUrl || "https://uhdmovie.site/apple-touch-icon-1.png",
+          "thumbnailUrl": item.bannerUrl || item.heroUrl || item.imageUrl || "https://uhdmovie.site/apple-touch-icon.png",
           "uploadDate": item.year ? `${item.year}-01-01T00:00:00Z` : new Date().toISOString(),
           "embedUrl": currentUrl,
           ...(item.videoUrl && { "contentUrl": item.videoUrl }),
