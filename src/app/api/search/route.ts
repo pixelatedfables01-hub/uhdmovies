@@ -5,11 +5,20 @@ import {
   shouldSkipServerSupabase,
   markServerSupabaseUnhealthy,
 } from "@/lib/server-media";
+import { deduplicateMediaList } from "@/lib/media-dedupe";
+
+function normalizeSearchMediaType(rawType?: unknown): "MOVIE" | "TV" {
+  const upper = String(rawType || "").trim().toUpperCase();
+  if (upper === "TV" || upper === "TV_SHOW" || upper === "TV SHOW" || upper === "SERIES") {
+    return "TV";
+  }
+  return "MOVIE";
+}
 
 export async function GET(request: NextRequest) {
   try {
     const q = (request.nextUrl.searchParams.get("q") || "").trim();
-    if (q.length < 2) {
+    if (q.length < 1) {
       return NextResponse.json({ results: [] });
     }
 
@@ -25,7 +34,7 @@ export async function GET(request: NextRequest) {
           .from("media")
           .select("*")
           .ilike("title", `%${q}%`)
-          .limit(30);
+          .limit(40);
         if (error) {
           const msg = String(error?.message || error?.details || "");
           if (msg.includes("ENOTFOUND") || msg.includes("fetch failed") || msg.includes("AbortError")) {
@@ -40,12 +49,14 @@ export async function GET(request: NextRequest) {
             results.push({
               id: d.id,
               title: d.title || "Untitled",
-              type: d.type === "TV" || d.type === "TV_SHOW" ? "TV" : "MOVIE",
+              type: normalizeSearchMediaType(d.type),
               imageUrl: d.image_url || "",
               rating: d.rating || "",
               year: d.year || "",
               quality: d.quality || "HD",
               genre: d.genre || "",
+              genres: Array.isArray(extra.genres) ? extra.genres : undefined,
+              language: d.language || extra.language || "",
               country: d.country || "",
               network: d.network || "",
               description: d.description || "",
@@ -63,15 +74,19 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Also check full catalog pool (covers local store & all published items)
-    if (results.length < 20) {
+    if (results.length < 30) {
       try {
         const fullPool = await fetchCatalogInitialMedia();
         for (const item of fullPool) {
           if (seenIds.has(item.id)) continue;
           const titleStr = String(item.title || "").toLowerCase();
-          if (titleStr.includes(queryLower)) {
+          const genreStr = String(item.genre || (item.genres || []).join(" ")).toLowerCase();
+          if (titleStr.includes(queryLower) || (queryLower.length >= 3 && genreStr.includes(queryLower))) {
             seenIds.add(item.id);
-            results.push(item);
+            results.push({
+              ...item,
+              type: normalizeSearchMediaType(item.type),
+            });
           }
         }
       } catch {
@@ -79,19 +94,25 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    results.sort((a, b) => {
+    const deduped = deduplicateMediaList(results);
+
+    deduped.sort((a, b) => {
       const aTitle = String(a.title || "").toLowerCase();
       const bTitle = String(b.title || "").toLowerCase();
       const aStarts = aTitle.startsWith(queryLower);
       const bStarts = bTitle.startsWith(queryLower);
       if (aStarts && !bStarts) return -1;
       if (!aStarts && bStarts) return 1;
+      const aIncludes = aTitle.includes(queryLower);
+      const bIncludes = bTitle.includes(queryLower);
+      if (aIncludes && !bIncludes) return -1;
+      if (!aIncludes && bIncludes) return 1;
       const aRating = parseFloat(String(a.rating || 0)) || 0;
       const bRating = parseFloat(String(b.rating || 0)) || 0;
       return bRating - aRating || aTitle.localeCompare(bTitle);
     });
 
-    return NextResponse.json({ results: results.slice(0, 20) });
+    return NextResponse.json({ results: deduped.slice(0, 24) });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

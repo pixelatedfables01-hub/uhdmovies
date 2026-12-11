@@ -8,9 +8,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: "/admin/",
     },
-    sitemap: [
-      `${canonicalDomain}/sitemap.xml`,
-      `${canonicalDomain}/sitemap_index.xml`,
-    ],
+    sitemap: `${canonicalDomain}/sitemap.xml`,
   };
 }

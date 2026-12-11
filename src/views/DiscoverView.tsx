@@ -28,16 +28,17 @@ const AdBannerSlot = dynamic(() => import("../components/AdBannerSlot"), { ssr: 
 function DiscoverUrlParamsSync({
   onSync,
 }: {
-  onSync: (q: string, genre: string, year: string) => void;
+  onSync: (q: string, genre: string, year: string, type: string) => void;
 }) {
   const searchParams = useSearchParams();
   const q = searchParams.get("q") || "";
   const g = searchParams.get("genre") || "All";
   const y = searchParams.get("year") || "All";
+  const t = searchParams.get("type") || "All";
 
   useEffect(() => {
-    onSync(q, g, y);
-  }, [q, g, y, onSync]);
+    onSync(q, g, y, t);
+  }, [q, g, y, t, onSync]);
 
   return null;
 }
@@ -79,12 +80,19 @@ export default function DiscoverView({
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 32;
 
-  const handleUrlSync = useCallback((q: string, g: string, y: string) => {
+  const handleUrlSync = useCallback((q: string, g: string, y: string, typeParam: string) => {
     setQueryParam(q);
     setUrlGenreParam(g);
     setUrlYearParam(y);
     setGenre(g);
     setYear(y);
+    if (typeParam === "MOVIE" || typeParam === "Movies") {
+      setMediaType("Movies");
+    } else if (typeParam === "TV" || typeParam === "TV Series") {
+      setMediaType("TV Series");
+    } else {
+      setMediaType("All");
+    }
   }, []);
 
   const genres = [

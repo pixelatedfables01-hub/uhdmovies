@@ -2,17 +2,25 @@ import React from "react";
 
 export function HomeSkeleton() {
   return (
-    <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)] animate-pulse">
-      <div className="h-12 w-48 bg-white/10 rounded-xl mb-6" />
-      <div className="h-10 w-full max-w-2xl bg-white/10 rounded-xl mb-4" />
-      <div className="h-5 w-full max-w-xl bg-white/5 rounded-lg mb-8" />
+    <div className="flex-grow flex flex-col items-center pt-8 sm:pt-12 pb-12 px-4 sm:px-6 md:px-8 bg-[#111111] min-h-[calc(100vh-140px)] animate-pulse">
+      <div className="h-9 w-80 max-w-full bg-white/10 rounded-xl mb-5" />
       <div className="h-14 w-full max-w-3xl bg-[#1a1a1a] border border-[#2a2a2a] rounded-full mb-10" />
-      <div className="w-full max-w-[1600px] mx-auto">
-        <div className="h-7 w-44 bg-white/10 rounded-lg mb-4" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
-          ))}
+      <div className="w-full max-w-[1600px] mx-auto space-y-10">
+        <div>
+          <div className="h-7 w-44 bg-white/10 rounded-lg mb-4" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="h-7 w-48 bg-white/10 rounded-lg mb-4" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="aspect-[2/3] rounded-lg bg-[#1a1a1a] border border-white/5" />
+            ))}
+          </div>
         </div>
       </div>
     </div>

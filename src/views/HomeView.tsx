@@ -160,9 +160,35 @@ export default function HomeView({
 
   const trendingMedia = useMemo(() => {
     if (!catalog || catalog.length === 0) return [];
-    return [...catalog]
-      .filter((m) => m.status !== 'Draft')
+    const published = catalog.filter((m) => m.status !== 'Draft');
+    const markedTrending = published.filter((m) => m.trending);
+    const base = markedTrending.length >= 8 ? markedTrending : published;
+    return [...base]
       .sort((a, b) => parseFloat(String(b.rating) || '0') - parseFloat(String(a.rating) || '0'))
+      .slice(0, 16);
+  }, [catalog]);
+
+  const popularTvShows = useMemo(() => {
+    if (!catalog || catalog.length === 0) return [];
+    return [...catalog]
+      .filter((m) => m.status !== 'Draft' && m.type === 'TV')
+      .sort((a, b) => {
+        const ratingDiff = (parseFloat(String(b.rating) || '0') || 0) - (parseFloat(String(a.rating) || '0') || 0);
+        if (ratingDiff !== 0) return ratingDiff;
+        return (parseInt(String(b.year || '0'), 10) || 0) - (parseInt(String(a.year || '0'), 10) || 0);
+      })
+      .slice(0, 16);
+  }, [catalog]);
+
+  const topRatedMedia = useMemo(() => {
+    if (!catalog || catalog.length === 0) return [];
+    return [...catalog]
+      .filter((m) => m.status !== 'Draft' && parseFloat(String(m.rating) || '0') > 0)
+      .sort((a, b) => {
+        const ratingDiff = (parseFloat(String(b.rating) || '0') || 0) - (parseFloat(String(a.rating) || '0') || 0);
+        if (ratingDiff !== 0) return ratingDiff;
+        return (parseInt(String(b.year || '0'), 10) || 0) - (parseInt(String(a.year || '0'), 10) || 0);
+      })
       .slice(0, 16);
   }, [catalog]);
 
@@ -205,50 +231,17 @@ export default function HomeView({
     }
   };
 
-  const renderHeroTitle = (titleText: string) => {
-    const pattern =
-      /(UHD\s+Movies)|(TV\s+Shows?|Movies|TV-serier|Serie\s+TV|Filmes|Séries|Películas|Series|Filme|Serien|Filmer|Film|චිත්‍රපට|ටීවී\s+කතාමාලා)/gi;
-    const nodes: React.ReactNode[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(titleText)) !== null) {
-      if (match.index > lastIndex) {
-        nodes.push(titleText.slice(lastIndex, match.index));
-      }
-      if (match[1]) {
-        nodes.push(match[0]);
-      } else {
-        nodes.push(
-          <span key={match.index} className="text-green-500">
-            {match[0]}
-          </span>
-        );
-      }
-      lastIndex = pattern.lastIndex;
-    }
-    if (lastIndex < titleText.length) {
-      nodes.push(titleText.slice(lastIndex));
-    }
-    return nodes.length > 0 ? nodes : titleText;
-  };
-
   return (
-    <div className="flex-grow flex flex-col items-center justify-center p-6 md:p-8 bg-[#111111] min-h-[calc(100vh-140px)]">
+    <div className="flex-grow flex flex-col items-center pt-8 sm:pt-12 pb-12 px-4 sm:px-6 md:px-8 bg-[#111111] min-h-[calc(100vh-140px)]">
       <SEO 
-        description="Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options."
-        keywords={["UHD Movies", "dual audio movies", "multi audio movies", "Hindi Tamil Telugu Kannada Malayalam English movies", "4K movies", "TV shows", "uhdmovies"]}
+        title="Trending Dual Audio Movies & Popular TV Shows"
+        description="Search the UHDMovies streaming directory to explore trending releases, popular TV shows, and top-rated Dual Audio & 4K UHD films."
+        keywords={["UHDMovies directory", "search dual audio movies", "popular TV shows HD", "top rated 4K movies", "Hindi Tamil Telugu Kannada Malayalam English streaming"]}
       />
-      <div className="flex items-center gap-0.5 mb-6 drop-shadow-[0_0_15px_rgba(22,163,74,0.3)] select-none">
-        <span className="text-green-500 font-black text-5xl sm:text-6xl tracking-tighter">UHD</span>
-        <span className="text-white font-black text-5xl sm:text-6xl tracking-tighter">Movies</span>
-      </div>
 
-      <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold text-white mt-2 mb-4 text-center drop-shadow-lg tracking-tight max-w-4xl px-4 leading-tight">
-        {renderHeroTitle(t("home.hero_title", "UHD Movies – Watch Movies & TV Shows Online in Dual Audio"))}
+      <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white mb-5 text-center tracking-tight text-balance max-w-3xl px-2">
+        Search the UHDMovies Streaming Catalog
       </h1>
-      <h2 className="text-sm sm:text-base md:text-lg text-gray-300 mb-8 max-w-2xl text-center leading-relaxed px-4">
-        {t("home.hero_subtitle", "Discover UHD Movies and TV Shows online. Explore Dual Audio and Multi Audio entertainment with Hindi, Tamil, Telugu, Kannada, Malayalam and English language options.")}
-      </h2>
 
       <div className="flex flex-col w-full max-w-3xl mb-6 relative group" ref={searchRef}>
         <form
@@ -546,6 +539,62 @@ export default function HomeView({
             </div>
           </div>
         </div>
+      )}
+
+      {popularTvShows.length > 0 && (
+        <section className="w-full max-w-[1600px] mx-auto mt-6 mb-10">
+          <div className="flex items-center justify-between mb-4 px-2">
+            <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
+              <Tv className="text-green-500 w-6 h-6" aria-hidden="true" />
+              <span>Popular TV Shows</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setCurrentView('tv-series')}
+              className="text-xs sm:text-sm font-semibold text-green-400 hover:text-green-300 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4 px-2">
+            {popularTvShows.map((media) => (
+              <MovieCard
+                key={`popular-tv-${media.id}`}
+                item={media}
+                onClick={() => onSelectMedia(media)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {topRatedMedia.length > 0 && (
+        <section className="w-full max-w-[1600px] mx-auto mt-4 mb-10">
+          <div className="flex items-center justify-between mb-4 px-2">
+            <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 text-white">
+              <Star className="text-yellow-500 fill-yellow-500 w-6 h-6" aria-hidden="true" />
+              <span>Top Rated</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setCurrentView('discover')}
+              className="text-xs sm:text-sm font-semibold text-green-400 hover:text-green-300 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-4 px-2">
+            {topRatedMedia.map((media) => (
+              <MovieCard
+                key={`top-rated-${media.id}`}
+                item={media}
+                onClick={() => onSelectMedia(media)}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       <button 

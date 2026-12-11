@@ -2,27 +2,26 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { HomePageClient } from "@/components/HomePageClient";
 import { HomeSkeleton } from "@/components/Skeletons";
-import { fetchHomeTrendingMedia } from "@/lib/server-media";
+import { fetchHomeSectionsMedia } from "@/lib/server-media";
 
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Browse UHD Movies & Dual Audio TV Shows",
+  title: "Trending Dual Audio Movies & Popular TV Shows",
   description:
-    "Browse trending UHD Movies and Dual Audio TV Shows online with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
+    "Search the UHDMovies streaming directory to explore trending releases, popular TV shows, and top-rated Dual Audio & 4K UHD films.",
   keywords: [
-    "UHD Movies",
-    "dual audio movies",
-    "multi audio movies",
-    "Hindi dubbed movies",
-    "Tamil Telugu Kannada Malayalam movies",
-    "4K movies and TV shows",
+    "UHDMovies directory",
+    "search dual audio movies",
+    "popular TV shows HD",
+    "top rated 4K movies",
+    "Hindi Tamil Telugu Kannada Malayalam English streaming",
   ],
   alternates: { canonical: "https://uhdmovie.site/home" },
 };
 
 async function HomeContent() {
-  const initialMedia = await fetchHomeTrendingMedia();
+  const initialMedia = await fetchHomeSectionsMedia();
   return <HomePageClient initialMedia={initialMedia} />;
 }
 

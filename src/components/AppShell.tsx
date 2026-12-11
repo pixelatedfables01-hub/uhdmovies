@@ -17,7 +17,6 @@ import { runScheduledAutoReleaseSyncIfDue } from '../lib/auto-release-sync';
 
 const CookieConsent = dynamic(() => import('./CookieConsent'), { ssr: false });
 const LoginModal = dynamic(() => import('./LoginModal'), { ssr: false });
-const FloatingShareNotice = dynamic(() => import('./FloatingShareNotice'), { ssr: false });
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -169,8 +168,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <Footer />
 
       <CookieConsent />
-
-      {!pathname.startsWith('/admin') && <FloatingShareNotice />}
 
       {isLoginModalOpen && <LoginModal onClose={() => setLoginModalOpen(false)} />}
 

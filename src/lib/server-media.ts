@@ -554,6 +554,25 @@ export async function fetchHomeTrendingMedia(): Promise<MediaItem[]> {
     .slice(0, 12);
 }
 
+export async function fetchHomeSectionsMedia(): Promise<MediaItem[]> {
+  const pool = await fetchSharedMediaPool();
+  const withPosters = pool.filter((m) => Boolean(m.imageUrl) && m.status !== "Draft");
+  const byRatingDesc = [...withPosters].sort(
+    (a, b) => parseFloat(String(b.rating) || "0") - parseFloat(String(a.rating) || "0")
+  );
+  const trendingPick = withPosters.filter((m) => m.trending).slice(0, 16);
+  const topRatedPick = byRatingDesc.slice(0, 20);
+  const popularTvPick = byRatingDesc.filter((m) => m.type === "TV").slice(0, 20);
+
+  const combined = new Map<string, MediaItem>();
+  for (const item of [...trendingPick, ...popularTvPick, ...topRatedPick, ...withPosters.slice(0, 16)]) {
+    if (item?.id && !combined.has(item.id)) {
+      combined.set(item.id, item);
+    }
+  }
+  return Array.from(combined.values());
+}
+
 export async function fetchCatalogInitialMedia(typeFilter?: "MOVIE" | "TV"): Promise<MediaItem[]> {
   const pool = await fetchSharedMediaPool();
   return typeFilter ? pool.filter((m) => m.type === typeFilter) : pool;

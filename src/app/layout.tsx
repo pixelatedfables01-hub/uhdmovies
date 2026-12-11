@@ -73,7 +73,7 @@ export default function RootLayout({
     "@type": "WebSite",
     name: "UHDMovies",
     alternateName: ["UHD Movies", "UHDMovies Stream"],
-    inLanguage: "en-US",
+    inLanguage: "en",
     url: "https://uhdmovie.site/",
     potentialAction: {
       "@type": "SearchAction",
@@ -102,7 +102,7 @@ export default function RootLayout({
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "UHDMovies",
-    inLanguage: "en-US",
+    inLanguage: "en",
     url: "https://uhdmovie.site/",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "All",
@@ -173,7 +173,7 @@ export default function RootLayout({
   `;
 
   return (
-    <html lang="en-US">
+    <html lang="en">
       <head>
         <script
           id="extension-fetch-guard"

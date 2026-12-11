@@ -34,7 +34,7 @@ export interface LanguageOption {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { code: 'US', bcp47: 'en-US', name: 'English (US)', shortLabel: 'EN' },
+  { code: 'US', bcp47: 'en', name: 'English (US)', shortLabel: 'EN' },
   { code: 'IN', bcp47: 'en-IN', name: 'English (India)', shortLabel: 'EN' },
   { code: 'GB', bcp47: 'en-GB', name: 'English (UK)', shortLabel: 'EN' },
   { code: 'DE', bcp47: 'de-DE', name: 'Deutsch', shortLabel: 'DE' },
@@ -113,7 +113,7 @@ export function normalizeLanguageCode(lang?: string | null): SupportedCountryCod
 
 export function getBcp47Locale(lang?: string | null): string {
   const code = normalizeLanguageCode(lang);
-  return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.bcp47 || 'en-US';
+  return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.bcp47 || 'en';
 }
 
 export function getTrendingRegionLabel(lang?: string | null): string {
@@ -178,19 +178,12 @@ export function syncInitialLanguage(): void {
       document.documentElement.lang = getBcp47Locale(normalized);
       return;
     }
-    const browserLang = navigator.language || (navigator.languages && navigator.languages[0]);
-    const primary = (browserLang || '').split(/[-_]/)[0]?.toLowerCase();
-    if (browserLang && primary && primary !== 'en') {
-      const normalized = normalizeLanguageCode(browserLang);
-      if (i18n.language !== normalized) {
-        void i18n.changeLanguage(normalized);
-      }
-      document.documentElement.lang = getBcp47Locale(normalized);
-      return;
+    if (i18n.language !== 'US') {
+      void i18n.changeLanguage('US');
     }
-    document.documentElement.lang = getBcp47Locale('US');
+    document.documentElement.lang = 'en';
   } catch {
-    // ignore storage/navigator errors
+    // ignore storage errors
   }
 }
 
