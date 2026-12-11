@@ -8,7 +8,7 @@ interface FlagIconProps {
 }
 
 export default function FlagIcon({ code, className = 'w-6 h-4 rounded-sm shrink-0' }: FlagIconProps) {
-  const upper = String(code || 'IN').toUpperCase();
+  const upper = String(code || 'US').toUpperCase();
 
   switch (upper) {
     case 'IN':

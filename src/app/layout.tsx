@@ -38,6 +38,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
+    locale: "en_US",
     url: "https://uhdmovie.site/",
     title: "UHD Movies – Dual Audio Movies & TV Shows",
     description:
@@ -72,6 +73,7 @@ export default function RootLayout({
     "@type": "WebSite",
     name: "UHDMovies",
     alternateName: ["UHD Movies", "UHDMovies Stream"],
+    inLanguage: "en-US",
     url: "https://uhdmovie.site/",
     potentialAction: {
       "@type": "SearchAction",
@@ -100,6 +102,7 @@ export default function RootLayout({
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "UHDMovies",
+    inLanguage: "en-US",
     url: "https://uhdmovie.site/",
     applicationCategory: "EntertainmentApplication",
     operatingSystem: "All",
@@ -170,7 +173,7 @@ export default function RootLayout({
   `;
 
   return (
-    <html lang="en">
+    <html lang="en-US">
       <head>
         <script
           id="extension-fetch-guard"

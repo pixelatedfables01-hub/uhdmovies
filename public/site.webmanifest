@@ -1,6 +1,7 @@
 {
   "name": "UHDMovies",
   "short_name": "UHDMovies",
+  "lang": "en-US",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
