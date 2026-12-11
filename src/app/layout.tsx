@@ -80,31 +80,6 @@ export default function RootLayout({
     },
   };
 
-  const orgSchema = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "UHDMovies",
-    url: "https://uhdmovie.site/",
-    logo: {
-      "@type": "ImageObject",
-      url: "https://uhdmovie.site/logo.png",
-      width: 512,
-      height: 512,
-    },
-  };
-
-  const webAppSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: "UHDMovies",
-    inLanguage: "en",
-    url: "https://uhdmovie.site/",
-    applicationCategory: "EntertainmentApplication",
-    operatingSystem: "All",
-    description:
-      "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
-  };
-
   const extensionFetchGuardScript = `
     (function() {
       try {
@@ -189,14 +164,6 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}
         />
       </head>
       <body>
