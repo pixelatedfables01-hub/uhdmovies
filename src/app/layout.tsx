@@ -71,16 +71,11 @@ export default function RootLayout({
   const websiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "UHDMovies",
-    alternateName: ["UHD Movies", "UHDMovies Stream"],
-    inLanguage: "en",
+    name: "UHD Movies",
     url: "https://uhdmovie.site/",
     potentialAction: {
       "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: "https://uhdmovie.site/discover?q={search_term_string}",
-      },
+      target: "https://uhdmovie.site/discover?q={search_term_string}",
       "query-input": "required name=search_term_string",
     },
   };
