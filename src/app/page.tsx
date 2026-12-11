@@ -1,19 +1,16 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { HomePageClient } from "@/components/HomePageClient";
-import { HomeSkeleton } from "@/components/Skeletons";
-import { fetchHomeTrendingMedia } from "@/lib/server-media";
-
-export const revalidate = 60;
+import SeoLandingView from "@/views/SeoLandingView";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "UHD Movies – Dual Audio Movies & TV Shows",
+    absolute: "UHD Movies – Watch UHD & Dual Audio Movies & TV Shows Online Free",
   },
   description:
     "Watch UHD Movies Online, including Dual Audio Movies and TV Shows with Hindi, Tamil, Telugu, Kannada, Malayalam and English audio options.",
   keywords: [
     "UHD Movies",
+    "UHDMovies",
+    "watch movies online free",
     "dual audio movies",
     "multi audio movies",
     "Hindi dubbed movies",
@@ -23,15 +20,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://uhdmovie.site/" },
 };
 
-async function HomeContent() {
-  const initialMedia = await fetchHomeTrendingMedia();
-  return <HomePageClient initialMedia={initialMedia} />;
-}
-
-export default function HomePage() {
-  return (
-    <Suspense fallback={<HomeSkeleton />}>
-      <HomeContent />
-    </Suspense>
-  );
+export default function LandingPage() {
+  return <SeoLandingView />;
 }

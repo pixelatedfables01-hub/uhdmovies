@@ -126,6 +126,7 @@ export interface BlogPost {
 }
 
 export type ViewState =
+  | "landing"
   | "home"
   | "discover"
   | "movies"

@@ -47,7 +47,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const isPreloadedCatalogRoute =
-    pathname === '/' ||
+    pathname === '/home' ||
     pathname === '/discover' ||
     pathname === '/movies' ||
     pathname === '/tv-series';
@@ -70,7 +70,7 @@ export function MediaProvider({ children }: { children: React.ReactNode }) {
     ensureLoaded,
   } = useMediaData(500, {
     defer: isPreloadedCatalogRoute,
-    onDemand: isWatchDetailRoute,
+    onDemand: isWatchDetailRoute || pathname === '/',
     autoLoadAll: true,
   });
   const { isAdmin, user, loading: authLoading } = useAuth({ eager: requiresEagerAuth });

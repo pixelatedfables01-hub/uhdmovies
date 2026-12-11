@@ -30,7 +30,7 @@ export function HomePageClient({ initialMedia = [] }: { initialMedia?: MediaItem
   const { customMedia, hasMore, loadMore, loadingMore, isAuthoritativeCatalog, handleSelectMedia } = useAppContext();
   return (
     <HomeView
-      setCurrentView={(v) => router.push(v === 'home' ? '/' : `/${v}`)}
+      setCurrentView={(v) => router.push(v === 'landing' ? '/' : `/${v}`)}
       onSelectMedia={handleSelectMedia}
       customMedia={customMedia}
       initialMedia={initialMedia}

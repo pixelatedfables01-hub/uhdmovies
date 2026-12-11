@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const canonicalDomain = "https://uhdmovie.site";
   const entries: MetadataRoute.Sitemap = [
     { url: `${canonicalDomain}/`, changeFrequency: "daily", priority: 1.0 },
+    { url: `${canonicalDomain}/home`, changeFrequency: "daily", priority: 0.95 },
     { url: `${canonicalDomain}/discover`, changeFrequency: "daily", priority: 0.9 },
     { url: `${canonicalDomain}/movies`, changeFrequency: "daily", priority: 0.9 },
     { url: `${canonicalDomain}/tv-series`, changeFrequency: "daily", priority: 0.9 },

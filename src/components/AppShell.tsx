@@ -94,6 +94,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const currentView: ViewState =
     pathname === '/'
+      ? 'landing'
+      : pathname.startsWith('/home')
       ? 'home'
       : pathname.startsWith('/discover')
       ? 'discover'
@@ -109,7 +111,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       ? 'collections'
       : pathname.startsWith('/movie') || pathname.startsWith('/tv') || pathname.startsWith('/watch')
       ? 'watch'
-      : 'home';
+      : 'landing';
 
   return (
     <div className="min-h-screen text-gray-200 flex flex-col font-sans selection:bg-green-700/50 pb-16 lg:pb-0 relative">
@@ -134,7 +136,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <Navbar
         currentView={currentView}
         setCurrentView={(view) => {
-          if (view === 'home') router.push('/');
+          if (view === 'landing') router.push('/');
           else router.push(`/${view}`);
         }}
         onLoginClick={() => setLoginModalOpen(true)}

@@ -175,7 +175,7 @@ export default function Navbar({
 
   const prefetchedRoutesRef = useRef<Set<string>>(new Set());
   const prefetchView = (view: ViewState) => {
-    const target = view === "home" ? "/" : `/${view}`;
+    const target = view === "landing" ? "/" : `/${view}`;
     if (prefetchedRoutesRef.current.has(target)) return;
     prefetchedRoutesRef.current.add(target);
     router.prefetch(target);
@@ -361,7 +361,7 @@ export default function Navbar({
       <div className="flex items-center gap-4 lg:gap-6 xl:gap-8 min-w-0 flex-1">
         <div
           className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
-          onClick={() => setCurrentView("home")}
+          onClick={() => setCurrentView("landing")}
         >
           <span className="text-green-500 font-black text-lg sm:text-xl md:text-2xl tracking-tighter">
             UHD
@@ -818,7 +818,7 @@ export default function Navbar({
               <div
                 className="flex items-center gap-0 sm:gap-1 cursor-pointer shrink-0"
                 onClick={() => {
-                  setCurrentView("home");
+                  setCurrentView("landing");
                   setIsMobileMenuOpen(false);
                 }}
               >
